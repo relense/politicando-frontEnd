@@ -494,5 +494,5 @@ export async function getEditorial({ featured, kind, tag, page, limit, sort, day
 }
 
 export async function getEditorialPost(slug: string): Promise<EditorialDetail> {
-  return mapEditorialDetail(await request(`/editorial/${encodeURIComponent(slug)}`, editorialDetailSchema, cached));
+  return mapEditorialDetail(await request(`/editorial/${encodeURIComponent(slug)}`, editorialDetailSchema, fiveMinutes));
 }
