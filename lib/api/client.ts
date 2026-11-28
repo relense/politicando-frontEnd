@@ -352,11 +352,11 @@ export async function likeComment(id: number, value: 1 | 0): Promise<{ likes: nu
 }
 
 export async function getParliament(): Promise<Parliament> {
-  return mapParliament(await request("/parliament", parliamentSchema, cached));
+  return mapParliament(await request("/parliament", parliamentSchema, hourly));
 }
 
 export async function getDeputy(id: number): Promise<DeputyDetail> {
-  return mapDeputyDetail(await request(`/deputies/${id}`, deputyDetailSchema, cached));
+  return mapDeputyDetail(await request(`/deputies/${id}`, deputyDetailSchema, hourly));
 }
 
 export type InitiativeQuery = {
@@ -402,7 +402,7 @@ export async function getInitiative(id: number): Promise<InitiativeDetail> {
 }
 
 export async function getDeputyVotes(id: number, { cursor, limit }: { cursor?: string; limit?: number } = {}): Promise<DeputyVotesPage> {
-  return mapDeputyVotes(await request(`/deputies/${id}/votes${searchOf({ cursor, limit })}`, deputyVotesPageSchema, cached));
+  return mapDeputyVotes(await request(`/deputies/${id}/votes${searchOf({ cursor, limit })}`, deputyVotesPageSchema, hourly));
 }
 
 export async function getGovernment(): Promise<Government> {
@@ -414,7 +414,6 @@ export async function getGovernmentMember(id: string): Promise<GovernmentMemberD
 }
 
 /** Election results change only when an import finishes, so they are cached for an hour. */
-
 export async function getElections(type?: ElectionType): Promise<Election[]> {
   const query = type ? `?type=${type}` : "";
   return mapElections(await request(`/elections${query}`, electionsSchema, hourly));

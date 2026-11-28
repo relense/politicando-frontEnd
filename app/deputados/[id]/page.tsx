@@ -3,7 +3,6 @@ import Link from "next/link";
 import { ScrollToTop } from "@/components/ScrollToTop";
 import { isLegislatureId, legislaturePath } from "@/lib/api/legislatures";
 import { notFound } from "next/navigation";
-import { connection } from "next/server";
 import { cache } from "react";
 import { ArticleActions } from "@/components/ArticleActions";
 import { DeputyArticles, DeputyInitiatives, DeputyPortrait } from "@/components/DeputyProfile";
@@ -41,6 +40,11 @@ const loadVotes = cache(async (id: string) =>
   /^\d{1,9}$/.test(id) ? getDeputyVotes(Number(id), { limit: VOTES_SHOWN }).catch(() => null) : null,
 );
 
+/** The same for every reader: Cloudflare and Next keep it for an hour (the reader's own bits load in the browser). */
+export const revalidate = 3600;
+/** Each page is drawn on its first visit, then kept. */
+export const generateStaticParams = async () => [];
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
   const deputy = await loadDeputy(id);
@@ -55,7 +59,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function DeputyPage({ params }: Props) {
-  await connection();
   const { id } = await params;
   const [deputy, path, parliament, votes] = await Promise.all([
     loadDeputy(id),
