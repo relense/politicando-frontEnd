@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { cached, request } from "./client";
+import { cached, hourly, request } from "./client";
 import { safeHttpUrl } from "./mappers";
 
 /** Career paths: one timeline per person, joining their records in Parliament, the Government and the Presidency. */
@@ -161,7 +161,7 @@ export function mapFeatured(raw: z.infer<typeof featuredSchema>): FeaturedPerson
 }
 
 export async function getPersonPath(kind: PersonKind, id: string | number): Promise<PersonPath> {
-  return mapPersonPath(await request(`/people/${kind}/${encodeURIComponent(String(id))}/path`, personPathSchema, cached));
+  return mapPersonPath(await request(`/people/${kind}/${encodeURIComponent(String(id))}/path`, personPathSchema, hourly));
 }
 
 /** The same, or null when it can't be had: the section is then left out instead of breaking the page. */

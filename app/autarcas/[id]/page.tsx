@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { connection } from "next/server";
 import { cache } from "react";
 import { ArticleActions } from "@/components/ArticleActions";
 import { PartyLogo } from "@/components/PartyLogo";
@@ -40,6 +39,11 @@ const load = cache(async (id: string) => {
   }
 });
 
+/** The same for every reader: Cloudflare and Next keep it for an hour (the reader's own bits load in the browser). */
+export const revalidate = 3600;
+/** Each page is drawn on its first visit, then kept. */
+export const generateStaticParams = async () => [];
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const loaded = await load((await params).id);
   if (!loaded) return { title: "Autarca não encontrado" };
@@ -59,7 +63,6 @@ const initials = (name: string) =>
     .join("");
 
 export default async function LocalOfficialPage({ params }: Props) {
-  await connection();
   const loaded = await load((await params).id);
   if (!loaded) notFound();
   const { official, ours, summary } = loaded;

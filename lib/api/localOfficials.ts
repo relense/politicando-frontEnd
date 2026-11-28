@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { cached, request, searchOf } from "./client";
+import { cached, hourly, request, searchOf } from "./client";
 import { mapArticle } from "./mappers";
 import { articleSchema } from "./schemas";
 import type { Article } from "@/lib/types";
@@ -105,7 +105,7 @@ export function mapLocalOfficial(api: z.infer<typeof localOfficialSchema>): Loca
 }
 
 export async function getLocalOfficial(id: string): Promise<LocalOfficial> {
-  return mapLocalOfficial(await request(`/local-officials/${encodeURIComponent(id)}`, localOfficialSchema, cached));
+  return mapLocalOfficial(await request(`/local-officials/${encodeURIComponent(id)}`, localOfficialSchema, hourly));
 }
 
 /** A local official's page on this site (the backend announces the same address to IndexNow). */
