@@ -41,3 +41,13 @@ for (const url of ["/opengraph-image", "/deputados/1000/opengraph-image", "/inic
     expect(answer.headers()["cache-control"]).toMatch(/^public, .*s-maxage=86400/);
   });
 }
+
+// Pages that are the same for every reader: Cloudflare may keep them (the reader's own bits load in the browser).
+for (const [url, seconds] of [["/iniciativas/5000", 300]] as const) {
+  test(`${url} can be kept by a shared cache for ${seconds} s`, async ({ request }) => {
+    const answer = await request.get(url);
+    expect(answer.ok()).toBe(true);
+    // Next's expireTime (next.config.ts) is 7200: what's left after the page's own time can be served stale while it refreshes.
+    expect(answer.headers()["cache-control"]).toBe(`s-maxage=${seconds}, stale-while-revalidate=${7200 - seconds}`);
+  });
+}
