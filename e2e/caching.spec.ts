@@ -43,7 +43,12 @@ for (const url of ["/opengraph-image", "/deputados/1000/opengraph-image", "/inic
 }
 
 // Pages that are the same for every reader: Cloudflare may keep them (the reader's own bits load in the browser).
-for (const [url, seconds] of [["/iniciativas/5000", 300]] as const) {
+for (const [url, seconds] of [
+  ["/iniciativas/5000", 300],
+  ["/deputados/1000", 3600],
+  ["/autarcas/marta-quintela", 3600],
+  ["/sitios/LOCAL-010100", 3600],
+] as const) {
   test(`${url} can be kept by a shared cache for ${seconds} s`, async ({ request }) => {
     const answer = await request.get(url);
     expect(answer.ok()).toBe(true);
