@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { connection } from "next/server";
 import { cache } from "react";
 import { PartyChips } from "@/components/PartyChips";
 import { InitiativePredictionBox } from "@/components/Predictions";
@@ -27,6 +26,11 @@ const loadInitiative = cache(async (id: string) => {
   }
 });
 
+/** The same for every reader: Cloudflare and Next keep it for 5 minutes (the reader's votes and follows load in the browser). */
+export const revalidate = 300;
+/** Each initiative is drawn on its first visit, then kept. */
+export const generateStaticParams = async () => [];
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const initiative = await loadInitiative((await params).id);
   if (!initiative) return { title: "Iniciativa não encontrada" };
@@ -48,7 +52,6 @@ const POSITIONS: { key: "favor" | "against" | "abstention" | "absent"; label: st
 const NAMED_POSITIONS: Record<string, string> = { favor: "a favor", against: "contra", abstention: "abstenção" };
 
 export default async function InitiativePage({ params }: Props) {
-  await connection();
   const [initiative, parties] = await Promise.all([loadInitiative((await params).id), getParties().catch(() => [])]);
   if (!initiative) notFound();
   const acronyms = new Map(parties.map((party) => [party.slug, party.acronym]));

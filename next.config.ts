@@ -4,6 +4,9 @@ import { umamiHost } from "./lib/umami";
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  // Pages kept by time (export const revalidate) may be served stale while they refresh, up to 2 hours after drawn:
+  // Cache-Control: s-maxage={revalidate}, stale-while-revalidate={7200 - revalidate}.
+  expireTime: 7200,
   // The deputies have no list page of their own: the Parliament's hemicycle, with its search, is that list.
   // The query (?partido=, ?deputado=) is passed through, and the Parliament page reads both.
   async redirects() {

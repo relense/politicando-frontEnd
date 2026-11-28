@@ -161,9 +161,16 @@ export async function request<T>(path: string, schema: z.ZodType<T>, init?: Requ
 }
 
 export const cached = { next: { revalidate: REVALIDATE_SECONDS } };
+/**
+ * For data shown on pages a shared cache keeps for 5 minutes: a page is kept no longer than its quickest-changing request,
+ * so these must not be shorter than the page. The backend's ping (lib/api/cacheTags.ts) still drops them when they change.
+ */
+export const fiveMinutes = { next: { revalidate: 300 } };
+/** For data that changes rarely (parties, elections), and for pages a shared cache keeps for an hour. */
+export const hourly = { next: { revalidate: 3600 } };
 
 export async function getParties(): Promise<Party[]> {
-  const parties = (await request("/parties", z.array(partySchema), cached)).map(mapParty);
+  const parties = (await request("/parties", z.array(partySchema), hourly)).map(mapParty);
   // Alphabetical on purpose: the order must not suggest any ranking between parties.
   return parties.sort((a, b) => a.acronym.localeCompare(b.acronym, "pt", { sensitivity: "base" }));
 }
@@ -391,7 +398,7 @@ export async function getInitiatives({
 }
 
 export async function getInitiative(id: number): Promise<InitiativeDetail> {
-  return mapInitiativeDetail(await request(`/initiatives/${id}`, initiativeDetailSchema, cached));
+  return mapInitiativeDetail(await request(`/initiatives/${id}`, initiativeDetailSchema, fiveMinutes));
 }
 
 export async function getDeputyVotes(id: number, { cursor, limit }: { cursor?: string; limit?: number } = {}): Promise<DeputyVotesPage> {
@@ -407,7 +414,6 @@ export async function getGovernmentMember(id: string): Promise<GovernmentMemberD
 }
 
 /** Election results change only when an import finishes, so they are cached for an hour. */
-export const hourly = { next: { revalidate: 3600 } };
 
 export async function getElections(type?: ElectionType): Promise<Election[]> {
   const query = type ? `?type=${type}` : "";
@@ -444,12 +450,12 @@ export async function getElectionResult(id: string, { place, organ }: { place?: 
  */
 /** Every party with its leader, seats and latest result, most seats first (ties by name). */
 export async function getPartyOverview(): Promise<PartyOverview[]> {
-  return (await request("/parties?sort=seats", z.array(partySchema), cached)).map(mapPartyOverview);
+  return (await request("/parties?sort=seats", z.array(partySchema), hourly)).map(mapPartyOverview);
 }
 
 export async function getPartyStandings(): Promise<Record<string, PartyStanding>> {
   try {
-    const parties = await request("/parties?sort=seats", z.array(partySchema), cached);
+    const parties = await request("/parties?sort=seats", z.array(partySchema), hourly);
     const standings = parties.flatMap((party) => {
       const standing = mapPartyStanding(party);
       return standing ? [[party.slug, standing] as const] : [];
