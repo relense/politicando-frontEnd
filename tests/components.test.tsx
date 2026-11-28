@@ -143,6 +143,27 @@ describe("comments", () => {
   ];
   const openBox = (user: ReturnType<typeof userEvent.setup>) => user.click(screen.getByRole("button", { name: "Junta-te à conversa…" }));
 
+  // A page kept by a shared cache (the editorial post) has no comments in its HTML: they load in the browser.
+  it("without comments from the page, loads them in the browser", async () => {
+    withQuery(<CommentSection target="/editorial/o-que-muda-no-orcamento" />);
+    expect(screen.queryByRole("region", { name: /Comentários/ })).toBeNull();
+    expect(await screen.findByText("Bem explicado, obrigado.")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: /Comentários/ })).toBeInTheDocument();
+  });
+
+  it("while the API doesn't answer, leaves the box out rather than showing an error", async () => {
+    let asked = 0;
+    server.use(
+      http.get(`${API}/editorial/:slug/comments`, () => {
+        asked += 1;
+        return HttpResponse.json({ error: { code: "down", message: "down" } }, { status: 503 });
+      }),
+    );
+    withQuery(<CommentSection target="/editorial/o-que-muda-no-orcamento" />);
+    await waitFor(() => expect(asked).toBeGreaterThan(0));
+    expect(screen.queryByRole("region", { name: /Comentários/ })).toBeNull();
+  });
+
   it("opens the comment box from a single line and closes it with Cancelar, like Reddit", async () => {
     const user = userEvent.setup();
     withQuery(<CommentSection target="/articles/57" initialComments={[]} />);

@@ -48,6 +48,7 @@ for (const [url, seconds] of [
   ["/deputados/1000", 3600],
   ["/autarcas/marta-quintela", 3600],
   ["/sitios/LOCAL-010100", 3600],
+  ["/editorial/a-maioria-que-nao-existe", 300],
 ] as const) {
   test(`${url} can be kept by a shared cache for ${seconds} s`, async ({ request }) => {
     const answer = await request.get(url);
@@ -56,3 +57,12 @@ for (const [url, seconds] of [
     expect(answer.headers()["cache-control"]).toBe(`s-maxage=${seconds}, stale-while-revalidate=${7200 - seconds}`);
   });
 }
+
+// The editorial post's comments load in the browser (the page is kept by a shared cache): the lists' "N comentários"
+// links still land on them.
+test("a link to a post's comments lands on them once they load", async ({ page }) => {
+  await page.goto("/editorial/o-que-muda-no-orcamento#comentarios");
+  const section = page.getByRole("region", { name: /Comentários/ });
+  await expect(section.getByText("Bem explicado, obrigado.")).toBeVisible();
+  await expect(section.getByRole("heading", { name: /Comentários/ })).toBeInViewport();
+});
