@@ -6,11 +6,16 @@ import { getCorrections } from "@/lib/api/feedback";
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
-export const metadata: Metadata = {
-  title: "Registo de correções",
-  description: "Todas as correções feitas no Politicando, com a data e o que estava errado.",
-  alternates: { canonical: "/feedback/correcoes" },
-};
+export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
+  const further = Boolean((await searchParams).depois);
+  return {
+    title: "Registo de correções",
+    description: "Todas as correções feitas no Politicando, com a data e o que estava errado.",
+    alternates: { canonical: "/feedback/correcoes" },
+    // Further down the list (a cursor): not a page of its own.
+    ...(further ? { robots: { index: false, follow: true } } : {}),
+  };
+}
 
 export default async function CorrectionsPage({ searchParams }: Props) {
   await connection();
@@ -41,6 +46,7 @@ export default async function CorrectionsPage({ searchParams }: Props) {
           {page.nextCursor && (
             <Link
               href={`/feedback/correcoes?depois=${encodeURIComponent(page.nextCursor)}`}
+              rel="nofollow"
               className="mt-4 block rounded-2xl border border-line p-3 text-center font-mono text-xs font-bold hover:bg-surface"
             >
               Mais antigas →

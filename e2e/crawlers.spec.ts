@@ -12,7 +12,7 @@ const robotsOf = async (request: import("@playwright/test").APIRequestContext, p
 test("robots.txt keeps every crawler off cursor addresses", async ({ request }) => {
   const robots = await (await request.get("/robots.txt")).text();
   // Each group repeats them: a crawler follows only the most specific group that names it.
-  const groups = robots.split(/(?=User-Agent:)/).filter((group) => group.startsWith("User-Agent:"));
+  const groups = robots.split(/\n\s*\n/).filter((group) => group.startsWith("User-Agent:"));
   expect(groups.length).toBeGreaterThan(1);
   for (const group of groups) {
     for (const path of ["/admin", "/api/", "/*?depois=", "/*&depois=", "/*?cursor=", "/*?page="]) {
