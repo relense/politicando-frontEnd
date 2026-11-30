@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { connection } from "next/server";
 import { PartyLogo } from "@/components/PartyLogo";
-import { getPartyOverview } from "@/lib/api/client";
+import { getPartyOverview, keepsCalm } from "@/lib/api/client";
 import { formatPercent } from "@/lib/format";
 import { partyColor } from "@/lib/parliament";
 import { partyPath } from "@/lib/parties";
@@ -15,19 +14,22 @@ export const metadata: Metadata = {
   alternates: { canonical: "/partidos" },
 };
 
-/** Null when the list can't be loaded, so the page can say so calmly. */
+/** The same for everyone: kept 5 minutes by Next and Cloudflare. */
+export const revalidate = 300;
+
+/** Null when the API has none, so the page can say so calmly; down, the error page, which isn't kept. */
 async function loadParties(): Promise<PartyOverview[] | null> {
   try {
     return await getPartyOverview();
-  } catch {
-    return null;
+  } catch (error) {
+    if (keepsCalm(error)) return null;
+    throw error;
   }
 }
 
 const byName = (a: PartyOverview, b: PartyOverview) => a.acronym.localeCompare(b.acronym, "pt", { sensitivity: "base" });
 
 export default async function PartiesPage() {
-  await connection();
   const parties = await loadParties();
   // The API already sends the most seats first; those without seats are listed by name.
   const seated = (parties ?? []).filter((party) => party.seats > 0);
