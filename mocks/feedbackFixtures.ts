@@ -38,7 +38,12 @@ export const feedbackHandlers = [
   http.get(`${API}/feedback/summary`, () =>
     HttpResponse.json({ stats: { responseDays: 2, correctionsThisMonth: 38 }, corrections: corrections.slice(0, 4) }),
   ),
-  http.get(`${API}/corrections`, () => HttpResponse.json({ items: corrections, nextCursor: null })),
+  // Two pages, so the list's «Mais antigas» shows: the first has them all, the next none.
+  http.get(`${API}/corrections`, ({ request }) =>
+    new URL(request.url).searchParams.get("cursor")
+      ? HttpResponse.json({ items: [], nextCursor: null })
+      : HttpResponse.json({ items: corrections, nextCursor: "2026-11-01" }),
+  ),
   http.post(`${API}/feedback`, async ({ request }) => {
     const form = await request.formData();
     if (!form.get("message") || !form.get("recaptchaToken")) {
