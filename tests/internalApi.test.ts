@@ -18,7 +18,7 @@ const server = setupServer(
     return HttpResponse.json({ ok: true });
   }),
 );
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 afterEach(() => {
   asked.length = 0;
   vi.unstubAllEnvs();

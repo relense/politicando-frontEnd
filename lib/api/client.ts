@@ -73,6 +73,11 @@ import {
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/api/v2";
 /** For the few calls made outside `request()`, such as a beacon. */
 export const API_BASE_URL = BASE_URL;
+/**
+ * Where the site's server calls the API: its private address on Render (INTERNAL_API_URL, server only, with /api/v2),
+ * when set. Through the public address the answers leave Render and come back, billed as bandwidth.
+ */
+export const serverApiBase = () => process.env.INTERNAL_API_URL || BASE_URL;
 const REVALIDATE_SECONDS = 60;
 
 /**
@@ -86,8 +91,10 @@ export const LOGIN_REQUIRED_EVENT = "politicando:login-required";
 export const SESSION_ENDED_EVENT = "politicando:session-ended";
 // /predictions too: the open list carries the reader's own picks (backend docs/engagement-api.md).
 const ACCOUNT_PATH = /^\/(auth|me|predictions)(\/|\?|$)/;
-const baseFor = (path: string, method = "GET") =>
-  typeof window !== "undefined" && (method.toUpperCase() !== "GET" || ACCOUNT_PATH.test(path)) ? SITE_API_PATH : BASE_URL;
+function baseFor(path: string, method = "GET") {
+  if (typeof window === "undefined") return serverApiBase();
+  return method.toUpperCase() !== "GET" || ACCOUNT_PATH.test(path) ? SITE_API_PATH : BASE_URL;
+}
 
 export class ApiError extends Error {
   constructor(
