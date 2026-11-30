@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { cached, hourly, request, searchOf } from "./client";
+import { cached, daily, hourly, request, searchOf } from "./client";
 import { safeHttpUrl } from "./mappers";
 
 /*
@@ -220,7 +220,7 @@ export async function getContracts(query: ContractQuery = {}): Promise<ContractP
 }
 
 export async function getContract(id: string): Promise<ContractDetail> {
-  return mapContractDetail(await request(`/contracts/${encodeURIComponent(id)}`, detailSchema, cached));
+  return mapContractDetail(await request(`/contracts/${encodeURIComponent(id)}`, detailSchema, daily));
 }
 
 export async function getProcedureTotals(filters: ContractFilters = {}): Promise<ProcedureTotal[]> {

@@ -2,21 +2,20 @@ import { CountRead } from "@/components/CountRead";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { connection } from "next/server";
 import { ArticleActions } from "@/components/ArticleActions";
 import { ArticleImage } from "@/components/ArticleImage";
 import { ConsentEmbed } from "@/components/ConsentEmbed";
 import { JumpLink } from "@/components/JumpLink";
 import { PostImporta } from "@/components/PostImporta";
 import { CommentSection } from "@/components/CommentSection";
-import { ApiError, getComments, getEditorialPost } from "@/lib/api/client";
+import { ApiError, getEditorialPost } from "@/lib/api/client";
 import { editorialPath, isAudio, KIND_LABELS, readingLabel } from "@/lib/editorial";
 import { commentLinkLabel, decodeParam, excerpt, formatLongDate, readsLabel } from "@/lib/format";
 import { localPost } from "@/lib/localPosts";
 import { plainText, renderMarkdown, sectionsOf } from "@/lib/markdown";
 import { clip, OG_BASE, pageTitle } from "@/lib/seo";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
-import { postComments, type Comment, type EditorialDetail } from "@/lib/types";
+import { postComments, type EditorialDetail } from "@/lib/types";
 import { SaveButton } from "@/components/account/SaveButton";
 
 type Props = { params: Promise<{ slug: string }> };
@@ -35,13 +34,15 @@ async function loadPost(raw: string): Promise<EditorialDetail> {
 }
 
 /**
- * Readers' comments, as on news. Posts written here in the code (lib/localPosts.ts) aren't in the API, so they have
- * none; and while the API doesn't answer, the box stays out rather than showing an error under the post.
+ * Readers' comments, as on news: they load in the browser, so the page stays the same for everyone and a shared cache
+ * can keep it. Posts written here in the code (lib/localPosts.ts) aren't in the API, so they have none.
  */
-async function loadComments(post: EditorialDetail): Promise<Comment[] | null> {
-  if (localPost(post.slug)) return null;
-  return getComments(postComments(post.slug)).catch(() => null);
-}
+const takesComments = (post: EditorialDetail) => !localPost(post.slug);
+
+/** The same for every reader: Cloudflare and Next keep it for 5 minutes. */
+export const revalidate = 300;
+/** Each post is drawn on its first visit, then kept. */
+export const generateStaticParams = async () => [];
 
 /** Never undefined: that would drop the site's description too, leaving the page with none. */
 const describe = (post: EditorialDetail) => post.subtitle || excerpt(plainText(post.body), 160) || clip(post.title);
@@ -97,10 +98,8 @@ const initials = (name: string) =>
     .toUpperCase();
 
 export default async function EditorialPostPage({ params }: Props) {
-  await connection();
   const post = await loadPost((await params).slug);
   const date = formatLongDate(post.publishedAt);
-  const comments = await loadComments(post);
   const sections = post.media ? [] : sectionsOf(post.body);
   const long = sections.length >= 3;
   const author = post.authorName ?? "Redação Politicando";
@@ -151,11 +150,11 @@ export default async function EditorialPostPage({ params }: Props) {
                     <span className="whitespace-nowrap">{readsLabel(post.views)}</span>
                   </>
                 )}
-                {comments && (
+                {takesComments(post) && typeof post.commentCount === "number" && (
                   <>
                     {" · "}
                     <a href="#comentarios" className="whitespace-nowrap hover:text-ink hover:underline">
-                      {commentLinkLabel(comments.length)}
+                      {commentLinkLabel(post.commentCount)}
                     </a>
                   </>
                 )}
@@ -228,7 +227,7 @@ export default async function EditorialPostPage({ params }: Props) {
             </ul>
           )}
 
-          {comments && <CommentSection target={postComments(post.slug)} initialComments={comments} />}
+          {takesComments(post) && <CommentSection target={postComments(post.slug)} />}
         </div>
 
         {long && (

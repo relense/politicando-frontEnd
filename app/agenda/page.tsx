@@ -27,12 +27,17 @@ type Props = { searchParams: Promise<Record<string, string | string[] | undefine
 
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
 
-export const metadata: Metadata = {
-  title: "Agenda política",
-  description:
-    "O que vem aí na política portuguesa: sessões do Parlamento, audições, conselhos de ministros, congressos, assembleias municipais e eleições, com onde e como assistir.",
-  alternates: { canonical: "/agenda" },
-};
+export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
+  const further = Boolean(first((await searchParams).depois));
+  return {
+    title: "Agenda política",
+    description:
+      "O que vem aí na política portuguesa: sessões do Parlamento, audições, conselhos de ministros, congressos, assembleias municipais e eleições, com onde e como assistir.",
+    alternates: { canonical: "/agenda" },
+    // Further down the list (a cursor): not a page of its own.
+    ...(further ? { robots: { index: false, follow: true } } : {}),
+  };
+}
 
 const MARKER = "bg-[linear-gradient(transparent_55%,var(--marker)_55%,var(--marker)_92%,transparent_92%)] px-1";
 
@@ -91,6 +96,7 @@ export default async function AgendaPage({ searchParams }: Props) {
                 <li>
                   <Link
                     href={hrefOf({ ...filter, kinds: [] })}
+                    rel="nofollow"
                     aria-current={filter.kinds.length === 0 ? "true" : undefined}
                     className={chip(filter.kinds.length === 0)}
                   >
@@ -102,7 +108,12 @@ export default async function AgendaPage({ searchParams }: Props) {
                   const kinds = pressed ? filter.kinds.filter((item) => item !== kind) : [...filter.kinds, kind];
                   return (
                     <li key={kind}>
-                      <Link href={hrefOf({ ...filter, kinds })} aria-current={pressed ? "true" : undefined} className={chip(pressed)}>
+                      <Link
+                        href={hrefOf({ ...filter, kinds })}
+                        rel="nofollow"
+                        aria-current={pressed ? "true" : undefined}
+                        className={chip(pressed)}
+                      >
                         <span aria-hidden="true" className="size-2 rounded-full" style={{ backgroundColor: KIND_LABELS[kind].color }} />
                         {KIND_LABELS[kind].plural}
                       </Link>
@@ -177,6 +188,7 @@ export default async function AgendaPage({ searchParams }: Props) {
               {page.nextCursor && (
                 <Link
                   href={hrefOf(filter, { depois: page.nextCursor })}
+                  rel="nofollow"
                   className="block rounded-2xl border border-line p-3 text-center font-mono text-xs font-bold hover:bg-surface"
                 >
                   Mais à frente →

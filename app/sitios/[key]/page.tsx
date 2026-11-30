@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { connection } from "next/server";
 import { OG_BASE, pageTitle } from "@/lib/seo";
 import type { ReactNode } from "react";
 import { cache } from "react";
@@ -104,6 +103,11 @@ function describe(place: PlaceDetail, municipality: PlaceDetail | null): string 
   return `${mayor}Composição da câmara e da assembleia municipal.${circle}, resultados eleitorais e contratos públicos de ${place.name}.`;
 }
 
+/** The same for every reader: Cloudflare and Next keep it for an hour (the reader's own bits load in the browser). */
+export const revalidate = 3600;
+/** Each page is drawn on its first visit, then kept. */
+export const generateStaticParams = async () => [];
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const place = await loadPlace((await params).key);
   if (place.level !== "district" && place.level !== "municipality" && place.level !== "parish") return { title: place.name };
@@ -164,7 +168,6 @@ function jsonLd(place: PlaceDetail, trail: Place[]) {
 }
 
 export default async function PlacePage({ params }: Props) {
-  await connection();
   const place = await loadPlace((await params).key);
   if (place.level !== "district" && place.level !== "municipality" && place.level !== "parish") redirect("/sitios");
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { getComments } from "@/lib/api/client";
 import { buildBacklinks, buildCommentTree } from "@/lib/comments";
 import type { Comment, CommentTarget } from "@/lib/types";
@@ -11,15 +11,35 @@ import { CommentsContext } from "./CommentsContext";
 
 /** `title`: "Comentários", or "Debate" on a story; `intro`: shown under the heading (the story's agree/disagree pair). */
 /** `stances`: offer "Concordo / Discordo" in the form (a story about a proposal). */
-type Props = { target: CommentTarget; initialComments: Comment[]; title?: string; intro?: ReactNode; stances?: boolean };
+/**
+ * `initialComments`: the comments drawn on the server. Left out on a page a shared cache keeps (an editorial post), so
+ * the comments load here; until they arrive, or while the API doesn't answer, the box stays out.
+ */
+type Props = { target: CommentTarget; initialComments?: Comment[]; title?: string; intro?: ReactNode; stances?: boolean };
 type Order = "oldest" | "newest";
 
-export function CommentSection({ target, initialComments, title = "Comentários", intro, stances = false }: Props) {
-  const { data: comments = initialComments } = useQuery({
-    queryKey: ["comments", target],
-    queryFn: () => getComments(target),
+export function CommentSection({ initialComments, ...props }: Props) {
+  const { data: comments } = useQuery({
+    queryKey: ["comments", props.target],
+    queryFn: () => getComments(props.target),
     initialData: initialComments,
   });
+  if (!comments) return null;
+  return <Comments {...props} comments={comments} loadedHere={!initialComments} />;
+}
+
+function Comments({
+  target,
+  comments,
+  loadedHere,
+  title = "Comentários",
+  intro,
+  stances = false,
+}: Omit<Props, "initialComments"> & { comments: Comment[]; loadedHere: boolean }) {
+  // A link to "#comentarios" (the lists' "N comentários") found nothing to scroll to before the comments arrived.
+  useEffect(() => {
+    if (loadedHere && window.location.hash === "#comentarios") document.getElementById("comentarios")?.scrollIntoView();
+  }, [loadedHere]);
   const [order, setOrder] = useState<Order>("oldest");
   // The comment box starts as a single line and opens on click, as on Reddit.
   const [open, setOpen] = useState(false);

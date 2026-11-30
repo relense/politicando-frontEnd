@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { connection } from "next/server";
 import { Chamber } from "@/components/Chamber";
-import { ApiError, getElectionResult, getElectionsMenu, getParties } from "@/lib/api/client";
+import { getElectionResult, getElectionsMenu, getParties, keepsCalm } from "@/lib/api/client";
 import {
   chamberOrder,
   ELECTION_TYPES,
@@ -23,13 +22,15 @@ export const metadata: Metadata = {
   alternates: { canonical: "/eleicoes" },
 };
 
-/** Null while the API does not serve elections yet, so the page can say so calmly. */
+/** The same for everyone: kept 5 minutes by Next and Cloudflare. */
+export const revalidate = 300;
+
+/** Null while the API does not serve elections yet, so the page can say so calmly; down, the error page, which isn't kept. */
 async function loadElections(): Promise<{ elections: Election[]; upcoming: UpcomingElection[] } | null> {
   try {
     return await getElectionsMenu();
   } catch (error) {
-    // Not served yet (404) or the API down: the page's calm state, never the error page.
-    if (error instanceof ApiError) return null;
+    if (keepsCalm(error)) return null;
     throw error;
   }
 }
@@ -39,7 +40,6 @@ const newestFirst = (a: Election, b: Election) => b.date.localeCompare(a.date);
 const CARDS = 6;
 
 export default async function ElectionsPage() {
-  await connection();
   const [menu, parties] = await Promise.all([loadElections(), getParties().catch((): Party[] => [])]);
   const sorted = [...(menu?.elections ?? [])].sort(newestFirst);
   const today = new Date().toISOString().slice(0, 10);
@@ -195,7 +195,7 @@ function Featured({
             {ELECTION_TYPES.find((item) => item.type === election.type)?.label} · {formatLongDate(election.date)}
           </p>
           <h2 id="mais-recente" className="mt-2 text-2xl font-bold leading-tight sm:text-3xl">
-            <Link href={electionPath(election.id)} className="hover:underline">
+            <Link prefetch={false} href={electionPath(election.id)} className="hover:underline">
               {election.name}
             </Link>
           </h2>
@@ -243,7 +243,7 @@ function Featured({
             <span className="text-muted">
               Participação <span className="font-bold text-ink">{formatPercent(result.turnout?.turnoutPct)}</span>
             </span>
-            <Link href={electionPath(election.id)} className="whitespace-nowrap font-bold hover:underline">
+            <Link prefetch={false} href={electionPath(election.id)} className="whitespace-nowrap font-bold hover:underline">
               Ver resultados <span aria-hidden="true">→</span>
             </Link>
           </div>
@@ -420,7 +420,7 @@ function ElectionCard({ election, parties }: { election: Election; parties: Part
   const classes = "block h-full rounded-2xl border border-line p-4";
   // Results are only reachable once the import has finished.
   return election.imported ? (
-    <Link href={electionPath(election.id)} className={`${classes} hover:bg-surface`}>
+    <Link prefetch={false} href={electionPath(election.id)} className={`${classes} hover:bg-surface`}>
       {content}
     </Link>
   ) : (
@@ -467,7 +467,7 @@ function OlderElections({ type, label, elections, parties }: { type: string; lab
                     className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-4 py-2.5 text-sm sm:grid-cols-[9rem_minmax(0,1fr)_auto_auto]"
                   >
                     {election.imported ? (
-                      <Link href={electionPath(election.id)} className="hover:underline">
+                      <Link prefetch={false} href={electionPath(election.id)} className="hover:underline">
                         {name}
                       </Link>
                     ) : (

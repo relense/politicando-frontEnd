@@ -73,6 +73,14 @@ import {
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/api/v2";
 /** For the few calls made outside `request()`, such as a beacon. */
 export const API_BASE_URL = BASE_URL;
+/** While `next build` prerenders the pages with no part of their own in the address (/, /iniciativas, /partidos…). */
+export const building = () => process.env.NEXT_PHASE === "phase-production-build";
+/**
+ * Where the site's server calls the API: its private address on Render (INTERNAL_API_URL, server only, with /api/v2),
+ * when set. Through the public address the answers leave Render and come back, billed as bandwidth. Not while building:
+ * Render's private network isn't there during builds.
+ */
+export const serverApiBase = () => (!building() && process.env.INTERNAL_API_URL) || BASE_URL;
 const REVALIDATE_SECONDS = 60;
 
 /**
@@ -86,8 +94,10 @@ export const LOGIN_REQUIRED_EVENT = "politicando:login-required";
 export const SESSION_ENDED_EVENT = "politicando:session-ended";
 // /predictions too: the open list carries the reader's own picks (backend docs/engagement-api.md).
 const ACCOUNT_PATH = /^\/(auth|me|predictions)(\/|\?|$)/;
-const baseFor = (path: string, method = "GET") =>
-  typeof window !== "undefined" && (method.toUpperCase() !== "GET" || ACCOUNT_PATH.test(path)) ? SITE_API_PATH : BASE_URL;
+function baseFor(path: string, method = "GET") {
+  if (typeof window === "undefined") return serverApiBase();
+  return method.toUpperCase() !== "GET" || ACCOUNT_PATH.test(path) ? SITE_API_PATH : BASE_URL;
+}
 
 export class ApiError extends Error {
   constructor(
@@ -160,10 +170,31 @@ export async function request<T>(path: string, schema: z.ZodType<T>, init?: Requ
   return parsed.data;
 }
 
+/**
+ * A failure a page shared through a cache may show calmly: the API has none (404) or refuses the query (400). Down or
+ * failing, the page is the error page instead, which isn't kept: a calm «em breve» would be kept for the page's whole
+ * time, even over the good copy. While building, any API failure is calm, so a deploy never waits on the API (the page
+ * refreshes within its time once live).
+ */
+export const keepsCalm = (error: unknown) => error instanceof ApiError && (error.status === 404 || error.status === 400 || building());
+
 export const cached = { next: { revalidate: REVALIDATE_SECONDS } };
+/**
+ * For data shown on pages a shared cache keeps for 5 minutes: a page is kept no longer than its quickest-changing request,
+ * so these must not be shorter than the page. The backend's ping (lib/api/cacheTags.ts) still drops them when they change.
+ */
+export const fiveMinutes = { next: { revalidate: 300 } };
+/** For data that changes rarely (parties, elections), and for pages a shared cache keeps for an hour. */
+export const hourly = { next: { revalidate: 3600 } };
+/**
+ * For data that never changes once published (a contract), and for what every page asks (the root layout's parties): a
+ * page is kept no longer than its quickest-changing request, so an hourly one there would keep contracts an hour, not a
+ * day. The parties still change at once: they carry the "parliament" tag the backend pings.
+ */
+export const daily = { next: { revalidate: 86400 } };
 
 export async function getParties(): Promise<Party[]> {
-  const parties = (await request("/parties", z.array(partySchema), cached)).map(mapParty);
+  const parties = (await request("/parties", z.array(partySchema), hourly)).map(mapParty);
   // Alphabetical on purpose: the order must not suggest any ranking between parties.
   return parties.sort((a, b) => a.acronym.localeCompare(b.acronym, "pt", { sensitivity: "base" }));
 }
@@ -345,11 +376,11 @@ export async function likeComment(id: number, value: 1 | 0): Promise<{ likes: nu
 }
 
 export async function getParliament(): Promise<Parliament> {
-  return mapParliament(await request("/parliament", parliamentSchema, cached));
+  return mapParliament(await request("/parliament", parliamentSchema, hourly));
 }
 
 export async function getDeputy(id: number): Promise<DeputyDetail> {
-  return mapDeputyDetail(await request(`/deputies/${id}`, deputyDetailSchema, cached));
+  return mapDeputyDetail(await request(`/deputies/${id}`, deputyDetailSchema, hourly));
 }
 
 export type InitiativeQuery = {
@@ -391,11 +422,11 @@ export async function getInitiatives({
 }
 
 export async function getInitiative(id: number): Promise<InitiativeDetail> {
-  return mapInitiativeDetail(await request(`/initiatives/${id}`, initiativeDetailSchema, cached));
+  return mapInitiativeDetail(await request(`/initiatives/${id}`, initiativeDetailSchema, fiveMinutes));
 }
 
 export async function getDeputyVotes(id: number, { cursor, limit }: { cursor?: string; limit?: number } = {}): Promise<DeputyVotesPage> {
-  return mapDeputyVotes(await request(`/deputies/${id}/votes${searchOf({ cursor, limit })}`, deputyVotesPageSchema, cached));
+  return mapDeputyVotes(await request(`/deputies/${id}/votes${searchOf({ cursor, limit })}`, deputyVotesPageSchema, hourly));
 }
 
 export async function getGovernment(): Promise<Government> {
@@ -407,8 +438,6 @@ export async function getGovernmentMember(id: string): Promise<GovernmentMemberD
 }
 
 /** Election results change only when an import finishes, so they are cached for an hour. */
-export const hourly = { next: { revalidate: 3600 } };
-
 export async function getElections(type?: ElectionType): Promise<Election[]> {
   const query = type ? `?type=${type}` : "";
   return mapElections(await request(`/elections${query}`, electionsSchema, hourly));
@@ -444,12 +473,12 @@ export async function getElectionResult(id: string, { place, organ }: { place?: 
  */
 /** Every party with its leader, seats and latest result, most seats first (ties by name). */
 export async function getPartyOverview(): Promise<PartyOverview[]> {
-  return (await request("/parties?sort=seats", z.array(partySchema), cached)).map(mapPartyOverview);
+  return (await request("/parties?sort=seats", z.array(partySchema), daily)).map(mapPartyOverview);
 }
 
 export async function getPartyStandings(): Promise<Record<string, PartyStanding>> {
   try {
-    const parties = await request("/parties?sort=seats", z.array(partySchema), cached);
+    const parties = await request("/parties?sort=seats", z.array(partySchema), daily);
     const standings = parties.flatMap((party) => {
       const standing = mapPartyStanding(party);
       return standing ? [[party.slug, standing] as const] : [];
@@ -489,5 +518,5 @@ export async function getEditorial({ featured, kind, tag, page, limit, sort, day
 }
 
 export async function getEditorialPost(slug: string): Promise<EditorialDetail> {
-  return mapEditorialDetail(await request(`/editorial/${encodeURIComponent(slug)}`, editorialDetailSchema, cached));
+  return mapEditorialDetail(await request(`/editorial/${encodeURIComponent(slug)}`, editorialDetailSchema, fiveMinutes));
 }
