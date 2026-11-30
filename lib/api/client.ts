@@ -412,7 +412,7 @@ export async function getInitiatives({
   limit,
 }: InitiativeQuery = {}): Promise<InitiativePage> {
   const query = searchOf({ status, deputy, party, presidency, topic, stage, q, sort: sort === "oldest" ? sort : undefined, cursor, limit });
-  const page = await request(`/initiatives${query}`, initiativePageSchema, fiveMinutes);
+  const page = await request(`/initiatives${query}`, initiativePageSchema, cached);
   return {
     initiatives: page.items.map(mapInitiative),
     nextCursor: page.nextCursor,
@@ -513,7 +513,7 @@ export type EditorialQuery = {
 /** Our own posts, newest first. */
 export async function getEditorial({ featured, kind, tag, page, limit, sort, days }: EditorialQuery = {}): Promise<EditorialPage> {
   const query = searchOf({ featured: featured === undefined ? undefined : String(featured), kind, tag, page, limit, sort, days });
-  const result = await request(`/editorial${query}`, editorialPageSchema, fiveMinutes);
+  const result = await request(`/editorial${query}`, editorialPageSchema, cached);
   return { items: result.items.map(mapEditorialPost), total: result.total };
 }
 

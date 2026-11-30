@@ -3,21 +3,27 @@ import { FEED_COOKIE } from "@/lib/feedFilter";
 import { FEED_VIEW_COOKIE } from "@/lib/feedViewCookie";
 
 /**
- * The front page and the lists are kept by Next and Cloudflare at their plain address, the same for everyone. An address
- * with a query (a filter, a search, another page) is drawn per visit, by a copy of the page under /_dinamico; so is the
- * front page for a reader with a saved feed or layout (their cookies). Cloudflare must not keep the front page for a
- * request with those cookies. The copies have no address of their own.
+ * The front page and the lists with filters, at their plain address: the same for everyone, so Cloudflare may keep them
+ * a short while (bots crawl them all day). They stay pages drawn per visit, not ISR: Next's router takes a prerendered
+ * page to be the same whatever the query, so the filters' links would all show the plain page.
+ * - An address with a query (a filter, a search, another page) is left as is: no-store, from Next.
+ * - The front page reads the reader's saved feed and layout (cookies): left as is with either cookie. Cloudflare must not
+ *   keep the front page for a request that carries them.
+ * Next leaves a Cache-Control already set on a page drawn per visit; nothing here sets a cookie.
  */
-export const PER_VISIT = "/_dinamico";
+const KEPT_SECONDS: Record<string, number> = { "/": 60, "/iniciativas": 300, "/editorial": 300, "/sitios": 300 };
+/** Next's expireTime (next.config.ts): the pages kept by Next serve stale up to there, and so do these. */
+const EXPIRE_SECONDS = 7200;
 
 export function proxy(request: NextRequest) {
-  const { pathname, search } = request.nextUrl;
-  if (pathname === PER_VISIT || pathname.startsWith(`${PER_VISIT}/`)) return new NextResponse(null, { status: 404 });
-  const reader = pathname === "/" && (request.cookies.has(FEED_COOKIE) || request.cookies.has(FEED_VIEW_COOKIE));
-  if (!search && !reader) return NextResponse.next();
-  const url = request.nextUrl.clone();
-  url.pathname = pathname === "/" ? PER_VISIT : `${PER_VISIT}${pathname}`;
-  return NextResponse.rewrite(url);
+  const response = NextResponse.next();
+  const seconds = KEPT_SECONDS[request.nextUrl.pathname];
+  const plain = !request.nextUrl.search && (request.method === "GET" || request.method === "HEAD");
+  const reader = request.nextUrl.pathname === "/" && (request.cookies.has(FEED_COOKIE) || request.cookies.has(FEED_VIEW_COOKIE));
+  if (seconds && plain && !reader) {
+    response.headers.set("Cache-Control", `public, s-maxage=${seconds}, stale-while-revalidate=${EXPIRE_SECONDS - seconds}`);
+  }
+  return response;
 }
 
-export const config = { matcher: ["/", "/iniciativas", "/editorial", "/sitios", "/_dinamico", "/_dinamico/:path*"] };
+export const config = { matcher: ["/", "/iniciativas", "/editorial", "/sitios"] };

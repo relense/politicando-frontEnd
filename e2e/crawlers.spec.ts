@@ -16,7 +16,7 @@ test("robots.txt keeps every crawler off cursor addresses", async ({ request }) 
   expect(groups.length).toBeGreaterThan(1);
   for (const group of groups) {
     for (const path of ["/admin", "/api/", "/*?depois=", "/*&depois=", "/*?cursor=", "/*?page="]) {
-      expect(group).toContain(`Disallow: ${path}\n`);
+      expect(`${group}\n`).toContain(`Disallow: ${path}\n`);
     }
   }
 });
