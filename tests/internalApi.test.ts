@@ -44,3 +44,27 @@ describe("the site's server calls the API", () => {
     expect(asked).toEqual([`${INTERNAL}/me?x=1`]);
   });
 });
+
+describe("while next build prerenders the plain pages", () => {
+  it("calls the API at its public address: Render's private network isn't there during builds", async () => {
+    vi.stubEnv("INTERNAL_API_URL", INTERNAL);
+    vi.stubEnv("NEXT_PHASE", "phase-production-build");
+    await request("/parties", z.unknown(), { cache: "no-store" });
+    expect(asked).toEqual([`${PUBLIC}/parties`]);
+  });
+
+  it("keeps a page calm with the API down, so a deploy never waits on the API; live, only «none here» is kept", async () => {
+    const { ApiError, keepsCalm } = await import("@/lib/api/client");
+    const down = new ApiError("Network error", null);
+    const failing = new ApiError("Failing", 503);
+    expect(keepsCalm(new ApiError("Not found", 404))).toBe(true);
+    expect(keepsCalm(new ApiError("Refused", 400))).toBe(true);
+    expect(keepsCalm(down)).toBe(false);
+    expect(keepsCalm(failing)).toBe(false);
+    expect(keepsCalm(new Error("a bug"))).toBe(false);
+    vi.stubEnv("NEXT_PHASE", "phase-production-build");
+    expect(keepsCalm(down)).toBe(true);
+    expect(keepsCalm(failing)).toBe(true);
+    expect(keepsCalm(new Error("a bug"))).toBe(false);
+  });
+});
