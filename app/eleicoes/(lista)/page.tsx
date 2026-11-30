@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { connection } from "next/server";
 import { Chamber } from "@/components/Chamber";
-import { ApiError, getElectionResult, getElectionsMenu, getParties } from "@/lib/api/client";
+import { getElectionResult, getElectionsMenu, getParties, keepsCalm } from "@/lib/api/client";
 import {
   chamberOrder,
   ELECTION_TYPES,
@@ -23,13 +22,15 @@ export const metadata: Metadata = {
   alternates: { canonical: "/eleicoes" },
 };
 
-/** Null while the API does not serve elections yet, so the page can say so calmly. */
+/** The same for everyone: kept 5 minutes by Next and Cloudflare. */
+export const revalidate = 300;
+
+/** Null while the API does not serve elections yet, so the page can say so calmly; down, the error page, which isn't kept. */
 async function loadElections(): Promise<{ elections: Election[]; upcoming: UpcomingElection[] } | null> {
   try {
     return await getElectionsMenu();
   } catch (error) {
-    // Not served yet (404) or the API down: the page's calm state, never the error page.
-    if (error instanceof ApiError) return null;
+    if (keepsCalm(error)) return null;
     throw error;
   }
 }
@@ -39,7 +40,6 @@ const newestFirst = (a: Election, b: Election) => b.date.localeCompare(a.date);
 const CARDS = 6;
 
 export default async function ElectionsPage() {
-  await connection();
   const [menu, parties] = await Promise.all([loadElections(), getParties().catch((): Party[] => [])]);
   const sorted = [...(menu?.elections ?? [])].sort(newestFirst);
   const today = new Date().toISOString().slice(0, 10);

@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { API_BASE_URL } from "@/lib/api/client";
+import { serverApiBase } from "@/lib/api/client";
 import { serverHeaders } from "@/lib/api/serverHeaders";
 
 /**
@@ -26,7 +26,7 @@ export const unsafePath = (path: string[]) => path.some((part) => part === "" ||
 
 export async function forwardToApi(request: NextRequest, path: string[]): Promise<Response> {
   if (unsafePath(path)) return Response.json({ error: { code: "not_found", message: "Not found" } }, { status: 404 });
-  const target = `${API_BASE_URL}/${path.map(encodeURIComponent).join("/")}${request.nextUrl.search}`;
+  const target = `${serverApiBase()}/${path.map(encodeURIComponent).join("/")}${request.nextUrl.search}`;
   const headers = new Headers();
   for (const name of PASSED_IN) {
     const value = request.headers.get(name);

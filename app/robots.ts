@@ -1,8 +1,12 @@
 import type { MetadataRoute } from "next";
 import { SITE_URL } from "@/lib/site";
 
-// The team's moderation area and the proxy to the API are not for search engines.
-const disallow = ["/admin", "/api/"];
+/**
+ * The team's moderation area and the proxy to the API are not for search engines. Nor are cursor addresses («Mais à
+ * frente», «Mais antigas»): each page links to the next, forever, and each filter starts a new chain (GPTBot crawled
+ * /agenda?depois=… every few seconds for hours). The first page of each list stays, and the detail pages are in the sitemap.
+ */
+const disallow = ["/admin", "/api/", "/*?depois=", "/*&depois=", "/*?cursor=", "/*?page="];
 
 /**
  * Crawlers that honour Crawl-delay (Google ignores it, and is unaffected): one page every few seconds, so a crawl of

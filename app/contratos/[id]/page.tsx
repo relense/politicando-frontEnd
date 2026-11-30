@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { connection } from "next/server";
 import type { ReactNode } from "react";
 import { cache } from "react";
 import { ContractsSource, PartyName, ProcedureBadge } from "@/components/ContractViews";
@@ -10,6 +9,13 @@ import { formatEuros, getContract, isContractId } from "@/lib/api/contracts";
 import { formatLongDate, formatNumber } from "@/lib/format";
 
 type Props = { params: Promise<{ id: string }> };
+
+/**
+ * The same for everyone, and a contract never changes once published: kept a day by Next and Cloudflare (scrapers crawl
+ * hundreds of thousands of them). Drawn on the first visit, not at build.
+ */
+export const revalidate = 86400;
+export const generateStaticParams = async () => [];
 
 /** One request per page, shared by the metadata and the page. Null when there is no such contract. */
 const loadContract = cache(async (id: string) => {
@@ -51,7 +57,6 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 }
 
 export default async function ContractPage({ params }: Props) {
-  await connection();
   const contract = await loadContract((await params).id);
   if (!contract) notFound();
   const direct = contract.procedure.kind.startsWith("direct_award");
