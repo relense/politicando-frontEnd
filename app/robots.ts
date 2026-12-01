@@ -8,9 +8,13 @@ import { SITE_URL } from "@/lib/site";
  * Nor are the account pages (sign in, sign up, password reset, settings, inbox, saved): the header links to them from
  * every page, so crawlers load them over and over, and they carry noindex anyway. "/conta" covers its subpages too
  * (it's a prefix; /contratos doesn't share it).
+ * Nor are the forms and private links: the error form is linked from the foot of every page with that page in its
+ * address (so one address per page), the search box is in the header and each search is a new address, and the
+ * feedback follow-up and newsletter links carry a private token.
  */
 const ACCOUNT = ["/entrar", "/criar-conta", "/conta", "/guardadas"];
-const disallow = ["/admin", "/api/", "/*?depois=", "/*&depois=", "/*?cursor=", "/*?page=", ...ACCOUNT];
+const FORMS = ["/feedback/nova", "/feedback/acompanhar/", "/newsletter/confirmar", "/newsletter/cancelar", "/procurar"];
+const disallow = ["/admin", "/api/", "/*?depois=", "/*&depois=", "/*?cursor=", "/*?page=", ...ACCOUNT, ...FORMS];
 
 /**
  * Crawlers that honour Crawl-delay (Google ignores it, and is unaffected): one page every few seconds, so a crawl of

@@ -25,7 +25,11 @@ const ACCOUNT_PAGES = [
   "/guardadas",
 ];
 
-test("robots.txt keeps every crawler off cursor addresses and the account pages", async ({ request }) => {
+// Forms and private links: the error form is linked from the foot of every page with that page in the address (one
+// address per page), the search box is in the header, and the follow-up and newsletter links carry a private token.
+const FORM_PAGES = ["/feedback/nova", "/feedback/acompanhar/", "/newsletter/confirmar", "/newsletter/cancelar", "/procurar"];
+
+test("robots.txt keeps every crawler off cursor addresses, the account pages and the forms", async ({ request }) => {
   const robots = await (await request.get("/robots.txt")).text();
   // Each group repeats them: a crawler follows only the most specific group that names it.
   const groups = robots.split(/\n\s*\n/).filter((group) => group.startsWith("User-Agent:"));
@@ -42,6 +46,7 @@ test("robots.txt keeps every crawler off cursor addresses and the account pages"
       "/criar-conta",
       "/conta",
       "/guardadas",
+      ...FORM_PAGES,
     ]) {
       expect(`${group}\n`).toContain(`Disallow: ${path}\n`);
     }
@@ -53,6 +58,12 @@ for (const path of ACCOUNT_PAGES) {
     expect(await robotsOf(request, path)).toMatch(/^noindex/);
   });
 }
+
+test("the feedback form is left out of the sitemap and not indexed", async ({ request }) => {
+  expect(await (await request.get("/sitemap.xml")).text()).not.toContain("/feedback/nova<");
+  expect(await robotsOf(request, "/feedback/nova")).toMatch(/^noindex/);
+  expect(await robotsOf(request, "/feedback/nova?tipo=erro&ligacao=%2Fagenda")).toMatch(/^noindex/);
+});
 
 test("a page further down a list is not indexed, but its links are followed", async ({ request }) => {
   expect(await robotsOf(request, "/agenda?depois=abc")).toBe("noindex, follow");

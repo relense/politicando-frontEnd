@@ -64,17 +64,19 @@ for (const [url, seconds] of [
 }
 
 // The front page and the lists with filters, at their plain address (proxy.ts): drawn per visit, but the same for
-// everyone, so Cloudflare may keep them briefly, with the same time to serve stale as the others.
-for (const [url, seconds] of [
-  ["/", 60],
-  ["/iniciativas", 300],
-  ["/editorial", 300],
-  ["/sitios", 300],
+// everyone, so Cloudflare may keep them briefly, with the same time to serve stale as the others. The agenda groups by
+// day and reads the time of the visit, so its stale copy lasts only 5 minutes.
+for (const [url, seconds, stale] of [
+  ["/", 60, 7140],
+  ["/agenda", 60, 300],
+  ["/iniciativas", 300, 6900],
+  ["/editorial", 300, 6900],
+  ["/sitios", 300, 6900],
 ] as const) {
   test(`${url} can be kept by a shared cache for ${seconds} s`, async ({ request }) => {
     const answer = await request.get(url);
     expect(answer.ok()).toBe(true);
-    expect(answer.headers()["cache-control"]).toBe(`public, s-maxage=${seconds}, stale-while-revalidate=${7200 - seconds}`);
+    expect(answer.headers()["cache-control"]).toBe(`public, s-maxage=${seconds}, stale-while-revalidate=${stale}`);
     expect(answer.headers()["set-cookie"]).toBeUndefined();
   });
 }
@@ -92,6 +94,8 @@ test("a contract's page can be kept by a shared cache for a day", async ({ reque
 for (const url of [
   "/?partido=ps",
   "/?q=orcamento",
+  "/agenda?tipo=parliament",
+  "/agenda?depois=abc",
   "/iniciativas?fase=debate",
   "/editorial?tipo=opinion",
   "/editorial?pagina=2",

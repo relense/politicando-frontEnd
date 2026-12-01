@@ -100,7 +100,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     at("/forum", { changeFrequency: "daily" }),
     at("/feedback", { changeFrequency: "daily" }),
     at("/feedback/correcoes", { changeFrequency: "weekly" }),
-    at("/feedback/nova", { changeFrequency: "monthly" }),
     at("/legislaturas", { changeFrequency: "monthly" }),
     at("/privacidade", { changeFrequency: "yearly" }),
     at("/cookies", { changeFrequency: "yearly" }),

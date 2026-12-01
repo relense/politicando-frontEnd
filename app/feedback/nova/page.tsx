@@ -47,6 +47,8 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
     title: `${tab.title} · Feedback`,
     description: tab.intro,
     alternates: { canonical: tab.key === "ideia" ? "/feedback/nova" : `/feedback/nova?tipo=${tab.key}` },
+    // A form, never useful in search (robots.txt keeps crawlers off it too).
+    robots: { index: false, follow: true },
   };
 }
 
