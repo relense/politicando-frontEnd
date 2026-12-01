@@ -67,6 +67,7 @@ for (const [url, seconds] of [
 // everyone, so Cloudflare may keep them briefly, with the same time to serve stale as the others.
 for (const [url, seconds] of [
   ["/", 60],
+  ["/agenda", 60],
   ["/iniciativas", 300],
   ["/editorial", 300],
   ["/sitios", 300],
@@ -92,6 +93,8 @@ test("a contract's page can be kept by a shared cache for a day", async ({ reque
 for (const url of [
   "/?partido=ps",
   "/?q=orcamento",
+  "/agenda?tipo=parliament",
+  "/agenda?depois=abc",
   "/iniciativas?fase=debate",
   "/editorial?tipo=opinion",
   "/editorial?pagina=2",
