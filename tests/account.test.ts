@@ -137,7 +137,8 @@ describe("the account's email", () => {
   it("words the email's errors", () => {
     expect(accountErrorMessage(new ApiError("x", 400, "invalid_email"))).toMatch(/email/);
     expect(accountErrorMessage(new ApiError("x", 400, "invalid_token"))).toMatch(/já não é válida/);
-    expect(accountErrorMessage(new ApiError("x", 409, "email_taken"))).toMatch(/outra conta/);
+    // Adding or changing the email in settings (docs/accounts-api.md); sign-up words it itself, with a link.
+    expect(accountErrorMessage(new ApiError("x", 409, "email_taken"))).toBe("Este email já está associado a outra conta.");
     // Suspended or banned by the team: said plainly, at login and when taking part.
     expect(accountErrorMessage(new ApiError("x", 403, "account_suspended"))).toBe(
       "Esta conta está suspensa pela moderação. Se achas que é um engano, escreve-nos pela página de feedback.",
