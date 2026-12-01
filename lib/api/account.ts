@@ -265,7 +265,7 @@ export function accountErrorMessage(error: unknown): string {
     case "invalid_token":
       return "Esta ligação já não é válida: expirou ou já foi usada.";
     case "email_taken":
-      return "Esse email já está confirmado noutra conta.";
+      return "Este email já está associado a outra conta.";
     case "mail_unavailable":
       return "Não conseguimos enviar emails neste momento. Tenta daqui a pouco.";
     case "account_suspended":
