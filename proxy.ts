@@ -11,9 +11,14 @@ import { FEED_VIEW_COOKIE } from "@/lib/feedViewCookie";
  *   keep the front page for a request that carries them.
  * Next leaves a Cache-Control already set on a page drawn per visit; nothing here sets a cookie.
  */
-const KEPT_SECONDS: Record<string, number> = { "/": 60, "/iniciativas": 300, "/editorial": 300, "/sitios": 300 };
+const KEPT_SECONDS: Record<string, number> = { "/": 60, "/agenda": 60, "/iniciativas": 300, "/editorial": 300, "/sitios": 300 };
 /** Next's expireTime (next.config.ts): the pages kept by Next serve stale up to there, and so do these. */
 const EXPIRE_SECONDS = 7200;
+/**
+ * How long a stale copy may be served instead, where up to expireTime is too long: the agenda groups by day and reads
+ * the time of the visit.
+ */
+const STALE_SECONDS: Record<string, number> = { "/agenda": 300 };
 
 export function proxy(request: NextRequest) {
   const response = NextResponse.next();
@@ -21,9 +26,10 @@ export function proxy(request: NextRequest) {
   const plain = !request.nextUrl.search && (request.method === "GET" || request.method === "HEAD");
   const reader = request.nextUrl.pathname === "/" && (request.cookies.has(FEED_COOKIE) || request.cookies.has(FEED_VIEW_COOKIE));
   if (seconds && plain && !reader) {
-    response.headers.set("Cache-Control", `public, s-maxage=${seconds}, stale-while-revalidate=${EXPIRE_SECONDS - seconds}`);
+    const stale = STALE_SECONDS[request.nextUrl.pathname] ?? EXPIRE_SECONDS - seconds;
+    response.headers.set("Cache-Control", `public, s-maxage=${seconds}, stale-while-revalidate=${stale}`);
   }
   return response;
 }
 
-export const config = { matcher: ["/", "/iniciativas", "/editorial", "/sitios"] };
+export const config = { matcher: ["/", "/agenda", "/iniciativas", "/editorial", "/sitios"] };
