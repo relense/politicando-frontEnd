@@ -1041,6 +1041,18 @@ test("news: readers vote up or down, take the vote back, and sort by the most vo
   await expect(page.getByText(/as mais polémicas dos últimos 7 dias primeiro/)).toBeVisible();
 });
 
+test("stories: a party's news are the same cards as the front page, with Importa and no vote arrows", async ({ page }) => {
+  test.skip(!FEATURES.stories, "Stories are switched off in lib/features.ts.");
+  await page.goto("/partido/ps");
+  const card = page
+    .locator("main article")
+    .filter({ has: page.getByRole("link", { name: "Notícia de teste número 100: Parlamento debate o orçamento & a saúde", exact: true }) })
+    .first();
+  await expect(card).toContainText("+3 jornais");
+  await expect(card.getByRole("button", { name: /^Importa/ })).toBeVisible();
+  await expect(page.locator("main").getByRole("button", { name: /^Votar (a favor de|contra) «/ })).toHaveCount(0);
+});
+
 test("stories: one card per news told by several outlets, Importa, Hoje em 5, every version and one debate", async ({ page }) => {
   test.skip(!FEATURES.stories, "Stories are switched off in lib/features.ts.");
   // Importa needs an account.
