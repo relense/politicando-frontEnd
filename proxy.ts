@@ -3,7 +3,7 @@ import { FEED_COOKIE } from "@/lib/feedFilter";
 import { FEED_VIEW_COOKIE } from "@/lib/feedViewCookie";
 
 /**
- * The front page and the lists with filters, at their plain address: the same for everyone, so Cloudflare may keep them
+ * The front page, the agenda and the lists with filters, at their plain address: the same for everyone, so Cloudflare may keep them
  * a short while (bots crawl them all day). They stay pages drawn per visit, not ISR: Next's router takes a prerendered
  * page to be the same whatever the query, so the filters' links would all show the plain page.
  * - An address with a query (a filter, a search, another page) is left as is: no-store, from Next.

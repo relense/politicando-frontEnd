@@ -177,6 +177,8 @@ export const accountHandlers = [
     const email = typeof body.email === "string" ? body.email.trim() : "";
     const newsletter = body.newsletter === true;
     if ((email && !EMAIL.test(email)) || (newsletter && !email)) return fail(400, "invalid_email", "That is not a valid email address");
+    // Another account confirmed it: nothing is created and nobody is logged in (docs/accounts-api.md).
+    if (email && emailTaken(email, -1)) return fail(409, "email_taken", "Another account confirmed this email");
     const reader: MockReader = {
       id: nextId++,
       username,
@@ -240,6 +242,7 @@ export const accountHandlers = [
       const body = (await request.json().catch(() => ({}))) as { email?: unknown; newsletter?: unknown };
       const email = typeof body.email === "string" ? body.email.trim() : "";
       if (!EMAIL.test(email)) return fail(400, "invalid_email", "That is not a valid email address");
+      if (emailTaken(email, reader.id)) return fail(409, "email_taken", "Another account confirmed this email");
       // true: subscribe once confirmed; false: don't; left out ("Reenviar"): the earlier choice for the same address, off for a new one.
       const same = reader.email?.toLowerCase() === email.toLowerCase();
       const newsletter = body.newsletter === true || (body.newsletter === undefined && same && reader.newsletter !== "none");
