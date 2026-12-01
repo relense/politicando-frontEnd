@@ -1006,12 +1006,13 @@ test("news: opening an article counts one read, sent by the browser, and the car
   expect(again).toBe(false);
 
   await page.goto("/");
-  // Other tests read article 100 too, so only the shape of the count is checked.
+  // Other tests read article 100 too (1 284 to start with, and the desktop and mobile runs share the mock API), so it
+  // passes 1 300 in a full run: only the shape of the count is checked.
   await expect(
     page
       .locator("main article")
       .filter({ hasText: "Notícia de teste número 100" })
-      .getByText(/^1\s?2\d\d leituras$/),
+      .getByText(/^1\s?\d{3} leituras$/),
   ).toBeVisible();
 });
 
