@@ -49,6 +49,54 @@ test("signing up with an email and the newsletter, then confirming it with the b
   ).toHaveAttribute("href", "/conta#email");
 });
 
+/** An account whose email is confirmed, logged out afterwards: its address is taken for everyone else. */
+async function takenEmail(page: import("@playwright/test").Page): Promise<string> {
+  const name = `c${unique()}`;
+  const email = `${name}@exemplo.pt`;
+  const answer = await page.request.post("/api/v2/auth/register", {
+    data: { username: name, password: "uma-frase-bem-comprida", recaptchaToken: "captcha-disabled", email },
+  });
+  expect(answer.ok()).toBe(true);
+  const confirmed = await page.request.post("/api/v2/auth/email/confirm", { data: { token: await lastEmailToken(page, email) } });
+  expect(confirmed.ok(), await confirmed.text()).toBe(true);
+  await page.request.post("/api/v2/auth/logout");
+  return email;
+}
+
+test("signing up with an email another account confirmed creates nothing and offers to recover the password", async ({ page }) => {
+  const email = await takenEmail(page);
+  const name = `n${unique()}`;
+  await page.goto("/criar-conta");
+  await page.getByLabel("Nome público").fill(name);
+  await page.getByLabel("Palavra-passe", { exact: true }).fill("uma-frase-bem-comprida");
+  await page.getByLabel(/^Email \(opcional\)/).fill(email);
+  await page.getByRole("checkbox", { name: /Aceito os/ }).check();
+  await page.getByRole("checkbox", { name: /Não sou um robô/ }).check();
+  await page.getByRole("button", { name: "Criar conta" }).click();
+  const alert = page.locator("main form").getByRole("alert");
+  await expect(alert).toContainText("Este email já está associado a uma conta. Esqueceste-te da palavra-passe?");
+  await expect(alert.getByRole("link", { name: "Esqueceste-te da palavra-passe?" })).toHaveAttribute("href", "/conta/recuperar");
+  await expect(page.getByRole("heading", { name: "Conta criada" })).toHaveCount(0);
+  await noSeriousA11yIssues(page);
+  // Nobody is logged in, and the name is still free.
+  expect((await page.request.get("/api/v2/me")).status()).toBe(401);
+  const free = await page.request.post("/api/v2/auth/register", {
+    data: { username: name, password: "uma-frase-bem-comprida", recaptchaToken: "captcha-disabled" },
+  });
+  expect(free.status()).toBe(201);
+});
+
+test("the profile won't take an email another account confirmed", async ({ page }) => {
+  const email = await takenEmail(page);
+  await signUp(page);
+  await page.goto("/conta");
+  const card = page.getByRole("region", { name: "Protege a tua conta" });
+  await card.getByLabel("Email", { exact: true }).fill(email);
+  await card.getByRole("button", { name: "Adicionar" }).click();
+  await expect(page.getByText("Este email já está associado a outra conta.")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Email e newsletter" })).not.toContainText(email);
+});
+
 test("the profile asks for an email on every visit, adds, confirms and removes it, and toggles the newsletter", async ({ page }) => {
   await signUp(page);
   const email = `p${unique()}@exemplo.pt`;

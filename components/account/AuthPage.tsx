@@ -16,6 +16,16 @@ type Mode = "login" | "register";
 /** Sent when the captcha is switched off for testing. The API decides whether it is accepted. */
 const CAPTCHA_OFF_TOKEN = "captcha-disabled";
 
+/** Sign-up with an email another account confirmed (409 email_taken): nothing was created; they may own that account. */
+const EMAIL_TAKEN = (
+  <>
+    Este email já está associado a uma conta.{" "}
+    <Link href="/conta/recuperar" className="font-bold underline">
+      Esqueceste-te da palavra-passe?
+    </Link>
+  </>
+);
+
 export const USERNAME_RULE = /^[A-Za-z0-9_]{3,20}$/;
 const COMMON = ["password", "palavra-passe", "palavrapasse", "12345678", "123456789", "qwertyui", "politicando", "portugal"];
 
@@ -227,9 +237,8 @@ function AuthForm({ mode, back, onCreated }: { mode: Mode; back: string; onCreat
   const captchaOff = isCaptchaOff();
 
   const submit = useMutation({
-    mutationFn: async ({ name, captchaToken }: { name: string; captchaToken: string }) => {
+    mutationFn: async ({ name, given, captchaToken }: { name: string; given: string; captchaToken: string }) => {
       if (!register_) return { user: await logIn({ username: name, password, captchaToken }), emailSent: false, newsletter: null };
-      const given = email.trim();
       return register({ username: name, password, captchaToken, signupFrom: back, ...(given ? { email: given, newsletter } : {}) });
     },
     onSuccess: async (answer) => {
@@ -252,10 +261,13 @@ function AuthForm({ mode, back, onCreated }: { mode: Mode; back: string; onCreat
       ? "Esse nome já está a ser usado. Escolhe outro."
       : null;
   const passwordProblem = password.length < 8 ? "Pelo menos 8 caracteres." : password.length > 200 ? "Até 200 caracteres." : null;
+  const emailTaken =
+    register_ && submit.error instanceof ApiError && submit.error.code === "email_taken" && submit.variables?.given === email.trim();
   const emailError =
     emailProblem(email) ??
     (newsletter && !email.trim() ? "Para receberes a newsletter, junta o teu email." : null) ??
-    (submit.error instanceof ApiError && submit.error.code === "invalid_email" ? accountErrorMessage(submit.error) : null);
+    (submit.error instanceof ApiError && submit.error.code === "invalid_email" ? accountErrorMessage(submit.error) : null) ??
+    (emailTaken ? EMAIL_TAKEN : null);
   const problems = register_
     ? [nameProblem, passwordProblem, emailProblem(email), newsletter && !email.trim() ? "newsletter" : null, terms ? null : "terms"].filter(
         Boolean,
@@ -270,7 +282,7 @@ function AuthForm({ mode, back, onCreated }: { mode: Mode; back: string; onCreat
     const captchaToken = captchaOff ? CAPTCHA_OFF_TOKEN : token;
     setCaptchaError(!captchaToken);
     if (!captchaToken) return;
-    submit.mutate({ name: username.trim(), captchaToken });
+    submit.mutate({ name: username.trim(), given: email.trim(), captchaToken });
   }
 
   if (!isCaptchaConfigured()) return <p className="mt-6 text-muted">As contas estão temporariamente indisponíveis.</p>;
@@ -427,7 +439,9 @@ function AuthForm({ mode, back, onCreated }: { mode: Mode; back: string; onCreat
             ? "Escreve o nome e a palavra-passe."
             : captchaError
               ? "Confirma que não és um robô."
-              : accountErrorMessage(submit.error)}
+              : register_ && submit.error instanceof ApiError && submit.error.code === "email_taken"
+                ? EMAIL_TAKEN
+                : accountErrorMessage(submit.error)}
         </p>
       )}
 
@@ -460,7 +474,7 @@ function Field({
   id: string;
   label: string;
   hint?: string;
-  error?: string | null;
+  error?: ReactNode;
   after?: ReactNode;
   children: (props: { id: string; "aria-describedby"?: string; "aria-invalid"?: true }) => ReactNode;
 }) {
