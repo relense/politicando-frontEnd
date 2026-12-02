@@ -60,6 +60,25 @@ test("home scrolling still loads the home feed after visiting a party", async ({
   await expect(page.getByRole("article").nth(30)).toContainText("número 70");
 });
 
+test("blog: the cover photo is drawn over its blurred backdrop, not under it", async ({ page }) => {
+  // A one-pixel PNG stands in for the cover (mocks/editorialFixtures.ts), so no outside server is called.
+  await page.route("https://example.com/capa-*.png", (route) =>
+    route.fulfill({
+      contentType: "image/png",
+      body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==", "base64"),
+    }),
+  );
+  await page.goto("/editorial/como-se-faz-uma-lei");
+  const cover = page.locator("main img.object-contain");
+  await expect(cover).toBeVisible();
+  // Whatever is on top at the frame's centre is what the reader sees: the sharp photo, not the faded blurred copy.
+  const onTop = await cover.evaluate((image) => {
+    const box = image.getBoundingClientRect();
+    return document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2) === image;
+  });
+  expect(onTop).toBe(true);
+});
+
 test("back navigation shows the right article", async ({ page }) => {
   await page.goto("/article/100");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("número 100");
