@@ -92,7 +92,8 @@ export function ArticleImage({
       loading="lazy"
       referrerPolicy="no-referrer"
       onError={() => setFailed(src)}
-      className={imageClassName}
+      // Positioned too, so it paints over the blurred copy behind it (which is absolute) instead of under it.
+      className={backdrop ? `relative ${imageClassName ?? ""}` : imageClassName}
     />
   );
 

@@ -42,7 +42,8 @@ export const editorialPosts: ApiEditorialDetailInput[] = [
     title: "Como se faz uma lei",
     subtitle: "Da proposta à promulgação, passo a passo.",
     authorName: null,
-    coverImageUrl: null,
+    // e2e serves this address itself (the cover over its blurred backdrop); elsewhere it fails to load and hides.
+    coverImageUrl: "https://example.com/capa-como-se-faz-uma-lei.png",
     media: null,
     tags: [],
     featured: false,

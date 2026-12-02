@@ -60,6 +60,25 @@ test("home scrolling still loads the home feed after visiting a party", async ({
   await expect(page.getByRole("article").nth(30)).toContainText("número 70");
 });
 
+test("blog: the cover photo is drawn over its blurred backdrop, not under it", async ({ page }) => {
+  // A one-pixel PNG stands in for the cover (mocks/editorialFixtures.ts), so no outside server is called.
+  await page.route("https://example.com/capa-*.png", (route) =>
+    route.fulfill({
+      contentType: "image/png",
+      body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==", "base64"),
+    }),
+  );
+  await page.goto("/editorial/como-se-faz-uma-lei");
+  const cover = page.locator("main img.object-contain");
+  await expect(cover).toBeVisible();
+  // Whatever is on top at the frame's centre is what the reader sees: the sharp photo, not the faded blurred copy.
+  const onTop = await cover.evaluate((image) => {
+    const box = image.getBoundingClientRect();
+    return document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2) === image;
+  });
+  expect(onTop).toBe(true);
+});
+
 test("back navigation shows the right article", async ({ page }) => {
   await page.goto("/article/100");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("número 100");
@@ -1039,6 +1058,18 @@ test("news: readers vote up or down, take the vote back, and sort by the most vo
   await page.goto("/?ordem=polemicas");
   await expect(page.locator("main article").first()).toContainText("Notícia de teste número 97");
   await expect(page.getByText(/as mais polémicas dos últimos 7 dias primeiro/)).toBeVisible();
+});
+
+test("stories: a party's news are the same cards as the front page, with Importa and no vote arrows", async ({ page }) => {
+  test.skip(!FEATURES.stories, "Stories are switched off in lib/features.ts.");
+  await page.goto("/partido/ps");
+  const card = page
+    .locator("main article")
+    .filter({ has: page.getByRole("link", { name: "Notícia de teste número 100: Parlamento debate o orçamento & a saúde", exact: true }) })
+    .first();
+  await expect(card).toContainText("+3 jornais");
+  await expect(card.getByRole("button", { name: /^Importa/ })).toBeVisible();
+  await expect(page.locator("main").getByRole("button", { name: /^Votar (a favor de|contra) «/ })).toHaveCount(0);
 });
 
 test("stories: one card per news told by several outlets, Importa, Hoje em 5, every version and one debate", async ({ page }) => {

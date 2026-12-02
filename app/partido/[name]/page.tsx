@@ -11,7 +11,9 @@ import { PartyLogo } from "@/components/PartyLogo";
 import { PartyVoteSummary } from "@/components/PartyVoteSummary";
 import { PartyProfile } from "@/components/PartyProfile";
 import { PartyVotes } from "@/components/PartyVotes";
-import { FEED_PAGE_SIZE, getElections, getFeedPage, getInitiatives, getParliament, getParties, getPartyStandings } from "@/lib/api/client";
+import { loadFeed } from "@/lib/api/feed";
+import { NEWEST } from "@/lib/feedFilter";
+import { FEED_PAGE_SIZE, getElections, getInitiatives, getParliament, getParties, getPartyStandings } from "@/lib/api/client";
 import { formatNumber, formatPercent } from "@/lib/format";
 import { partyLeaders } from "@/lib/parliament";
 import { getPartyVoteSummary } from "@/lib/api/partyVotes";
@@ -66,8 +68,10 @@ export default async function PartyPage({ params, searchParams }: Props) {
   // Old links such as /partido/l keep working and move to the current address.
   if (name !== party.slug) permanentRedirect(`${partyPath(party.slug)}${typeof ver === "string" ? `?ver=${encodeURIComponent(ver)}` : ""}`);
 
-  // The news tab (the usual one) doesn't depend on the seats, so its news start loading now too.
-  const news = !ver || ver === "noticias" ? getFeedPage({ party: party.slug, limit: FEED_PAGE_SIZE }) : null;
+  // The news tab (the usual one) doesn't depend on the seats, so its news start loading now too. The same feed as the
+  // front page (stories with Importa when they're on), only this party's.
+  const loadNews = () => loadFeed({ party: party.slug, limit: FEED_PAGE_SIZE }, NEWEST);
+  const news = !ver || ver === "noticias" ? loadNews() : null;
   news?.catch(() => {});
   const [parliament, standings, legislativas] = await shared;
   const seats = parliament?.groups.find((group) => group.party.slug === party.slug)?.seats ?? 0;
@@ -79,7 +83,7 @@ export default async function PartyPage({ params, searchParams }: Props) {
   const { leader } = partyLeaders(deputies, party.slug);
 
   const [page, initiatives, votes] = await Promise.all([
-    tab === "noticias" ? (news ?? getFeedPage({ party: party.slug, limit: FEED_PAGE_SIZE })) : null,
+    tab === "noticias" ? (news ?? loadNews()) : null,
     seats > 0 && (tab === "noticias" || tab === "iniciativas") ? getInitiatives({ party: party.slug }).catch(() => null) : null,
     seats > 0 ? getPartyVoteSummary(party.slug) : null,
   ]);
