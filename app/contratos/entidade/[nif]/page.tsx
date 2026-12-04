@@ -3,19 +3,50 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { cache } from "react";
-import { ContractList, ContractsSource, percentOf, Ranking } from "@/components/ContractViews";
+import { ContractList, ContractsSource, percentOf, Ranking, ShareChart } from "@/components/ContractViews";
 import { ApiError } from "@/lib/api/client";
-import { contractsLabel, formatEurosShort, getContractParty, getContractStats, isNif, type ContractSide } from "@/lib/api/contracts";
+import {
+  contractsLabel,
+  directAwardTotals,
+  formatEurosShort,
+  getContractParty,
+  getContractStats,
+  getProcedureTotals,
+  isNif,
+  partySummary,
+  type ContractSide,
+} from "@/lib/api/contracts";
+import { cpvCategories, mostValue } from "@/lib/cpvCategories";
 import { formatNumber } from "@/lib/format";
 
 type Props = { params: Promise<{ nif: string }>; searchParams: Promise<{ lado?: string | string[] }> };
 
 /** Each side of a NIF in the contracts: what it's called, who is on the other side, and how the full list filters it. */
 const SIDES = {
-  comprador: { title: "Como comprador", counterpartTitle: "A quem mais pagou", all: "que adjudicou", filter: "entidade" },
-  fornecedor: { title: "Como fornecedor", counterpartTitle: "Quem mais lhe pagou", all: "que ganhou", filter: "fornecedor" },
+  comprador: {
+    title: "Como comprador",
+    counterpartTitle: "A quem mais pagou",
+    all: "que adjudicou",
+    filter: "entidade",
+    what: "O que comprou",
+    how: "Como comprou",
+  },
+  fornecedor: {
+    title: "Como fornecedor",
+    counterpartTitle: "Quem mais lhe pagou",
+    all: "que ganhou",
+    filter: "fornecedor",
+    what: "O que vendeu",
+    how: "Como ganhou",
+  },
 } as const;
 type SideKey = keyof typeof SIDES;
+
+/** Below this many contracts, shares and charts say little: the summary and the list only. */
+const FEW = 5;
+
+/** The national share of direct awards, from the overview's own totals: the benchmark beside an entity's. */
+type National = { countShare: number; totalShare: number };
 
 const loadParty = cache(async (nif: string) => {
   if (!isNif(nif)) return null;
@@ -48,11 +79,20 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-function Side({ title, side, counterpartTitle }: { title: string; side: ContractSide; counterpartTitle: string }) {
+function Side({ shown, side, national }: { shown: SideKey; side: ContractSide; national: National | null }) {
+  const view = SIDES[shown];
+  const categories = cpvCategories(side.byCpv).map((item) => ({ ...item, key: item.label }));
+  const charts = side.count >= FEW && (categories.length > 0 || side.byProcedure.length > 0);
   return (
     <section className="rounded-2xl border border-line p-5">
-      <h2 className="text-xl font-bold">{title}</h2>
-      <dl className="mt-4 grid grid-cols-3 gap-3">
+      <h2 className="text-xl font-bold">{view.title}</h2>
+      <section aria-labelledby="em-resumo" className="mt-4">
+        <h3 id="em-resumo" className="font-mono text-xs uppercase tracking-widest text-muted">
+          Em resumo
+        </h3>
+        <p className="mt-1 max-w-2xl leading-relaxed">{partySummary(side, shown, national?.countShare).join(" ")}</p>
+      </section>
+      <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
         <div>
           <dt className="font-mono text-xs text-muted">Contratos</dt>
           <dd className="text-2xl font-bold tabular-nums">{formatNumber(side.count)}</dd>
@@ -61,15 +101,41 @@ function Side({ title, side, counterpartTitle }: { title: string; side: Contract
           <dt className="font-mono text-xs text-muted">Valor contratado</dt>
           <dd className="text-2xl font-bold tabular-nums">{formatEurosShort(side.total)}</dd>
         </div>
-        <div>
+        <div className="col-span-2 sm:col-span-1">
           <dt className="font-mono text-xs text-muted">Por ajuste direto</dt>
           <dd className="text-2xl font-bold tabular-nums">{formatNumber(side.directAwards)}</dd>
-          <dd className="font-mono text-xs text-muted">{percentOf(side.directAwards, side.count)} dos contratos</dd>
+          <dd className="font-mono text-xs text-muted">
+            {percentOf(side.directAwards, side.count)} dos contratos
+            {side.directAwardTotal !== null &&
+              ` · ${formatEurosShort(side.directAwardTotal)} (${percentOf(side.directAwardTotal, side.total) ?? "0,0%"} do valor)`}
+          </dd>
+          {national && (
+            <dd className="mt-1 font-mono text-xs text-muted">
+              Média nacional: {percentOf(national.countShare, 100)} dos contratos · {percentOf(national.totalShare, 100)} do valor
+            </dd>
+          )}
         </div>
       </dl>
+      {side.consortium && side.consortium.count > 0 && (
+        <p className="mt-3 text-sm text-muted">
+          Inclui {contractsLabel(side.consortium.count)} em consórcio ({formatEurosShort(side.consortium.total)}).
+        </p>
+      )}
+      {charts && (
+        <div className="mt-5 grid gap-4 md:grid-cols-2">
+          {categories.length > 0 && <ShareChart id="o-que" title={view.what} items={categories} note={mostValue(categories)} />}
+          {side.byProcedure.length > 0 && (
+            <ShareChart id="como" title={view.how} items={side.byProcedure.map((item) => ({ ...item, key: item.kind }))} />
+          )}
+        </div>
+      )}
       {side.counterparts.length > 0 && (
         <div className="mt-5">
-          <Ranking title={counterpartTitle} items={side.counterparts} href={(key) => (isNif(key) ? `/contratos/entidade/${key}` : null)} />
+          <Ranking
+            title={view.counterpartTitle}
+            items={side.counterparts}
+            href={(key) => (isNif(key) ? `/contratos/entidade/${key}` : null)}
+          />
         </div>
       )}
     </section>
@@ -79,15 +145,23 @@ function Side({ title, side, counterpartTitle }: { title: string; side: Contract
 export default async function ContractPartyPage({ params, searchParams }: Props) {
   await connection();
   // The update date is the one the overview shows: the same call, already kept by the API.
-  const [party, updated, { lado }] = await Promise.all([
+  const [party, updated, national, { lado }] = await Promise.all([
     params.then(({ nif }) => loadParty(nif)),
     getContractStats("year").catch(() => null),
+    getProcedureTotals()
+      .then((procedures): National | null => {
+        const direct = directAwardTotals(procedures);
+        return direct.allCount > 0 ? { countShare: direct.countShare, totalShare: direct.totalShare } : null;
+      })
+      .catch(() => null),
     searchParams,
   ]);
   if (!party) notFound();
   const buyer = party.asEntity.count > 0;
   const supplier = party.asSupplier.count > 0;
-  const both = buyer && supplier;
+  // A private individual: the list only, no summary, figures or comparisons.
+  const person = party.person;
+  const both = buyer && supplier && !person;
   const role = both ? "Entidade pública e fornecedor" : buyer ? "Entidade pública" : "Fornecedor do Estado";
   // On both sides, tabs: the one asked for (?lado=), else the side with more value.
   const asked = lado === "comprador" || lado === "fornecedor" ? lado : null;
@@ -97,6 +171,7 @@ export default async function ContractPartyPage({ params, searchParams }: Props)
       ? "comprador"
       : "fornecedor";
   const view = SIDES[shown];
+  const side = shown === "comprador" ? party.asEntity : party.asSupplier;
   // With tabs, the latest contracts of the side shown.
   const latest = both
     ? party.latest.filter((contract) =>
@@ -113,20 +188,6 @@ export default async function ContractPartyPage({ params, searchParams }: Props)
         <p className="mb-2 font-mono text-xs uppercase tracking-widest text-muted">{role}</p>
         <h1 className="break-words text-3xl font-bold leading-tight sm:text-4xl">{party.name}</h1>
         <p className="mt-2 font-mono text-sm text-muted">NIF {party.nif}</p>
-        <p className="mt-3 max-w-2xl leading-relaxed">
-          {buyer && (
-            <>
-              Adjudicou <strong>{contractsLabel(party.asEntity.count)}</strong> públicos, no valor de{" "}
-              <strong>{formatEurosShort(party.asEntity.total)}</strong> sem IVA.{" "}
-            </>
-          )}
-          {supplier && (
-            <>
-              Ganhou <strong>{contractsLabel(party.asSupplier.count)}</strong> públicos, no valor de{" "}
-              <strong>{formatEurosShort(party.asSupplier.total)}</strong> sem IVA.
-            </>
-          )}
-        </p>
       </header>
 
       {both && (
@@ -145,7 +206,7 @@ export default async function ContractPartyPage({ params, searchParams }: Props)
           ))}
         </nav>
       )}
-      <Side title={view.title} side={shown === "comprador" ? party.asEntity : party.asSupplier} counterpartTitle={view.counterpartTitle} />
+      {!person && <Side shown={shown} side={side} national={national} />}
 
       {/* The API's latest contracts mix both sides (up to 10): a tab may have none of them, but always has its full list. */}
       <section aria-labelledby="ultimos" className="mt-10">
@@ -166,8 +227,9 @@ export default async function ContractPartyPage({ params, searchParams }: Props)
 
       <p className="mt-8 max-w-2xl text-sm leading-relaxed text-muted">
         Os números mostram o que as entidades públicas publicaram no Portal BASE. O valor contratado é o preço com que cada contrato foi
-        assinado, tal como as entidades o publicam: não são pagamentos confirmados. Um ajuste direto é legal dentro dos limites da lei; os
-        dados servem para conhecer padrões, não para tirar conclusões sobre um contrato em particular.
+        assinado, tal como as entidades o publicam: não são pagamentos confirmados. Num contrato em consórcio, com mais de um fornecedor,
+        cada fornecedor conta com o valor total do contrato. Um ajuste direto é legal dentro dos limites da lei; os dados servem para
+        conhecer padrões, não para tirar conclusões sobre um contrato em particular.
       </p>
       <ContractsSource updatedAt={updated?.updatedAt} source={updated?.source} />
     </div>

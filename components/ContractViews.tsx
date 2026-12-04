@@ -49,6 +49,10 @@ export function ContractItem({ contract }: { contract: ContractSummary }) {
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
           <ProcedureBadge kind={contract.procedure.kind} label={contract.procedure.label} />
+          {/* More than one supplier: each counts the contract's full price, so the badge says why. */}
+          {contract.suppliers.length > 1 && (
+            <span className="rounded-full border border-line px-2 py-0.5 font-mono text-[11px] font-bold">Em consórcio</span>
+          )}
           <span className="font-mono text-xs text-muted">{formatDate(contract.publishedAt ?? contract.signedAt)}</span>
         </div>
         <h3 className="mt-2 line-clamp-4 break-words font-bold leading-snug">
@@ -97,6 +101,48 @@ export function ContractList({ contracts, label }: { contracts: ContractSummary[
         <ContractItem key={contract.id} contract={contract} />
       ))}
     </ul>
+  );
+}
+
+/**
+ * How a whole splits, by value: a bar for each part's share of the total, the percentage and euros in words beside it
+ * and the number of contracts under it, so the colour of the bar is never the only way to read it.
+ */
+export function ShareChart({
+  id,
+  title,
+  items,
+  note,
+}: {
+  id: string;
+  title: string;
+  items: { key: string; label: string; count: number; total: number }[];
+  note?: string | null;
+}) {
+  const all = items.reduce((sum, item) => sum + item.total, 0);
+  return (
+    <section aria-labelledby={id} className="rounded-2xl border border-line p-4">
+      <h3 id={id} className="font-bold">
+        {title}
+      </h3>
+      {note && <p className="mt-1 text-sm leading-relaxed">{note}</p>}
+      <ul className="mt-3 space-y-3">
+        {items.map((item) => (
+          <li key={item.key} className="text-sm">
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="min-w-0 break-words">{item.label}</span>
+              <span className="shrink-0 font-mono text-xs tabular-nums">
+                <strong>{percentOf(item.total, all) ?? "0,0%"}</strong> · {formatEurosShort(item.total)}
+              </span>
+            </div>
+            <div aria-hidden="true" className="mt-1 h-1.5 rounded-full bg-surface">
+              <div className="h-full rounded-full bg-ink" style={{ width: `${Math.max(1, share(item.total, all))}%` }} />
+            </div>
+            <p className="mt-0.5 font-mono text-[11px] text-muted">{contractsLabel(item.count)}</p>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

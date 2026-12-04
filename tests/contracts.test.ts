@@ -12,9 +12,12 @@ import {
   getContractStats,
   mapContractDetail,
   mapContractSummary,
+  partySummary,
   procedureFilter,
   share,
+  type ContractSide,
 } from "@/lib/api/contracts";
+import { cpvCategories, mostValue } from "@/lib/cpvCategories";
 import { API, handlers } from "@/mocks/handlers";
 
 const server = setupServer(...handlers);
@@ -128,5 +131,115 @@ describe("contracts client", () => {
   it("rejects a malformed answer", async () => {
     server.use(http.get(`${API}/contracts`, () => HttpResponse.json({ items: [{ id: 1 }] })));
     await expect(getContracts()).rejects.toThrow(/Unexpected response/);
+  });
+});
+
+describe("an entity's figures (GET /contracts/parties/:nif)", () => {
+  it("reads the direct awards' value, the breakdowns, consortia and whether it's a person", async () => {
+    const party = await getContractParty("600000001");
+    expect(party.person).toBe(false);
+    expect(party.asEntity.directAwardTotal).toEqual(expect.any(Number));
+    expect(party.asEntity.byProcedure[0]).toMatchObject({ kind: expect.any(String), label: expect.any(String) });
+    expect(party.asEntity.byCpv.length).toBeGreaterThan(0);
+    expect(party.asEntity.consortium).toEqual({ count: expect.any(Number), total: expect.any(Number) });
+  });
+
+  it("an older API without them still gives a page: no value, empty breakdowns, not a person", async () => {
+    const side = { count: 2, total: 10, directAwards: 1, counterparts: [] };
+    server.use(
+      http.get(`${API}/contracts/parties/:nif`, () =>
+        HttpResponse.json({ nif: "600000001", name: "Município", asEntity: side, asSupplier: { ...side, count: 0 }, latest: [] }),
+      ),
+    );
+    const party = await getContractParty("600000001");
+    expect(party.person).toBe(false);
+    expect(party.asEntity).toMatchObject({ directAwardTotal: null, byProcedure: [], byYear: [], byCpv: [], consortium: null });
+  });
+});
+
+describe("an entity's summary, in plain words", () => {
+  const side = (over: Partial<ContractSide> = {}): ContractSide => ({
+    count: 391,
+    total: 92_000_000,
+    directAwards: 76,
+    directAwardTotal: 4_100_000,
+    byProcedure: [],
+    byYear: [],
+    byCpv: [],
+    consortium: null,
+    counterparts: [{ key: "600000101", label: "Autoridade Tributária e Aduaneira", count: 40, total: 14_700_000 }],
+    ...over,
+  });
+
+  it("a supplier: what it won, its biggest client, and how much came by direct award, with no judgement", () => {
+    expect(partySummary(side(), "fornecedor")).toEqual([
+      "Ganhou 391 contratos públicos, no valor de 92 milhões € sem IVA.",
+      "O maior cliente é Autoridade Tributária e Aduaneira (14,7 milhões €).",
+      "19,4% dos contratos foram por ajuste direto.",
+    ]);
+  });
+
+  it("compares the direct awards with the national average, only as above or below", () => {
+    expect(partySummary(side(), "fornecedor", 45.6)[2]).toBe(
+      "19,4% dos contratos foram por ajuste direto, abaixo da média nacional de 45,6%.",
+    );
+    expect(partySummary(side({ directAwards: 300 }), "fornecedor", 45.6)[2]).toBe(
+      "76,7% dos contratos foram por ajuste direto, acima da média nacional de 45,6%.",
+    );
+    // The same once rounded: neither above nor below.
+    expect(partySummary(side(), "fornecedor", 19.44)[2]).toBe(
+      "19,4% dos contratos foram por ajuste direto, em linha com a média nacional de 19,4%.",
+    );
+  });
+
+  it("a buyer: what it awarded and its biggest supplier; one contract and no partner read right", () => {
+    expect(partySummary(side({ count: 1, total: 900, directAwards: 0, counterparts: [] }), "comprador")).toEqual([
+      "Celebrou 1 contrato público, no valor de 900\u00a0€ sem IVA.",
+      "Nenhum foi por ajuste direto.",
+    ]);
+    expect(partySummary(side(), "comprador")[1]).toBe("O maior fornecedor é Autoridade Tributária e Aduaneira (14,7 milhões €).");
+  });
+});
+
+describe("what an entity sold or bought, in a few plain categories (lib/cpvCategories.ts)", () => {
+  it("maps CPV divisions to the categories, everything else to Outros, no CPV to Sem classificação", () => {
+    expect(
+      cpvCategories([
+        { division: "48", count: 3, total: 700 },
+        { division: "72", count: 1, total: 100 },
+        { division: "30", count: 1, total: 50 },
+        { division: "32", count: 1, total: 50 },
+        { division: "99", count: 2, total: 60 },
+        { division: null, count: 1, total: 40 },
+      ]),
+    ).toEqual([
+      { label: "Software e licenças", count: 3, total: 700 },
+      { label: "Serviços informáticos", count: 1, total: 100 },
+      { label: "Equipamento informático e telecomunicações", count: 2, total: 100 },
+      { label: "Outros", count: 2, total: 60 },
+      { label: "Sem classificação", count: 1, total: 40 },
+    ]);
+  });
+
+  it("says where most of the value went only when it is most of it", () => {
+    expect(
+      mostValue([
+        { label: "Software e licenças", count: 3, total: 700 },
+        { label: "Outros", count: 1, total: 300 },
+      ]),
+    ).toBe("A maior parte do valor (70%) foi para Software e licenças.");
+    expect(
+      mostValue([
+        { label: "Software e licenças", count: 3, total: 500 },
+        { label: "Outros", count: 1, total: 500 },
+      ]),
+    ).toBeNull();
+    // "Outros" or no classification is no category to name.
+    expect(
+      mostValue([
+        { label: "Outros", count: 3, total: 900 },
+        { label: "Software e licenças", count: 1, total: 100 },
+      ]),
+    ).toBeNull();
   });
 });

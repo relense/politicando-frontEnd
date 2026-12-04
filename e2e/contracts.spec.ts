@@ -81,6 +81,36 @@ test("an entity page says contracted value, not payments, with the update date a
   await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", /principais clientes/);
 });
 
+test("an entity page explains its figures: summary, direct awards' value, what and how, consortia", async ({ page }) => {
+  await page.goto("/contratos/entidade/600000001");
+  const summary = page.getByRole("region", { name: "Em resumo" });
+  await expect(summary.getByText(/^Celebrou \d+ contratos públicos/)).toBeVisible();
+  await expect(summary).toContainText(/da média nacional de [\d,]+%\./);
+  // How many by direct award, and how much of the value.
+  await expect(page.getByText(/% dos contratos · .+ \([\d,]+% do valor\)/)).toBeVisible();
+  await expect(page.getByText(/^Média nacional: [\d,]+% dos contratos · [\d,]+% do valor$/)).toBeVisible();
+  // What it bought, by value, contracts without a CPV shown as such; and by procedure.
+  const what = page.getByRole("region", { name: "O que comprou" });
+  await expect(what.getByRole("listitem").first()).toContainText(/\d+%/);
+  await expect(what).toContainText("Sem classificação");
+  await expect(page.getByRole("region", { name: "Como comprou" }).getByRole("listitem").first()).toContainText(/contrato/);
+  // A contract with two suppliers counts in full for each, and says so.
+  await expect(page.getByText(/^Inclui 1 contrato em consórcio \(.+\)\.$/)).toBeVisible();
+  await expect(page.getByText(/cada fornecedor conta com o valor total do contrato/)).toBeVisible();
+  await expect(page.getByText("Em consórcio", { exact: true }).first()).toBeVisible();
+  await noSeriousA11yIssues(page);
+});
+
+test("a private individual's page shows only the list: no summary, figures or comparisons", async ({ page }) => {
+  await page.goto("/contratos/entidade/200000017");
+  await expect(page.getByRole("heading", { level: 1, name: "Rui Exemplo Fictício" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Últimos contratos" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Em resumo" })).toHaveCount(0);
+  await expect(page.locator("dt", { hasText: "Valor contratado" })).toHaveCount(0);
+  await expect(page.getByText(/média nacional/)).toHaveCount(0);
+  await noSeriousA11yIssues(page);
+});
+
 test("an entity that buys and sells: tabs, opening on the side with more value", async ({ page }) => {
   await page.goto("/contratos/entidade/600000004");
   const tabs = page.getByRole("navigation", { name: "Como comprador ou fornecedor" });

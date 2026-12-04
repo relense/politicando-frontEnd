@@ -25,6 +25,9 @@ const BODIES = [
 /** A public company that also sells to other bodies: both sides, more value as a supplier (the entity page's tabs). */
 const BOTH = { nif: "600000004", name: "Serviços Partilhados de Serra Alta, EPE" };
 
+/** A private individual with a NIF (starting with 2): the page shows only the list. */
+const PERSON = { nif: "200000017", name: "Rui Exemplo Fictício" };
+
 const SUPPLIERS = [
   { nif: "500000011", name: "Refeições Quentes do Norte, Lda" },
   { nif: "500000012", name: "Construções Pedra Lisa, S.A." },
@@ -46,6 +49,15 @@ const OBJECTS = [
   "Aquisição de material de escritório",
 ];
 
+/** Each object's main CPV, in the same order; one contract has none (docs/contracts-api.md: `cpv` can be null). */
+const CPVS = [
+  { code: "55524000-9", description: "Serviços de fornecimento de refeições para escolas" },
+  { code: "45233140-2", description: "Obras rodoviárias" },
+  { code: "48311000-1", description: "Pacote de software de gestão de documentos" },
+  { code: "77310000-6", description: "Serviços de plantação e manutenção de zonas verdes" },
+  { code: "30192000-1", description: "Material de escritório" },
+];
+
 /** 30 contracts, newest first, cycling through the procedures, bodies, suppliers and places. */
 export const contracts = Array.from({ length: 30 }, (_, index) => {
   const [kind, label] = PROCEDURES[index % 4 === 3 ? 3 : index % 4 === 2 ? 2 : 0]!;
@@ -56,11 +68,13 @@ export const contracts = Array.from({ length: 30 }, (_, index) => {
     object: index === 0 ? "<b>Aquisição</b> de serviços de limpeza" : `${OBJECTS[index % OBJECTS.length]} – AD_${100 + index}/2026`,
     procedure: { kind, label, published: label },
     contractTypes: ["Aquisição de serviços"],
+    cpv: index === 0 ? { code: "90910000-9", description: "Serviços de limpeza" } : index === 9 ? null : CPVS[index % CPVS.length]!,
     price: 1000 * ((index * 7919) % 150) + 450.5,
     publishedAt: `2026-${index < 15 ? "10" : "09"}-${day}`,
     signedAt: `2026-${index < 15 ? "09" : "08"}-${day}`,
     entities: [BODIES[index % BODIES.length]!],
-    suppliers: [SUPPLIERS[index % SUPPLIERS.length]!],
+    // One contract in a consortium: two suppliers, each counting its full price.
+    suppliers: index === 12 ? [SUPPLIERS[0]!, SUPPLIERS[2]!] : [SUPPLIERS[index % SUPPLIERS.length]!],
     places: [place.text],
     baseUrl: `https://www.base.gov.pt/Base4/pt/detalhe/?type=contratos&id=${20_000_000 - index}`,
     placeKey: place.key,
@@ -82,7 +96,6 @@ const detail = (contract: (typeof contracts)[number]) => {
     procedureExplained: procedure[2],
     basePrice: contract.price + 5000,
     effectivePrice: null,
-    cpv: { code: "90910000-9", description: "Serviços de limpeza" },
     deadlineDays: 365,
     municipalities: [{ key: place.key, name: place.name }],
     legalBasis: "Artigo 20.º, n.º 1, alínea d) do Código dos Contratos Públicos",
@@ -130,9 +143,23 @@ const groupBy = (items: Contract[], keyOf: (item: Contract) => { key: string; la
 
 const totals = (items: Contract[]) => ({ count: items.length, total: items.reduce((sum, item) => sum + item.price, 0) });
 
+/** Totals per key, biggest first: the parties endpoint's breakdowns. */
+const breakdown = <K extends string, V>(items: Contract[], field: K, of: (item: Contract) => V) =>
+  [...Map.groupBy(items, of)]
+    .map(([value, group]) => ({ [field]: value, ...totals(group) }) as { [P in K]: V } & ReturnType<typeof totals>)
+    .sort((a, b) => b.total - a.total);
+
 const side = (items: Contract[], other: (item: Contract) => { nif: string; name: string }[]) => ({
   ...totals(items),
   directAwards: items.filter((item) => item.procedure.kind.startsWith("direct_award")).length,
+  directAwardTotal: totals(items.filter((item) => item.procedure.kind.startsWith("direct_award"))).total,
+  byProcedure: breakdown(items, "kind", (item) => item.procedure.kind).map((group) => ({
+    ...group,
+    label: items.find((item) => item.procedure.kind === group.kind)!.procedure.label,
+  })),
+  byYear: breakdown(items, "year", (item) => Number(item.signedAt.slice(0, 4))).sort((a, b) => a.year - b.year),
+  byCpv: breakdown(items, "division", (item) => item.cpv?.code.slice(0, 2) ?? null),
+  consortium: totals(items.filter((item) => item.suppliers.length > 1)),
   counterparts: groupBy(items, (item) => other(item).map((party) => ({ key: party.nif, label: party.name })))
     .sort((a, b) => b.total - a.total)
     .slice(0, 10),
@@ -176,9 +203,18 @@ export const contractHandlers = [
   }),
   http.get(`${API}/contracts/parties/:nif`, ({ params }) => {
     const nif = String(params.nif);
+    if (nif === PERSON.nif)
+      return HttpResponse.json({
+        ...PERSON,
+        person: true,
+        asEntity: side([], (item) => item.suppliers),
+        asSupplier: side(contracts.slice(20, 22), (item) => item.entities),
+        latest: contracts.slice(20, 22).map(summary),
+      });
     if (nif === BOTH.nif)
       return HttpResponse.json({
         ...BOTH,
+        person: false,
         asEntity: side(contracts.slice(0, 3), (item) => item.suppliers),
         asSupplier: side(contracts.slice(3, 15), (item) => item.entities),
         latest: contracts.slice(0, 10).map(summary),
@@ -190,6 +226,7 @@ export const contractHandlers = [
     return HttpResponse.json({
       nif,
       name: party.name,
+      person: false,
       asEntity: side(asEntity, (item) => item.suppliers),
       asSupplier: side(asSupplier, (item) => item.entities),
       latest: [...asEntity, ...asSupplier].slice(0, 10).map(summary),
