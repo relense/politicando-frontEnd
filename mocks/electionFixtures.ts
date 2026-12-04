@@ -66,6 +66,20 @@ function mandates(votes: number[], seats: number): number[] {
   return won;
 }
 
+/**
+ * Parishes, kept out of TREE so the municipalities' totals stay as they are. Autárquicas have results here only for AF
+ * (docs/elections-api.md): any other body is a 404.
+ */
+const PARISHES: { node: Node; parent: string }[] = [
+  { node: node("LOCAL-010109", "Fermentelos", "parish", "010109", 6), parent: "LOCAL-010100" },
+];
+
+function findParish(key: string): { place: Node; path: Node[] } | null {
+  const parish = PARISHES.find((item) => item.node.key === key);
+  const parent = parish && find(parish.parent);
+  return parish && parent ? { place: parish.node, path: [...parent.path, parent.place] } : null;
+}
+
 function find(key: string, place: Node = TREE, path: Node[] = []): { place: Node; path: Node[] } | null {
   if (place.key === key) return { place, path };
   for (const child of place.children) {
@@ -279,7 +293,9 @@ export function electionResult(id: string, key: string | null, organ: string | n
   if (!election || !election.imported) return { status: 404, code: "not_found" };
   const body = organ ?? election.organs[0];
   if (!(election.organs as readonly string[]).includes(body)) return { status: 400, code: "bad_request" };
-  const found = find(key ?? TREE.key);
+  const parish = key ? findParish(key) : null;
+  if (parish && body !== "AF") return { status: 404, code: "not_found" };
+  const found = parish ?? find(key ?? TREE.key);
   if (!found) return { status: 404, code: "not_found" };
 
   const { place, path } = found;
