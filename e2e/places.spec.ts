@@ -132,6 +132,17 @@ test("who was elected: the câmara's names open, the assemblies folded, the sour
   await expect(page.getByRole("list", { name: "Eleitos para a Câmara Municipal" })).toHaveCount(0);
 });
 
+test("a parish's results links open its assembleia de freguesia, the only body with results there", async ({ page }) => {
+  await page.goto("/sitios/LOCAL-010109");
+  const href = "/eleicoes/autarquicas-2021/LOCAL-010109?orgao=AF";
+  const junta = page.getByRole("region", { name: "Quem preside à Junta de Freguesia de Fermentelos" });
+  await expect(junta.getByRole("link", { name: /^Resultados das Autárquicas 2021/ })).toHaveAttribute("href", href);
+  const latest = page.getByRole("region", { name: "Últimas eleições em Fermentelos" });
+  await expect(latest.getByRole("link", { name: /Autárquicas 2021/ })).toHaveAttribute("href", href);
+  await junta.getByRole("link", { name: /^Resultados das Autárquicas 2021/ }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Fermentelos" })).toBeVisible();
+});
+
 test("the district map, the election link and unknown places", async ({ page }) => {
   await page.goto("/sitios");
   await page.getByRole("link", { name: "Distritos" }).click();
