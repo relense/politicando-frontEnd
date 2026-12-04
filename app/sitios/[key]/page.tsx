@@ -17,7 +17,7 @@ import {
   type PlaceDetail,
   type PlaceSummary,
 } from "@/lib/api/places";
-import { electionPath, listColor, ORGAN_LABELS, tidyName } from "@/lib/elections";
+import { electionPath, linkOrgan, listColor, ORGAN_LABELS, tidyName } from "@/lib/elections";
 import { formatDate, formatLongDate, formatNumber, formatPercent } from "@/lib/format";
 import { placeMap } from "@/lib/maps";
 import { partyPath } from "@/lib/parties";
@@ -219,7 +219,14 @@ export default async function PlacePage({ params }: Props) {
 
       {place.level === "parish" && place.juntaPresident && (
         <Section id="presidente" title={`Quem preside à Junta de Freguesia de ${place.name}`}>
-          <MayorCard mayor={place.juntaPresident} placeKey={place.key} parties={parties} imported={imported} role="Presidente da junta" />
+          <MayorCard
+            mayor={place.juntaPresident}
+            placeKey={place.key}
+            organ="AF"
+            parties={parties}
+            imported={imported}
+            role="Presidente da junta"
+          />
         </Section>
       )}
 
@@ -318,7 +325,7 @@ export default async function PlacePage({ params }: Props) {
             {place.elections.map((item) => (
               <li key={`${item.election}-${item.organ}`}>
                 <Link
-                  href={electionPath(item.election, place.key)}
+                  href={electionPath(item.election, place.key, linkOrgan(item.organ))}
                   className="-mx-2 grid grid-cols-1 items-baseline gap-x-3 rounded px-2 py-2.5 hover:bg-surface sm:grid-cols-[minmax(0,1fr)_auto]"
                 >
                   <span className="min-w-0">
@@ -455,12 +462,15 @@ function Initials({ mayor, size }: { mayor: Mayor; size: "sm" | "lg" }) {
 function MayorCard({
   mayor,
   placeKey,
+  organ,
   parties,
   imported,
   role = "Presidente da câmara",
 }: {
   mayor: Mayor;
   placeKey: string;
+  /** The body the results link opens when it isn't the election's main one: AF for a junta (a parish has no câmara). */
+  organ?: string;
   parties: Party[];
   imported: Set<string>;
   role?: string;
@@ -505,7 +515,7 @@ function MayorCard({
         )}
       </div>
       {mayor.election && imported.has(mayor.election) && (
-        <Link href={electionPath(mayor.election, placeKey)} className="shrink-0 font-mono text-sm text-link underline">
+        <Link href={electionPath(mayor.election, placeKey, organ)} className="shrink-0 font-mono text-sm text-link underline">
           Resultados das {electionName(mayor.election)} →
         </Link>
       )}
