@@ -56,13 +56,45 @@ test("a contract and the body that awarded it", async ({ page }) => {
   await page.getByRole("link", { name: "Município de Vale Formoso" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Município de Vale Formoso" })).toBeVisible();
   await expect(page.getByText("NIF 600000001")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Como entidade pública" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Como comprador" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Como fornecedor" })).toHaveCount(0);
+  // One side only: no tabs.
+  await expect(page.getByRole("navigation", { name: "Como comprador ou fornecedor" })).toHaveCount(0);
   await noSeriousA11yIssues(page);
 
   await page.getByRole("link", { name: "Ver todos os contratos que adjudicou" }).click();
   await expect(page).toHaveURL(/entidade=600000001/);
   await expect(page.getByRole("list", { name: "Contratos", exact: true }).getByRole("listitem")).toHaveCount(10);
+});
+
+test("an entity page says contracted value, not payments, with the update date and the right partners", async ({ page }) => {
+  await page.goto("/contratos/entidade/600000001");
+  // BASE publishes the price each contract was signed for, not what was paid.
+  await expect(page.locator("dt", { hasText: "Valor contratado" })).toBeVisible();
+  // The figures' labels; "Adjudicado a" on each contract says who won it, and stays.
+  await expect(page.locator("dt", { hasText: /^(Adjudicado|Recebido)$/ })).toHaveCount(0);
+  await expect(page.getByText(/não são pagamentos confirmados/)).toBeVisible();
+  await expect(page.getByText(/atualizado a 15-11-2026/)).toBeVisible();
+  // A buyer's partners are its suppliers.
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", /principais fornecedores/);
+  await page.goto("/contratos/entidade/500000011");
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", /principais clientes/);
+});
+
+test("an entity that buys and sells: tabs, opening on the side with more value", async ({ page }) => {
+  await page.goto("/contratos/entidade/600000004");
+  const tabs = page.getByRole("navigation", { name: "Como comprador ou fornecedor" });
+  await expect(tabs.getByRole("link", { name: "Como fornecedor" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("heading", { level: 2, name: "Como fornecedor" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Como comprador" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Ver todos os contratos que ganhou" })).toBeVisible();
+  await noSeriousA11yIssues(page);
+
+  await tabs.getByRole("link", { name: "Como comprador" }).click();
+  await expect(page).toHaveURL(/\/contratos\/entidade\/600000004\?lado=comprador$/);
+  await expect(tabs.getByRole("link", { name: "Como comprador" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("heading", { level: 2, name: "Como comprador" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Ver todos os contratos que adjudicou" })).toBeVisible();
 });
 
 test("a supplier without a NIF is not linked, and unknown contracts and NIFs are 404s", async ({ page }) => {

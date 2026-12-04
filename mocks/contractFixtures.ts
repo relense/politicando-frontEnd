@@ -22,6 +22,9 @@ const BODIES = [
   { nif: "600000003", name: "Agência Nacional de Estradas Imaginárias" },
 ];
 
+/** A public company that also sells to other bodies: both sides, more value as a supplier (the entity page's tabs). */
+const BOTH = { nif: "600000004", name: "Serviços Partilhados de Serra Alta, EPE" };
+
 const SUPPLIERS = [
   { nif: "500000011", name: "Refeições Quentes do Norte, Lda" },
   { nif: "500000012", name: "Construções Pedra Lisa, S.A." },
@@ -173,6 +176,13 @@ export const contractHandlers = [
   }),
   http.get(`${API}/contracts/parties/:nif`, ({ params }) => {
     const nif = String(params.nif);
+    if (nif === BOTH.nif)
+      return HttpResponse.json({
+        ...BOTH,
+        asEntity: side(contracts.slice(0, 3), (item) => item.suppliers),
+        asSupplier: side(contracts.slice(3, 15), (item) => item.entities),
+        latest: contracts.slice(0, 10).map(summary),
+      });
     const party = [...BODIES, ...SUPPLIERS].find((item) => item.nif === nif);
     if (!party) return fail(404, "not_found");
     const asEntity = contracts.filter((item) => item.entities.some((other) => other.nif === nif));
