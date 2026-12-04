@@ -51,6 +51,32 @@ describe("the site's search", () => {
     });
   });
 
+  it("pages through everyone elected locally: the same total on every page, a cursor to the next, none on the last", async () => {
+    const { searchLocalOfficialsPage } = await import("@/lib/api/localOfficials");
+    const first = await searchLocalOfficialsPage("glória", { limit: 2 });
+    expect(first.items).toHaveLength(2);
+    expect(first.total).toBeGreaterThan(2);
+    expect(first.nextCursor).toEqual(expect.any(String));
+    const second = await searchLocalOfficialsPage("glória", { limit: 2, cursor: first.nextCursor! });
+    expect(second.total).toBe(first.total);
+    expect(second.items.map((item) => `${item.name}|${item.place.key}|${item.organ}`)).not.toContain(
+      `${first.items[0]!.name}|${first.items[0]!.place.key}|${first.items[0]!.organ}`,
+    );
+    const all = await searchLocalOfficialsPage("glória", { limit: 50 });
+    expect(all.nextCursor).toBeNull();
+    // A cursor that isn't one.
+    await expect(searchLocalOfficialsPage("glória", { cursor: "não-é-um-cursor" })).rejects.toMatchObject({
+      status: 400,
+      code: "invalid_cursor",
+    });
+  });
+
+  it("an older local search without paging: its items are the whole answer", async () => {
+    const { searchLocalOfficialsPage } = await import("@/lib/api/localOfficials");
+    server.use(http.get("*/api/v2/local-officials/search", () => HttpResponse.json({ items: [] })));
+    expect(await searchLocalOfficialsPage("glória")).toEqual({ items: [], total: 0, nextCursor: null });
+  });
+
   it("an older API without the local search still finds mayors from the places list", async () => {
     server.use(http.get("*/api/v2/local-officials/search", () => HttpResponse.json({ error: "not_found" }, { status: 404 })));
     const people = group(await searchSite("Marta Quintela"), "pessoas");
