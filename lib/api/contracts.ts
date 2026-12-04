@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { cached, daily, hourly, request, searchOf } from "./client";
+import { formatPercent } from "@/lib/format";
 import { safeHttpUrl } from "./mappers";
 
 /*
@@ -84,16 +85,24 @@ const statsSchema = z.object({
   source: z.string().nullish(),
 });
 
+// The breakdowns came later (docs/contracts-api.md): an older API without them still gives a page.
+const breakdown = <T extends z.ZodTypeAny>(item: T) => z.array(item).nullish().catch(null);
 const sideSchema = z.object({
   count: z.number(),
   total: z.number(),
   directAwards: z.number(),
+  directAwardTotal: z.number().nullish().catch(null),
+  byProcedure: breakdown(z.object({ kind: z.string(), label: z.string(), count: z.number(), total: z.number() })),
+  byYear: breakdown(z.object({ year: z.number().int(), count: z.number(), total: z.number() })),
+  byCpv: breakdown(z.object({ division: z.string().nullable(), count: z.number(), total: z.number() })),
+  consortium: z.object({ count: z.number(), total: z.number() }).nullish().catch(null),
   counterparts: z.array(groupSchema).default([]),
 });
 
 const contractPartySchema = z.object({
   nif: z.string(),
   name: z.string(),
+  person: z.boolean().nullish().catch(null),
   asEntity: sideSchema,
   asSupplier: sideSchema,
   latest: z.array(summarySchema).default([]),
@@ -147,10 +156,26 @@ export type ContractStats = {
   updatedAt: string | null;
   source: string | null;
 };
-export type ContractSide = { count: number; total: number; directAwards: number; counterparts: ContractGroup[] };
+/** One side of a NIF: as a buyer (public body) or as a supplier. Null or empty: an older API without that figure. */
+export type ContractSide = {
+  count: number;
+  total: number;
+  directAwards: number;
+  /** Euros in ajustes diretos, simplified ones included. */
+  directAwardTotal: number | null;
+  byProcedure: { kind: string; label: string; count: number; total: number }[];
+  byYear: { year: number; count: number; total: number }[];
+  /** By the main CPV's division (first 2 digits); null for contracts without one. */
+  byCpv: { division: string | null; count: number; total: number }[];
+  /** Contracts with more than one supplier; each supplier counts the full price. */
+  consortium: { count: number; total: number } | null;
+  counterparts: ContractGroup[];
+};
 export type ContractPartyDetail = {
   nif: string;
   name: string;
+  /** A private individual: only the list is shown, no summary or comparisons. */
+  person: boolean;
   asEntity: ContractSide;
   asSupplier: ContractSide;
   latest: ContractSummary[];
@@ -240,7 +265,21 @@ export async function getContractStats(
 
 export async function getContractParty(nif: string): Promise<ContractPartyDetail> {
   const result = await request(`/contracts/parties/${encodeURIComponent(nif)}`, contractPartySchema, cached);
-  return { ...result, latest: result.latest.map(mapContractSummary) };
+  const side = (raw: z.infer<typeof sideSchema>): ContractSide => ({
+    ...raw,
+    directAwardTotal: raw.directAwardTotal ?? null,
+    byProcedure: raw.byProcedure ?? [],
+    byYear: raw.byYear ?? [],
+    byCpv: raw.byCpv ?? [],
+    consortium: raw.consortium ?? null,
+  });
+  return {
+    ...result,
+    person: result.person ?? false,
+    asEntity: side(result.asEntity),
+    asSupplier: side(result.asSupplier),
+    latest: result.latest.map(mapContractSummary),
+  };
 }
 
 /** The name of a place, for "Contratos em Coimbra". */
@@ -322,4 +361,27 @@ export function formatEurosCompact(value: number): string {
   if (abs >= 1e9) return `${oneDecimal.format(value / 1e9)} mil M€`;
   if (abs >= 1e6) return `${oneDecimal.format(value / 1e6)} M€`;
   return wholeEuros.format(value);
+}
+
+/**
+ * "Em resumo": a few plain sentences about one side of an entity, from its figures. Facts only: the direct awards are
+ * compared with the national average (`nationalShare`, % of contracts) as above or below, never judged.
+ */
+export function partySummary(side: ContractSide, role: "comprador" | "fornecedor", nationalShare?: number | null): string[] {
+  const contracts = `${contractsLabel(side.count)} ${side.count === 1 ? "público" : "públicos"}`;
+  const top = side.counterparts[0];
+  const direct = share(side.directAwards, side.count);
+  const shown = formatPercent(direct);
+  const national = nationalShare == null ? null : formatPercent(nationalShare);
+  const compared =
+    national === null
+      ? ""
+      : shown === national
+        ? `, em linha com a média nacional de ${national}`
+        : `, ${direct > nationalShare! ? "acima" : "abaixo"} da média nacional de ${national}`;
+  return [
+    `${role === "fornecedor" ? "Ganhou" : "Celebrou"} ${contracts}, no valor de ${formatEurosShort(side.total)} sem IVA.`,
+    ...(top ? [`O maior ${role === "fornecedor" ? "cliente" : "fornecedor"} é ${top.label} (${formatEurosShort(top.total)}).`] : []),
+    side.directAwards > 0 ? `${shown} dos contratos foram por ajuste direto${compared}.` : "Nenhum foi por ajuste direto.",
+  ];
 }
