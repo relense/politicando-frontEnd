@@ -71,7 +71,8 @@ test("an entity page says contracted value, not payments, with the update date a
   await page.goto("/contratos/entidade/600000001");
   // BASE publishes the price each contract was signed for, not what was paid.
   await expect(page.locator("dt", { hasText: "Valor contratado" })).toBeVisible();
-  await expect(page.getByText(/Adjudicado|Recebido/)).toHaveCount(0);
+  // The figures' labels; "Adjudicado a" on each contract says who won it, and stays.
+  await expect(page.locator("dt", { hasText: /^(Adjudicado|Recebido)$/ })).toHaveCount(0);
   await expect(page.getByText(/não são pagamentos confirmados/)).toBeVisible();
   await expect(page.getByText(/atualizado a 15-11-2026/)).toBeVisible();
   // A buyer's partners are its suppliers.
