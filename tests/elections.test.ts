@@ -9,6 +9,8 @@ import {
   compareLists,
   electionPath,
   formatPoints,
+  isPlaceKey,
+  linkOrgan,
   listLabel,
   listName,
   majorityNote,
@@ -230,5 +232,22 @@ describe("election wording and chamber", () => {
     const { seats } = chamberSeats(230);
     // Left to right: the first seats are on the left half, the last on the right.
     expect(seats[0]!.x).toBeLessThan(seats.at(-1)!.x);
+  });
+});
+
+describe("links to a place's results", () => {
+  it("name the body when it isn't the election's main one: a parish has only the assembleia de freguesia", () => {
+    // docs/elections-api.md: autárquicas go to parishes only for AF; without it the API answers 404 there.
+    expect(linkOrgan("AF")).toBe("AF");
+    expect(linkOrgan("AM")).toBe("AM");
+    expect(linkOrgan("CM")).toBeNull();
+    expect(linkOrgan("AR")).toBeNull();
+    expect(electionPath("autarquicas-2025", "LOCAL-151210", linkOrgan("AF"))).toBe("/eleicoes/autarquicas-2025/LOCAL-151210?orgao=AF");
+  });
+
+  it("accept every place key the API uses, the parishes restored in 2025 included", () => {
+    for (const key of ["GLOBAL-990000", "LOCAL-500000", "FOREIGN-600000", "LOCAL-151210", "AUTARQUICAS2025-1234"])
+      expect(isPlaceKey(key)).toBe(true);
+    for (const key of ["LOCAL-15121", "local-151210", "AUTARQUICAS2025-", "../x", "LOCAL-151210x"]) expect(isPlaceKey(key)).toBe(false);
   });
 });
