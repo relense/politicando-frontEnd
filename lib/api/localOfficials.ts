@@ -126,7 +126,12 @@ const searchItemSchema = z.object({
   parties: z.array(z.string()).nullish().catch(null),
   localOfficialId: z.string().nullish(),
 });
-const searchSchema = z.object({ items: z.array(z.unknown()).catch([]) });
+const searchSchema = z.object({
+  items: z.array(z.unknown()).catch([]),
+  // An older API had no paging: its items were the whole answer.
+  total: z.number().int().nonnegative().nullish().catch(null),
+  nextCursor: z.string().min(1).nullish().catch(null),
+});
 
 /** Anyone elected locally (CNE's map, latest autárquicas): the body, whether they preside, the place, the list. */
 export type LocalOfficialHit = {
@@ -141,10 +146,18 @@ export type LocalOfficialHit = {
   localOfficialId: string | null;
 };
 
-/** By name, best match first; a bad item is left out. `q` needs 3+ characters (the API answers 400 otherwise). */
-export async function searchLocalOfficials(q: string, limit = 10): Promise<LocalOfficialHit[]> {
-  const raw = await request(`/local-officials/search${searchOf({ q, limit })}`, searchSchema, cached);
-  return raw.items.flatMap((entry) => {
+export type LocalOfficialPage = { items: LocalOfficialHit[]; total: number; nextCursor: string | null };
+
+/**
+ * One page by name, best match first; a bad item is left out. `q` needs 3+ characters (the API answers 400 otherwise).
+ * The next page: the same `q` with `cursor` (the previous `nextCursor`, null on the last page). `total` is every match.
+ */
+export async function searchLocalOfficialsPage(
+  q: string,
+  { limit = 10, cursor }: { limit?: number; cursor?: string } = {},
+): Promise<LocalOfficialPage> {
+  const raw = await request(`/local-officials/search${searchOf({ q, limit, cursor })}`, searchSchema, cached);
+  const items = raw.items.flatMap((entry): LocalOfficialHit[] => {
     const parsed = searchItemSchema.safeParse(entry);
     if (!parsed.success) return [];
     const item = parsed.data;
@@ -162,4 +175,10 @@ export async function searchLocalOfficials(q: string, limit = 10): Promise<Local
       },
     ];
   });
+  return { items, total: raw.total ?? items.length, nextCursor: raw.nextCursor ?? null };
+}
+
+/** The first page's people only. */
+export async function searchLocalOfficials(q: string, limit = 10): Promise<LocalOfficialHit[]> {
+  return (await searchLocalOfficialsPage(q, { limit })).items;
 }
