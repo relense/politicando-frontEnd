@@ -43,7 +43,12 @@ describe("merging deputies into the local pages", () => {
     expect(mergePeople(deputies, [], true).map((item) => item.title)).toEqual(["Nuno", "Nuno Gabriel", "Pedro Nunoes"]);
   });
 
-  it("lists the same person and page once", () => {
+  it("lists the same result once, but keeps different roles on the same page", () => {
     expect(mergePeople([hit("Nuno Cruz", q)], [hit("Nuno Cruz", q)], true)).toHaveLength(1);
+    // A place's councils are one page: two people of the same name there, or one person on two bodies, are two results.
+    const council = (meta: string): RankedHit => ({ ...hit("Nuno Cruz", q), href: "/sitios/LOCAL-151210#orgaos", meta });
+    expect(
+      mergePeople([], [council("Assembleia de Freguesia de S.Julião"), council("Assembleia Municipal de Setúbal")], true),
+    ).toHaveLength(2);
   });
 });

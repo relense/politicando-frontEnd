@@ -71,6 +71,15 @@ describe("the site's search", () => {
     });
   });
 
+  it("Pessoas shows 5 and carries what «Ver mais pessoas» needs: every match counted, the next page's cursor", async () => {
+    const people = group(await searchSite("lacerda"), "pessoas");
+    expect(people?.hits).toHaveLength(5);
+    expect(people?.people?.localTotal).toBe(15);
+    expect(people?.people?.locals).toHaveLength(10);
+    expect(people?.people?.nextCursor).toEqual(expect.any(String));
+    expect(people?.people?.q).toBe("lacerda");
+  });
+
   it("an older local search without paging: its items are the whole answer", async () => {
     const { searchLocalOfficialsPage } = await import("@/lib/api/localOfficials");
     server.use(http.get("*/api/v2/local-officials/search", () => HttpResponse.json({ items: [] })));
