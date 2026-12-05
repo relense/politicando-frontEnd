@@ -164,6 +164,20 @@ export const storyHandlers = [
     list = list.slice(start, start + limit);
     return HttpResponse.json({ items: list, nextCursor: start + limit < total ? `s${start + limit}` : null, total });
   }),
+  // Before /stories/:id, which would take "counts" for an id.
+  http.get(`${API}/stories/counts`, ({ request }) => {
+    const raw = new URL(request.url).searchParams.get("ids") ?? "";
+    const ids = raw.split(",").filter(Boolean);
+    if (ids.length === 0 || ids.length > 50 || ids.some((id) => !/^\d+$/.test(id))) return fail(400, "invalid_request");
+    const items = ids.flatMap((raw) => {
+      const id = Number(raw);
+      const group = groups.find((item) => item.includes(id));
+      if (!group) return [];
+      const story = storyOf(group);
+      return [{ id, storyId: story.id, importa: story.importa, importance: story.importance, comments: story.commentCount }];
+    });
+    return HttpResponse.json({ items }, { headers: { "Cache-Control": "public, max-age=10" } });
+  }),
   http.get(`${API}/stories/:id`, ({ params }) => {
     const group = groups.find((item) => item[0] === Number(params.id));
     if (!group) return fail(404, "not_found");
