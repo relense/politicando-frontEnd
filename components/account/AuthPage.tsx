@@ -3,13 +3,13 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { adoptAccount, useReader } from "@/lib/account";
 import { accountErrorMessage, emailProblem, logIn, register } from "@/lib/api/account";
 import { ApiError } from "@/lib/api/client";
 import { Captcha, isCaptchaConfigured, isCaptchaOff, type CaptchaHandle } from "../Captcha";
 import { GOLD, OUTLINE } from "./ui";
-import { track } from "@/lib/analytics";
+import { pathOnly, track, trackWhenReady } from "@/lib/analytics";
 
 type Mode = "login" | "register";
 
@@ -236,6 +236,11 @@ function AuthForm({ mode, back, onCreated }: { mode: Mode; back: string; onCreat
   const register_ = mode === "register";
   const captchaOff = isCaptchaOff();
 
+  // The sign-up funnel: the page opened, and the page they came from (where they go back to).
+  useEffect(() => {
+    if (register_) trackWhenReady("signup-view", { from: pathOnly(back) });
+  }, [register_, back]);
+
   const submit = useMutation({
     mutationFn: async ({ name, given, captchaToken }: { name: string; given: string; captchaToken: string }) => {
       if (!register_) return { user: await logIn({ username: name, password, captchaToken }), emailSent: false, newsletter: null };
@@ -244,6 +249,7 @@ function AuthForm({ mode, back, onCreated }: { mode: Mode; back: string; onCreat
     onSuccess: async (answer) => {
       if (register_) {
         track("register", { email: Boolean(answer.user.email) });
+        track("signup-done", { from: pathOnly(back) });
         if (answer.newsletter === "pending") track("newsletter-subscribe", { where: "register" });
       } else track("login");
       if (register_ && answer.user.email) onCreated({ sent: answer.emailSent, newsletter: answer.newsletter === "pending" });
