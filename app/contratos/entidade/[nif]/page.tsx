@@ -25,15 +25,15 @@ type Props = { params: Promise<{ nif: string }>; searchParams: Promise<{ lado?: 
 const SIDES = {
   comprador: {
     title: "Como comprador",
-    counterpartTitle: "A quem mais pagou",
+    counterpartTitle: "Principais fornecedores",
     all: "que adjudicou",
     filter: "entidade",
     what: "O que comprou",
-    how: "Como comprou",
+    how: "Como contratou",
   },
   fornecedor: {
     title: "Como fornecedor",
-    counterpartTitle: "Quem mais lhe pagou",
+    counterpartTitle: "Principais clientes",
     all: "que ganhou",
     filter: "fornecedor",
     what: "O que vendeu",
