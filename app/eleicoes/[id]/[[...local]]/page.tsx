@@ -16,6 +16,7 @@ import {
   electionPath,
   formatPoints,
   hasMandates,
+  isPlaceKey,
   listColor,
   listLabel,
   listName,
@@ -35,11 +36,10 @@ type Props = { params: Promise<{ id: string; local?: string[] }>; searchParams: 
 
 // "legislativas-2025", and a second round such as "presidenciais-2026-2a-volta".
 const ID = /^[a-z]+-\d{4}(?:-[0-9a-z]+)*$/;
-const PLACE = /^(GLOBAL|LOCAL|FOREIGN)-\d{6}$/;
 
 /** One request per render, shared by the metadata and the page. Null for an unknown election, place or body. */
 const loadResult = cache(async (id: string, place: string | undefined, organ: string | undefined): Promise<ElectionResult | null> => {
-  if (!ID.test(id) || (place && !PLACE.test(place)) || (organ && !/^[A-Z]{2,3}$/.test(organ))) return null;
+  if (!ID.test(id) || (place && !isPlaceKey(place)) || (organ && !/^[A-Z]{2,3}$/.test(organ))) return null;
   try {
     return await getElectionResult(id, { place, organ });
   } catch (error) {
