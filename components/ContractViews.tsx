@@ -49,6 +49,10 @@ export function ContractItem({ contract }: { contract: ContractSummary }) {
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
           <ProcedureBadge kind={contract.procedure.kind} label={contract.procedure.label} />
+          {/* More than one supplier: each counts the contract's full price, so the badge says why. */}
+          {contract.suppliers.length > 1 && (
+            <span className="rounded-full border border-line px-2 py-0.5 font-mono text-[11px] font-bold">Em consórcio</span>
+          )}
           <span className="font-mono text-xs text-muted">{formatDate(contract.publishedAt ?? contract.signedAt)}</span>
         </div>
         <h3 className="mt-2 line-clamp-4 break-words font-bold leading-snug">
@@ -97,6 +101,103 @@ export function ContractList({ contracts, label }: { contracts: ContractSummary[
         <ContractItem key={contract.id} contract={contract} />
       ))}
     </ul>
+  );
+}
+
+/**
+ * How a whole splits, by value: a bar for each part's share of the total, the percentage and euros in words beside it
+ * and the number of contracts under it, so the colour of the bar is never the only way to read it.
+ */
+export function ShareChart({
+  id,
+  title,
+  items,
+  note,
+}: {
+  id: string;
+  title: string;
+  items: { key: string; label: string; count: number; total: number }[];
+  note?: string | null;
+}) {
+  const all = items.reduce((sum, item) => sum + item.total, 0);
+  return (
+    <section aria-labelledby={id} className="rounded-2xl border border-line p-4">
+      <h3 id={id} className="font-bold">
+        {title}
+      </h3>
+      {note && <p className="mt-1 text-sm leading-relaxed">{note}</p>}
+      <ul className="mt-3 space-y-3">
+        {items.map((item) => (
+          <li key={item.key} className="text-sm">
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="min-w-0 break-words">{item.label}</span>
+              <span className="shrink-0 font-mono text-xs tabular-nums">
+                <strong>{percentOf(item.total, all) ?? "0,0%"}</strong> · {formatEurosShort(item.total)}
+              </span>
+            </div>
+            <div aria-hidden="true" className="mt-1 h-1.5 rounded-full bg-surface">
+              <div className="h-full rounded-full bg-ink" style={{ width: `${Math.max(1, share(item.total, all))}%` }} />
+            </div>
+            <p className="mt-0.5 font-mono text-[11px] text-muted">{contractsLabel(item.count)}</p>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** The stripes the overview's "Por ano" gives the year still running. */
+const RUNNING_YEAR = {
+  backgroundImage:
+    "repeating-linear-gradient(135deg, color-mix(in srgb, var(--stage-submitted) 55%, transparent) 0 7px, color-mix(in srgb, var(--stage-submitted) 18%, transparent) 7px 14px)",
+  border: "1px dashed var(--stage-submitted)",
+} as const;
+
+/**
+ * Contracted value year by year, oldest first: one bar per year, relative to the biggest, the value and the number of
+ * contracts in words. Rows rather than columns, so 15 years still fit a phone. The year still running is striped and
+ * says "até agora", as on the overview.
+ */
+export function YearChart({ id, years }: { id: string; years: { year: number; count: number; total: number }[] }) {
+  const max = Math.max(0, ...years.map((item) => item.total));
+  const now = new Date().getFullYear();
+  // Oldest first, whatever order the API sends.
+  const sorted = [...years].sort((a, b) => a.year - b.year);
+  return (
+    <section aria-labelledby={id} className="rounded-2xl border border-line p-4">
+      <h3 id={id} className="font-bold">
+        Ao longo do tempo
+      </h3>
+      <ul className="mt-3 space-y-2">
+        {sorted.map((item) => {
+          const current = item.year === now;
+          return (
+            <li key={item.year} className="grid grid-cols-[3.5rem_minmax(0,1fr)] items-center gap-x-3 text-sm">
+              <span className="font-mono text-xs font-bold">{item.year}</span>
+              <div className="min-w-0">
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="font-mono text-[11px] text-muted">
+                    {current && "até agora · "}
+                    {contractsLabel(item.count)}
+                  </span>
+                  <span className="shrink-0 font-mono text-xs font-bold tabular-nums">{formatEurosShort(item.total)}</span>
+                </div>
+                <div aria-hidden="true" className="mt-1 h-2 rounded-full bg-surface">
+                  <div
+                    className="h-full rounded-full"
+                    style={{
+                      width: `${Math.max(1, share(item.total, max))}%`,
+                      ...(current ? RUNNING_YEAR : { backgroundColor: "var(--stage-submitted)" }),
+                    }}
+                  />
+                </div>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="mt-3 font-mono text-[11px] text-muted">Pela data de celebração do contrato. O ano corrente ainda não acabou.</p>
+    </section>
   );
 }
 

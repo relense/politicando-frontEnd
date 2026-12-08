@@ -37,6 +37,15 @@ export function electionPath(id: string, place?: string | null, organ?: string |
   return `/eleicoes/${id}${place ? `/${place}` : ""}${organ ? `?orgao=${organ}` : ""}`;
 }
 
+/**
+ * The body to name in a link to a place's results: none for an election's main one (the API's default), else the body.
+ * In autárquicas a parish has results only for AF, so a link without it would be a 404 (docs/elections-api.md).
+ */
+export const linkOrgan = (organ: string | null): string | null => (organ === "AM" || organ === "AF" ? organ : null);
+
+/** A place key the API knows: LOCAL-151210, GLOBAL-990000, FOREIGN-600000, or AUTARQUICAS2025-1234 for parishes restored in 2025. */
+export const isPlaceKey = (key: string) => /^(?:(?:GLOBAL|LOCAL|FOREIGN)-\d{6}|AUTARQUICAS\d{4}-\d+)$/.test(key);
+
 /** Whether the lists win seats here: shown as seats instead of only percentages. */
 export const hasMandates = (organ: string) => ["AR", "PE", "EUR", "AM", "AF", "CM"].includes(organ);
 

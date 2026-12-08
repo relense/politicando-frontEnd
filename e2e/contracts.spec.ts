@@ -56,13 +56,95 @@ test("a contract and the body that awarded it", async ({ page }) => {
   await page.getByRole("link", { name: "Município de Vale Formoso" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Município de Vale Formoso" })).toBeVisible();
   await expect(page.getByText("NIF 600000001")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Como entidade pública" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Como comprador" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Como fornecedor" })).toHaveCount(0);
+  // One side only: no tabs.
+  await expect(page.getByRole("navigation", { name: "Como comprador ou fornecedor" })).toHaveCount(0);
   await noSeriousA11yIssues(page);
 
   await page.getByRole("link", { name: "Ver todos os contratos que adjudicou" }).click();
   await expect(page).toHaveURL(/entidade=600000001/);
   await expect(page.getByRole("list", { name: "Contratos", exact: true }).getByRole("listitem")).toHaveCount(10);
+});
+
+test("a contract page says it in plain words, its category, and similar contracts from other bodies", async ({ page }) => {
+  await page.goto("/contratos/19999995");
+  // In one sentence at the top: who hired whom, for what, how much and how.
+  await expect(page.locator("header p", { hasText: /^.+ contratou .+ para «.+», por .+ sem IVA, através de .+\.$/ })).toBeVisible();
+  await expect(page.getByText(/Serviços de fornecimento de refeições para escolas/)).toBeVisible();
+  await expect(page.getByText("55524000-9")).toBeVisible();
+  const similar = page.getByRole("region", { name: "Contratos parecidos" });
+  await expect(similar.getByRole("listitem").first()).toBeVisible();
+  await expect(similar.getByText("Agência Nacional de Estradas Imaginárias")).toHaveCount(0);
+  await noSeriousA11yIssues(page);
+});
+
+test("an entity page says contracted value, not payments, with the update date and the right partners", async ({ page }) => {
+  await page.goto("/contratos/entidade/600000001");
+  // BASE publishes the price each contract was signed for, not what was paid.
+  await expect(page.locator("dt", { hasText: "Valor contratado" })).toBeVisible();
+  // The figures' labels; "Adjudicado a" on each contract says who won it, and stays.
+  await expect(page.locator("dt", { hasText: /^(Adjudicado|Recebido)$/ })).toHaveCount(0);
+  await expect(page.getByText(/não são pagamentos confirmados/)).toBeVisible();
+  await expect(page.getByText(/atualizado a 15-11-2026/)).toBeVisible();
+  // A buyer's partners are its suppliers.
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", /principais fornecedores/);
+  await page.goto("/contratos/entidade/500000011");
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", /principais clientes/);
+});
+
+test("an entity page explains its figures: summary, direct awards' value, what and how, consortia", async ({ page }) => {
+  await page.goto("/contratos/entidade/600000001");
+  const summary = page.getByRole("region", { name: "Em resumo" });
+  await expect(summary.getByText(/^Celebrou \d+ contratos públicos/)).toBeVisible();
+  await expect(summary).toContainText(/da média nacional de [\d,]+%\./);
+  // How many by direct award, and how much of the value.
+  await expect(page.getByText(/% dos contratos · .+ \([\d,]+% do valor\)/)).toBeVisible();
+  await expect(page.getByText(/^Média nacional: [\d,]+% dos contratos · [\d,]+% do valor$/)).toBeVisible();
+  // What it bought, by value, contracts without a CPV shown as such; and by procedure.
+  const what = page.getByRole("region", { name: "O que comprou" });
+  await expect(what.getByRole("listitem").first()).toContainText(/\d+%/);
+  await expect(what).toContainText("Sem classificação");
+  await expect(page.getByRole("region", { name: "Como contratou" }).getByRole("listitem").first()).toContainText(/contrato/);
+  // The top partners, without payment wording (the figures are contract prices).
+  await expect(page.getByRole("heading", { name: "Principais fornecedores" })).toBeVisible();
+  await expect(page.getByText(/mais (lhe )?pagou/)).toHaveCount(0);
+  // Year by year, the year still running marked as such.
+  const years = page.getByRole("region", { name: "Ao longo do tempo" });
+  await expect(years.getByRole("listitem")).toHaveCount(2);
+  await expect(years.getByRole("listitem").last()).toContainText(String(new Date().getFullYear()));
+  await expect(years.getByRole("listitem").last()).toContainText("até agora");
+  // A contract with two suppliers counts in full for each, and says so.
+  await expect(page.getByText(/^Inclui 1 contrato em consórcio \(.+\)\.$/)).toBeVisible();
+  await expect(page.getByText(/cada fornecedor conta com o valor total do contrato/)).toBeVisible();
+  await expect(page.getByText("Em consórcio", { exact: true }).first()).toBeVisible();
+  await noSeriousA11yIssues(page);
+});
+
+test("a private individual's page shows only the list: no summary, figures or comparisons", async ({ page }) => {
+  await page.goto("/contratos/entidade/200000017");
+  await expect(page.getByRole("heading", { level: 1, name: "Rui Exemplo Fictício" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Últimos contratos" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Em resumo" })).toHaveCount(0);
+  await expect(page.locator("dt", { hasText: "Valor contratado" })).toHaveCount(0);
+  await expect(page.getByText(/média nacional/)).toHaveCount(0);
+  await noSeriousA11yIssues(page);
+});
+
+test("an entity that buys and sells: tabs, opening on the side with more value", async ({ page }) => {
+  await page.goto("/contratos/entidade/600000004");
+  const tabs = page.getByRole("navigation", { name: "Como comprador ou fornecedor" });
+  await expect(tabs.getByRole("link", { name: "Como fornecedor" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("heading", { level: 2, name: "Como fornecedor" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Como comprador" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Ver todos os contratos que ganhou" })).toBeVisible();
+  await noSeriousA11yIssues(page);
+
+  await tabs.getByRole("link", { name: "Como comprador" }).click();
+  await expect(page).toHaveURL(/\/contratos\/entidade\/600000004\?lado=comprador$/);
+  await expect(tabs.getByRole("link", { name: "Como comprador" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("heading", { level: 2, name: "Como comprador" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Ver todos os contratos que adjudicou" })).toBeVisible();
 });
 
 test("a supplier without a NIF is not linked, and unknown contracts and NIFs are 404s", async ({ page }) => {

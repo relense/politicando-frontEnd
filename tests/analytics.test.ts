@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { outletClick, track, umamiEvent } from "@/lib/analytics";
+import { outletClick, track, trackWhenReady, umamiEvent } from "@/lib/analytics";
 
 type WithUmami = { umami?: { track: (name: string, data?: Record<string, unknown>) => void } };
 
@@ -56,5 +56,34 @@ describe("outletClick: a link out to a news outlet", () => {
   });
   it("is a plain event for a broken address", () => {
     expect(outletClick("not a url", "page")).toEqual({ "data-umami-event": "outlet-click", "data-umami-event-where": "page" });
+  });
+});
+
+describe("trackWhenReady: an event as a page opens, before Umami's deferred script may have loaded", () => {
+  it("waits for Umami, then sends once", () => {
+    vi.useFakeTimers();
+    try {
+      const spy = vi.fn();
+      trackWhenReady("signup-view", { from: "/noticias/1" });
+      vi.advanceTimersByTime(500);
+      (window as WithUmami).umami = { track: spy };
+      vi.advanceTimersByTime(5000);
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(spy).toHaveBeenCalledWith("signup-view", { from: "/noticias/1" });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it("gives up quietly when Umami never comes (blocked, not set up)", () => {
+    vi.useFakeTimers();
+    try {
+      expect(() => {
+        trackWhenReady("signup-view");
+        vi.advanceTimersByTime(60_000);
+      }).not.toThrow();
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
