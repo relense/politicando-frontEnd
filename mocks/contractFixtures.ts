@@ -71,7 +71,8 @@ export const contracts = Array.from({ length: 30 }, (_, index) => {
     cpv: index === 0 ? { code: "90910000-9", description: "Serviços de limpeza" } : index === 9 ? null : CPVS[index % CPVS.length]!,
     price: 1000 * ((index * 7919) % 150) + 450.5,
     publishedAt: `2026-${index < 15 ? "10" : "09"}-${day}`,
-    signedAt: `2026-${index < 15 ? "09" : "08"}-${day}`,
+    // Some signed the year before (published this year): an entity's yearly chart has more than one bar.
+    signedAt: index % 6 === 3 ? `2025-12-${day}` : `2026-${index < 15 ? "09" : "08"}-${day}`,
     entities: [BODIES[index % BODIES.length]!],
     // One contract in a consortium: two suppliers, each counting its full price.
     suppliers: index === 12 ? [SUPPLIERS[0]!, SUPPLIERS[2]!] : [SUPPLIERS[index % SUPPLIERS.length]!],

@@ -106,6 +106,11 @@ test("an entity page explains its figures: summary, direct awards' value, what a
   await expect(what.getByRole("listitem").first()).toContainText(/\d+%/);
   await expect(what).toContainText("Sem classificação");
   await expect(page.getByRole("region", { name: "Como comprou" }).getByRole("listitem").first()).toContainText(/contrato/);
+  // Year by year, the year still running marked as such.
+  const years = page.getByRole("region", { name: "Ao longo do tempo" });
+  await expect(years.getByRole("listitem")).toHaveCount(2);
+  await expect(years.getByRole("listitem").last()).toContainText(String(new Date().getFullYear()));
+  await expect(years.getByRole("listitem").last()).toContainText("até agora");
   // A contract with two suppliers counts in full for each, and says so.
   await expect(page.getByText(/^Inclui 1 contrato em consórcio \(.+\)\.$/)).toBeVisible();
   await expect(page.getByText(/cada fornecedor conta com o valor total do contrato/)).toBeVisible();

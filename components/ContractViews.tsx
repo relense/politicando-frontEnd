@@ -146,6 +146,59 @@ export function ShareChart({
   );
 }
 
+/** The stripes the overview's "Por ano" gives the year still running. */
+const RUNNING_YEAR = {
+  backgroundImage:
+    "repeating-linear-gradient(135deg, color-mix(in srgb, var(--stage-submitted) 55%, transparent) 0 7px, color-mix(in srgb, var(--stage-submitted) 18%, transparent) 7px 14px)",
+  border: "1px dashed var(--stage-submitted)",
+} as const;
+
+/**
+ * Contracted value year by year, oldest first: one bar per year, relative to the biggest, the value and the number of
+ * contracts in words. Rows rather than columns, so 15 years still fit a phone. The year still running is striped and
+ * says "até agora", as on the overview.
+ */
+export function YearChart({ id, years }: { id: string; years: { year: number; count: number; total: number }[] }) {
+  const max = Math.max(0, ...years.map((item) => item.total));
+  const now = new Date().getFullYear();
+  return (
+    <section aria-labelledby={id} className="rounded-2xl border border-line p-4">
+      <h3 id={id} className="font-bold">
+        Ao longo do tempo
+      </h3>
+      <ul className="mt-3 space-y-2">
+        {years.map((item) => {
+          const current = item.year === now;
+          return (
+            <li key={item.year} className="grid grid-cols-[3.5rem_minmax(0,1fr)] items-center gap-x-3 text-sm">
+              <span className="font-mono text-xs font-bold">{item.year}</span>
+              <div className="min-w-0">
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="font-mono text-[11px] text-muted">
+                    {current && "até agora · "}
+                    {contractsLabel(item.count)}
+                  </span>
+                  <span className="shrink-0 font-mono text-xs font-bold tabular-nums">{formatEurosShort(item.total)}</span>
+                </div>
+                <div aria-hidden="true" className="mt-1 h-2 rounded-full bg-surface">
+                  <div
+                    className="h-full rounded-full"
+                    style={{
+                      width: `${Math.max(1, share(item.total, max))}%`,
+                      ...(current ? RUNNING_YEAR : { backgroundColor: "var(--stage-submitted)" }),
+                    }}
+                  />
+                </div>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="mt-3 font-mono text-[11px] text-muted">Pela data de celebração do contrato. O ano corrente ainda não acabou.</p>
+    </section>
+  );
+}
+
 /** A top-N list with a bar for each total, relative to the first. */
 export function Ranking({
   title,

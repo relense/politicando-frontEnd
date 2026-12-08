@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { cache } from "react";
-import { ContractList, ContractsSource, percentOf, Ranking, ShareChart } from "@/components/ContractViews";
+import { ContractList, ContractsSource, percentOf, Ranking, ShareChart, YearChart } from "@/components/ContractViews";
 import { ApiError } from "@/lib/api/client";
 import {
   contractsLabel,
@@ -82,7 +82,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 function Side({ shown, side, national }: { shown: SideKey; side: ContractSide; national: National | null }) {
   const view = SIDES[shown];
   const categories = cpvCategories(side.byCpv).map((item) => ({ ...item, key: item.label }));
-  const charts = side.count >= FEW && (categories.length > 0 || side.byProcedure.length > 0);
+  const charts = side.count >= FEW && (categories.length > 0 || side.byProcedure.length > 0 || side.byYear.length > 1);
   return (
     <section className="rounded-2xl border border-line p-5">
       <h2 className="text-xl font-bold">{view.title}</h2>
@@ -126,6 +126,12 @@ function Side({ shown, side, national }: { shown: SideKey; side: ContractSide; n
           {categories.length > 0 && <ShareChart id="o-que" title={view.what} items={categories} note={mostValue(categories)} />}
           {side.byProcedure.length > 0 && (
             <ShareChart id="como" title={view.how} items={side.byProcedure.map((item) => ({ ...item, key: item.kind }))} />
+          )}
+          {/* One year alone is no trend. */}
+          {side.byYear.length > 1 && (
+            <div className="md:col-span-2">
+              <YearChart id="ao-longo" years={side.byYear} />
+            </div>
           )}
         </div>
       )}
