@@ -72,6 +72,15 @@ describe("a story's kind", () => {
     expect(stories.map((item) => item.kind)).toEqual([null, null]);
   });
 
+  it("a story's excerpt, the outlet's text, comes out of the mapper 150 characters at most", async () => {
+    const raw = (await (await fetch(`${API}/stories?limit=1`)).json()) as { items: Record<string, unknown>[] };
+    const long = "Texto de exemplo de um jornal sobre uma votação no Parlamento. ".repeat(6);
+    server.use(http.get(`${API}/stories`, () => HttpResponse.json({ items: [{ ...raw.items[0]!, excerpt: long }], nextCursor: null })));
+    const { stories } = await getStories();
+    expect(stories[0]!.excerpt!.length).toBeLessThanOrEqual(150);
+    expect(stories[0]!.excerpt).toMatch(/\S…$/);
+  });
+
   it("reads under the outlet on the card and the row, but not for news", () => {
     const { unmount } = withQueries(<StoryCard story={story("opinion")} />);
     expect(screen.getByText("Opinião", { exact: true })).toBeInTheDocument();

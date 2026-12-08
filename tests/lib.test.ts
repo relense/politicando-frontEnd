@@ -2,7 +2,16 @@ import { describe, expect, it } from "vitest";
 import { articleKindLabel, mapArticle, safeHttpUrl } from "@/lib/api/mappers";
 import { articleSchema, type ApiArticle } from "@/lib/api/schemas";
 import { buildBacklinks, buildCommentTree, countReplies, displayName, mentionsOf, splitMentions } from "@/lib/comments";
-import { commentLinkLabel, commentsLabel, excerpt, formatDateTime, formatLongDateTime, formatRelative } from "@/lib/format";
+import {
+  commentLinkLabel,
+  commentsLabel,
+  EXCERPT_LENGTH,
+  excerpt,
+  formatDateTime,
+  formatLongDateTime,
+  formatRelative,
+  newsExcerpt,
+} from "@/lib/format";
 import { findPartyByParam, getPartyLogo, partyPath } from "@/lib/parties";
 import { getPartyProfile } from "@/lib/partyProfiles";
 import { comingSoon, publicationCount } from "@/lib/editorial";
@@ -176,6 +185,21 @@ describe("format", () => {
     expect(formatDateTime(null)).toBeNull();
     expect(formatDateTime("nonsense")).toBeNull();
     expect(formatLongDateTime("2026-11-14T17:59:00Z")).toBe("Sábado, 14 de novembro de 2026, 17:59");
+  });
+
+  it("an outlet's excerpt is cut to 150 characters at most, at a word boundary, in the mapper", () => {
+    expect(EXCERPT_LENGTH).toBe(150);
+    const long = "O Governo aprovou hoje em Conselho de Ministros um conjunto de medidas, ".repeat(5);
+    const cut = newsExcerpt(long);
+    expect(cut.length).toBeLessThanOrEqual(150);
+    expect(cut.endsWith("…")).toBe(true);
+    // Whole words only, and no comma or space left before the ellipsis.
+    expect(long.startsWith(cut.slice(0, -1) + " ")).toBe(true);
+    expect(cut).not.toMatch(/[\s,]…$/);
+    expect(newsExcerpt("curto")).toBe("curto");
+    expect(newsExcerpt("a".repeat(300))).toHaveLength(150);
+    // The full text never leaves the mapper.
+    expect(mapArticle(apiArticle({ excerpt: long })).excerpt).toBe(cut);
   });
 
   it("only adds an ellipsis when text was cut", () => {

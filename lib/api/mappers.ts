@@ -29,6 +29,7 @@ import type {
   EditorialKind,
   EditorialPost,
 } from "@/lib/types";
+import { newsExcerpt } from "@/lib/format";
 import { sourceName } from "@/lib/sources";
 import type {
   ApiArticle,
@@ -121,7 +122,7 @@ export function mapArticle(article: ApiArticle): Article {
     id: article.id,
     // Text comes from outside sources. Decode entities and always render as text, never as HTML.
     title: decode(article.title),
-    excerpt: plainText(article.excerpt),
+    excerpt: newsExcerpt(plainText(article.excerpt)),
     publishedAt: article.publishedAt,
     url: safeHttpUrl(article.url),
     source: sourceName(article.source),

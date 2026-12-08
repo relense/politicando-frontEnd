@@ -53,6 +53,21 @@ export function excerpt(content: string, length = 210): string {
   return `${content.slice(0, length).trimEnd()}…`;
 }
 
+/** How much of an outlet's text we show: a short teaser, so the article itself stays the outlet's (their rights over it). */
+export const EXCERPT_LENGTH = 150;
+
+/**
+ * An outlet's excerpt cut to {@link EXCERPT_LENGTH} characters at most, "…" included, at a word boundary (a hard cut
+ * only when one word fills most of it). Applied in the mappers, so the full text never reaches a page or its payload.
+ */
+export function newsExcerpt(text: string, length = EXCERPT_LENGTH): string {
+  if (text.length <= length) return text;
+  const cut = text.slice(0, length);
+  const space = cut.lastIndexOf(" ");
+  const head = space >= length * 0.6 ? cut.slice(0, space) : cut.slice(0, length - 1);
+  return `${head.replace(/[\s,;:.\-–—]+$/u, "")}…`;
+}
+
 export function commentsLabel(count: number): string {
   if (count === 0) return "Comentários";
   return count === 1 ? "1 Comentário" : `${count} Comentários`;
