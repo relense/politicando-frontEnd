@@ -245,8 +245,11 @@ test("an entity that buys and sells: tabs, opening on the side with more value",
 
 test("a supplier without a NIF is not linked, and unknown contracts and NIFs are 404s", async ({ page }) => {
   await page.goto("/contratos?tipo=todos");
-  await expect(page.getByText("Joana Exemplo").first()).toBeVisible();
+  await expect(page.getByRole("list", { name: "Contratos", exact: true }).getByText("Joana Exemplo").first()).toBeVisible();
   await expect(page.getByRole("link", { name: "Joana Exemplo" })).toHaveCount(0);
+  // A private individual keeps their row in the ranking (the API sends key "" and person: true), with no link.
+  await page.getByRole("tab", { name: "Empresas" }).click();
+  await expect(page.getByRole("tabpanel", { name: "Empresas" }).getByText("Joana Exemplo")).toBeVisible();
 
   for (const path of ["/contratos/999", "/contratos/abc", "/contratos/entidade/123456789", "/contratos/entidade/abc"]) {
     const response = await page.goto(path);
