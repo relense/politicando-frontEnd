@@ -67,6 +67,18 @@ test("a contract and the body that awarded it", async ({ page }) => {
   await expect(page.getByRole("list", { name: "Contratos", exact: true }).getByRole("listitem")).toHaveCount(10);
 });
 
+test("a contract page says it in plain words, its category, and similar contracts from other bodies", async ({ page }) => {
+  await page.goto("/contratos/19999995");
+  // In one sentence at the top: who hired whom, for what, how much and how.
+  await expect(page.locator("header p", { hasText: /^.+ contratou .+ para «.+», por .+ sem IVA, através de .+\.$/ })).toBeVisible();
+  await expect(page.getByText(/Serviços de fornecimento de refeições para escolas/)).toBeVisible();
+  await expect(page.getByText("55524000-9")).toBeVisible();
+  const similar = page.getByRole("region", { name: "Contratos parecidos" });
+  await expect(similar.getByRole("listitem").first()).toBeVisible();
+  await expect(similar.getByText("Agência Nacional de Estradas Imaginárias")).toHaveCount(0);
+  await noSeriousA11yIssues(page);
+});
+
 test("an entity page says contracted value, not payments, with the update date and the right partners", async ({ page }) => {
   await page.goto("/contratos/entidade/600000001");
   // BASE publishes the price each contract was signed for, not what was paid.

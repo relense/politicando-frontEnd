@@ -12,7 +12,10 @@ import {
   getContractStats,
   mapContractDetail,
   mapContractSummary,
+  contractSentence,
+  getSimilarContracts,
   partySummary,
+  perYear,
   procedureFilter,
   share,
   type ContractSide,
@@ -241,5 +244,60 @@ describe("what an entity sold or bought, in a few plain categories (lib/cpvCateg
         { label: "Software e licenças", count: 1, total: 100 },
       ]),
     ).toBeNull();
+  });
+});
+
+describe("a contract in plain words (the contract page)", () => {
+  const contract = mapContractDetail({
+    ...raw,
+    suppliers: [{ nif: "500000011", name: "Refeições Quentes do Norte, Lda" }],
+    price: 6_600_000,
+    deadlineDays: 1095,
+    municipalities: [],
+  });
+
+  it("who hired whom, for what, for how much, how, and for how long", () => {
+    expect(contractSentence(contract)).toBe(
+      "Município de Vale Formoso contratou Refeições Quentes do Norte, Lda para «Refeições escolares», por 6,6 milhões € sem IVA, através de ajuste direto, por 3 anos.",
+    );
+  });
+
+  it("leaves out what wasn't published, and needs both sides", () => {
+    expect(contractSentence({ ...contract, price: null, deadlineDays: 200 })).toBe(
+      "Município de Vale Formoso contratou Refeições Quentes do Norte, Lda para «Refeições escolares», através de ajuste direto.",
+    );
+    expect(contractSentence({ ...contract, suppliers: [] })).toBeNull();
+    expect(
+      contractSentence({ ...contract, suppliers: [...contract.suppliers, { nif: "500000013", name: "Informática Cais Novo" }] }),
+    ).toMatch(/^Município de Vale Formoso contratou Refeições Quentes do Norte, Lda e Informática Cais Novo para /);
+  });
+
+  it("a value per year only for contracts longer than a year", () => {
+    expect(perYear(6_600_000, 1095)).toBeCloseTo(2_200_000);
+    expect(perYear(6_600_000, 365)).toBeNull();
+    expect(perYear(null, 1095)).toBeNull();
+    expect(perYear(1000, null)).toBeNull();
+  });
+});
+
+describe("similar contracts: the same CPV, from other bodies (GET /contracts?cpv=)", () => {
+  it("up to 5, never this contract or one of the same body", async () => {
+    const page = await getContracts({ limit: 50 });
+    const meals = page.items.find((item) => item.cpv?.code === "55524000-9")!;
+    const similar = await getSimilarContracts(meals);
+    expect(similar.length).toBeGreaterThan(0);
+    expect(similar.length).toBeLessThanOrEqual(5);
+    for (const item of similar) {
+      expect(item.id).not.toBe(meals.id);
+      expect(item.cpv?.code.slice(0, 2)).toBe("55");
+      expect(item.entities.some((party) => meals.entities.some((own) => own.nif === party.nif))).toBe(false);
+    }
+  });
+
+  it("none without a CPV, and none when the API fails", async () => {
+    const page = await getContracts({ limit: 50 });
+    expect(await getSimilarContracts({ ...page.items[0]!, cpv: null })).toEqual([]);
+    server.use(http.get(`${API}/contracts`, () => HttpResponse.json({}, { status: 500 })));
+    expect(await getSimilarContracts({ ...page.items[0]!, cpv: { code: "55524000-9", description: null } })).toEqual([]);
   });
 });

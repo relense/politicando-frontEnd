@@ -118,13 +118,16 @@ function filtered(params: URLSearchParams): Contract[] {
   const supplier = params.get("supplier");
   const place = params.get("place");
   const q = params.get("q")?.toLowerCase();
+  // A division ("55") or a full code, with or without the check digit.
+  const cpv = params.get("cpv")?.split("-")[0];
   return contracts.filter(
     (item) =>
       (!procedure || item.procedure.kind === procedure) &&
       (!entity || item.entities.some((party) => party.nif === entity)) &&
       (!supplier || item.suppliers.some((party) => party.nif === supplier)) &&
       (!place || item.placeKey === place) &&
-      (!q || item.object.toLowerCase().includes(q)),
+      (!q || item.object.toLowerCase().includes(q)) &&
+      (!cpv || (cpv.length === 2 ? item.cpv?.code.startsWith(cpv) : item.cpv?.code.split("-")[0] === cpv) === true),
   );
 }
 

@@ -3,9 +3,18 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { cache } from "react";
-import { ContractsSource, PartyName, ProcedureBadge } from "@/components/ContractViews";
+import { ContractList, ContractsSource, PartyName, ProcedureBadge } from "@/components/ContractViews";
 import { ApiError } from "@/lib/api/client";
-import { formatEuros, getContract, isContractId } from "@/lib/api/contracts";
+import {
+  contractSentence,
+  formatEuros,
+  formatEurosShort,
+  getContract,
+  getSimilarContracts,
+  isContractId,
+  perYear,
+} from "@/lib/api/contracts";
+import { cpvCategory, OTHER } from "@/lib/cpvCategories";
 import { formatLongDate, formatNumber } from "@/lib/format";
 
 type Props = { params: Promise<{ id: string }> };
@@ -60,6 +69,10 @@ export default async function ContractPage({ params }: Props) {
   const contract = await loadContract((await params).id);
   if (!contract) notFound();
   const direct = contract.procedure.kind.startsWith("direct_award");
+  const sentence = contractSentence(contract);
+  const yearly = perYear(contract.price, contract.deadlineDays);
+  const category = contract.cpv ? cpvCategory(contract.cpv.code.slice(0, 2)) : null;
+  const similar = await getSimilarContracts(contract);
 
   return (
     <article className="pb-4" data-wide>
@@ -77,11 +90,14 @@ export default async function ContractPage({ params }: Props) {
           ))}
         </div>
         <h1 className="mt-3 break-words text-3xl font-bold leading-tight sm:text-4xl">{contract.object}</h1>
+        {sentence && <p className="mt-3 max-w-3xl text-lg leading-relaxed">{sentence}</p>}
         {contract.description && <p className="mt-3 leading-relaxed">{contract.description}</p>}
         <p className="mt-4 text-3xl font-bold tabular-nums">
           {contract.price === null ? "Preço não publicado" : formatEuros(contract.price)}
           {contract.price !== null && <span className="ml-2 font-mono text-sm font-normal text-muted">sem IVA</span>}
         </p>
+        {/* A contract longer than a year: the price spread evenly, said to be approximate. */}
+        {yearly !== null && <p className="mt-1 font-mono text-sm text-muted">≈ {formatEurosShort(yearly)}/ano (valor aproximado)</p>}
         {contract.baseUrl && (
           <a
             href={contract.baseUrl}
@@ -146,6 +162,7 @@ export default async function ContractPage({ params }: Props) {
           {contract.centralized && <Row label="Compra centralizada">Feita através de uma central de compras</Row>}
           {contract.cpv && (
             <Row label="Categoria (CPV)">
+              {category && category !== OTHER && <span className="block font-bold">{category}</span>}
               {contract.cpv.description ?? "—"} <span className="font-mono text-xs text-muted">{contract.cpv.code}</span>
             </Row>
           )}
@@ -177,6 +194,18 @@ export default async function ContractPage({ params }: Props) {
           )}
         </dl>
       </section>
+
+      {similar.length > 0 && (
+        <section aria-labelledby="parecidos" className="mt-10">
+          <h2 id="parecidos" className="text-xl font-bold">
+            Contratos parecidos
+          </h2>
+          <p className="mt-1 text-sm text-muted">Da mesma categoria (CPV), feitos por outras entidades.</p>
+          <div className="mt-4">
+            <ContractList contracts={similar} label="Contratos parecidos" />
+          </div>
+        </section>
+      )}
 
       <ContractsSource />
     </article>
