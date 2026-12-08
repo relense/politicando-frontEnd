@@ -5,19 +5,26 @@ import { connection } from "next/server";
 import { cache } from "react";
 import { ContractList, ContractsSource, percentOf, Ranking, ShareChart, YearChart } from "@/components/ContractViews";
 import { ApiError } from "@/lib/api/client";
+import { Term } from "@/components/Glossary";
 import {
+  byCompetition,
   contractsLabel,
   directAwardTotals,
-  formatEurosShort,
+  formatEurosDetail,
   getContractParty,
   getContractStats,
   getProcedureTotals,
   isNif,
   partySummary,
+  share,
+  sideYears,
+  type ContractPartyDetail,
   type ContractSide,
+  type NationalShares,
 } from "@/lib/api/contracts";
+import { CONSORCIO, VALOR_CONTRATADO } from "@/lib/contractTerms";
 import { cpvCategories, mostValue } from "@/lib/cpvCategories";
-import { formatNumber } from "@/lib/format";
+import { formatNumber, formatPercent } from "@/lib/format";
 
 type Props = { params: Promise<{ nif: string }>; searchParams: Promise<{ lado?: string | string[] }> };
 
@@ -28,6 +35,8 @@ const SIDES = {
     counterpartTitle: "Principais fornecedores",
     all: "que adjudicou",
     filter: "entidade",
+    shareLabel: "do total comprado",
+    meta: "adjudicados",
     what: "O que comprou",
     how: "Como contratou",
   },
@@ -36,6 +45,8 @@ const SIDES = {
     counterpartTitle: "Principais clientes",
     all: "que ganhou",
     filter: "fornecedor",
+    shareLabel: "do total",
+    meta: "ganhos",
     what: "O que vendeu",
     how: "Como ganhou",
   },
@@ -45,42 +56,59 @@ type SideKey = keyof typeof SIDES;
 /** Below this many contracts, shares and charts say little: the summary and the list only. */
 const FEW = 5;
 
-/** The national share of direct awards, from the overview's own totals: the benchmark beside an entity's. */
-type National = { countShare: number; totalShare: number };
+/**
+ * The national benchmark, from the overview's own totals and grouping: direct awards (simplified ones included), and
+ * the wider "pouca ou nenhuma concorrência" (direct awards and consultas prévias), each by contracts and by value, over
+ * all the years the entity's figures cover too. With the procedures' explanations for the glossary.
+ */
+type National = NationalShares & { limited: NationalShares; plain: Record<string, string> };
 
+/** A private individual has no page, not even by typing the NIF: their contracts still show in the lists. */
 const loadParty = cache(async (nif: string) => {
   if (!isNif(nif)) return null;
   try {
-    return await getContractParty(nif);
+    const party = await getContractParty(nif);
+    return party.person ? null : party;
   } catch (error) {
     if (error instanceof ApiError && (error.status === 404 || error.status === 400)) return null;
     throw error;
   }
 });
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+/** Which side the page shows: on both sides, the one asked for (?lado=), else the side with more value. */
+function shownSide(party: ContractPartyDetail, lado: string | string[] | undefined): { shown: SideKey; both: boolean; asked: boolean } {
+  const buyer = party.asEntity.count > 0;
+  const supplier = party.asSupplier.count > 0;
+  const both = buyer && supplier;
+  const asked = lado === "comprador" || lado === "fornecedor" ? lado : null;
+  const preferred: SideKey = party.asSupplier.total > party.asEntity.total ? "fornecedor" : "comprador";
+  const shown: SideKey = both ? (asked ?? preferred) : buyer ? "comprador" : "fornecedor";
+  return { shown, both, asked: both && asked !== null && asked !== preferred };
+}
+
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const party = await loadParty((await params).nif);
   if (!party) return { title: "Entidade não encontrada" };
-  const parts = [
-    party.asEntity.count > 0 && `${contractsLabel(party.asEntity.count)} adjudicados (${formatEurosShort(party.asEntity.total)})`,
-    party.asSupplier.count > 0 && `${contractsLabel(party.asSupplier.count)} ganhos (${formatEurosShort(party.asSupplier.total)})`,
-  ].filter(Boolean);
-  // A buyer's partners are its suppliers; a supplier's are its clients.
-  const partners =
-    party.asEntity.count > 0 && party.asSupplier.count > 0
-      ? "principais fornecedores e clientes"
-      : party.asEntity.count > 0
-        ? "principais fornecedores"
-        : "principais clientes";
+  const { shown, both, asked } = shownSide(party, (await searchParams).lado);
+  const view = SIDES[shown];
+  const side = shown === "comprador" ? party.asEntity : party.asSupplier;
   return {
-    title: `${party.name}: contratos públicos`,
-    description: `${party.name} no Portal BASE: ${parts.join(" e ")}, ajustes diretos e ${partners}.`,
-    alternates: { canonical: `/contratos/entidade/${party.nif}` },
+    title: `${party.name}: contratos públicos${both ? ` ${view.title.toLowerCase()}` : ""}`,
+    description: `${party.name} no Portal BASE: ${contractsLabel(side.count)} ${view.meta} (${formatEurosDetail(side.total)}), ajustes diretos e ${view.counterpartTitle.toLowerCase()}.`,
+    // The side shown by default has the bare address; the other one is a page of its own.
+    alternates: { canonical: `/contratos/entidade/${party.nif}${asked ? `?lado=${shown}` : ""}` },
   };
 }
 
+/** "29,4% do valor · 65,9% dos contratos". */
+const shares = (count: number, total: number, side: { count: number; total: number }) =>
+  `${formatPercent(share(total, side.total))} do valor · ${formatPercent(share(count, side.count))} dos contratos`;
+
 function Side({ shown, side, national }: { shown: SideKey; side: ContractSide; national: National | null }) {
   const view = SIDES[shown];
+  const years = sideYears(side);
+  const limited = side.byProcedure.length > 0 ? byCompetition(side.byProcedure).limited : null;
+  const explainDirect = national?.plain.direct_award;
   const categories = cpvCategories(side.byCpv).map((item) => ({ ...item, key: item.label }));
   const charts = side.count >= FEW && (categories.length > 0 || side.byProcedure.length > 0 || side.byYear.length > 1);
   return (
@@ -90,42 +118,84 @@ function Side({ shown, side, national }: { shown: SideKey; side: ContractSide; n
         <h3 id="em-resumo" className="font-mono text-xs uppercase tracking-widest text-muted">
           Em resumo
         </h3>
-        <p className="mt-1 max-w-2xl leading-relaxed">{partySummary(side, shown, national?.countShare).join(" ")}</p>
+        <p className="mt-1 max-w-2xl leading-relaxed">{partySummary(side, shown, national).join(" ")}</p>
       </section>
       <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
         <div>
           <dt className="font-mono text-xs text-muted">Contratos</dt>
           <dd className="text-2xl font-bold tabular-nums">{formatNumber(side.count)}</dd>
+          {years && (
+            <dd className="font-mono text-xs text-muted">{years.first === years.last ? years.first : `${years.first}–${years.last}`}</dd>
+          )}
         </div>
         <div>
-          <dt className="font-mono text-xs text-muted">Valor contratado</dt>
-          <dd className="text-2xl font-bold tabular-nums">{formatEurosShort(side.total)}</dd>
+          <dt className="font-mono text-xs text-muted">
+            <Term term="valor contratado" explain={VALOR_CONTRATADO}>
+              Valor contratado
+            </Term>
+          </dt>
+          <dd className="text-2xl font-bold tabular-nums">{formatEurosDetail(side.total)}</dd>
         </div>
         <div className="col-span-2 sm:col-span-1">
-          <dt className="font-mono text-xs text-muted">Por ajuste direto</dt>
+          <dt className="font-mono text-xs text-muted">
+            {explainDirect ? (
+              <Term term="um ajuste direto" explain={explainDirect}>
+                Por ajuste direto
+              </Term>
+            ) : (
+              "Por ajuste direto"
+            )}
+          </dt>
           <dd className="text-2xl font-bold tabular-nums">{formatNumber(side.directAwards)}</dd>
           <dd className="font-mono text-xs text-muted">
             {percentOf(side.directAwards, side.count)} dos contratos
             {side.directAwardTotal !== null &&
-              ` · ${formatEurosShort(side.directAwardTotal)} (${percentOf(side.directAwardTotal, side.total) ?? "0,0%"} do valor)`}
+              ` · ${formatEurosDetail(side.directAwardTotal)} (${percentOf(side.directAwardTotal, side.total) ?? "0,0%"} do valor)`}
           </dd>
+          {/* The card counts both kinds; "Como ganhou" lists them apart. */}
+          {side.byProcedure.some((item) => item.kind === "direct_award_simplified") && (
+            <dd className="font-mono text-xs text-muted">Inclui ajuste direto simplificado.</dd>
+          )}
           {national && (
             <dd className="mt-1 font-mono text-xs text-muted">
-              Média nacional: {percentOf(national.countShare, 100)} dos contratos · {percentOf(national.totalShare, 100)} do valor
+              Média nacional de ajustes diretos: {percentOf(national.countShare, 100)} dos contratos · {percentOf(national.totalShare, 100)}{" "}
+              do valor
             </dd>
           )}
         </div>
       </dl>
+      {/* The overview's wider group, the same procedures on both sides. */}
+      {limited && side.count > 0 && (
+        <p className="mt-3 text-sm">
+          <span className="font-bold">Pouca ou nenhuma concorrência</span> (ajuste direto, simplificado ou consulta prévia):{" "}
+          {shares(limited.count, limited.total, side)}.
+          {national && (
+            <span className="block font-mono text-xs text-muted">
+              Média nacional: {formatPercent(national.limited.totalShare)} do valor · {formatPercent(national.limited.countShare)} dos
+              contratos
+            </span>
+          )}
+        </p>
+      )}
       {side.consortium && side.consortium.count > 0 && (
         <p className="mt-3 text-sm text-muted">
-          Inclui {contractsLabel(side.consortium.count)} em consórcio ({formatEurosShort(side.consortium.total)}).
+          Inclui {contractsLabel(side.consortium.count)}{" "}
+          <Term term="um contrato em consórcio" explain={CONSORCIO}>
+            em consórcio
+          </Term>{" "}
+          ({formatEurosDetail(side.consortium.total)}).
         </p>
       )}
       {charts && (
         <div className="mt-5 grid gap-4 md:grid-cols-2">
           {categories.length > 0 && <ShareChart id="o-que" title={view.what} items={categories} note={mostValue(categories)} />}
           {side.byProcedure.length > 0 && (
-            <ShareChart id="como" title={view.how} items={side.byProcedure.map((item) => ({ ...item, key: item.kind }))} />
+            <ShareChart
+              id="como"
+              title={view.how}
+              items={side.byProcedure.map((item) => ({ ...item, key: item.kind }))}
+              explain={national?.plain}
+            />
           )}
           {/* One year alone is no trend. */}
           {side.byYear.length > 1 && (
@@ -141,6 +211,9 @@ function Side({ shown, side, national }: { shown: SideKey; side: ContractSide; n
             title={view.counterpartTitle}
             items={side.counterparts}
             href={(key) => (isNif(key) ? `/contratos/entidade/${key}` : null)}
+            whole={side.total}
+            shareLabel={view.shareLabel}
+            format={formatEurosDetail}
           />
         </div>
       )}
@@ -157,25 +230,22 @@ export default async function ContractPartyPage({ params, searchParams }: Props)
     getProcedureTotals()
       .then((procedures): National | null => {
         const direct = directAwardTotals(procedures);
-        return direct.allCount > 0 ? { countShare: direct.countShare, totalShare: direct.totalShare } : null;
+        if (direct.allCount === 0) return null;
+        const limited = byCompetition(procedures).limited;
+        const plain = Object.fromEntries(procedures.flatMap((item) => (item.plain ? [[item.kind, item.plain]] : [])));
+        return {
+          countShare: direct.countShare,
+          totalShare: direct.totalShare,
+          limited: { countShare: share(limited.count, direct.allCount), totalShare: share(limited.total, direct.allTotal) },
+          plain,
+        };
       })
       .catch(() => null),
     searchParams,
   ]);
   if (!party) notFound();
-  const buyer = party.asEntity.count > 0;
-  const supplier = party.asSupplier.count > 0;
-  // A private individual: the list only, no summary, figures or comparisons.
-  const person = party.person;
-  const both = buyer && supplier && !person;
-  const role = both ? "Entidade pública e fornecedor" : buyer ? "Entidade pública" : "Fornecedor do Estado";
-  // On both sides, tabs: the one asked for (?lado=), else the side with more value.
-  const asked = lado === "comprador" || lado === "fornecedor" ? lado : null;
-  const shown: SideKey = both
-    ? (asked ?? (party.asSupplier.total > party.asEntity.total ? "fornecedor" : "comprador"))
-    : buyer
-      ? "comprador"
-      : "fornecedor";
+  const { shown, both } = shownSide(party, lado);
+  const role = both ? "Entidade pública e fornecedor" : shown === "comprador" ? "Entidade pública" : "Fornecedor do Estado";
   const view = SIDES[shown];
   const side = shown === "comprador" ? party.asEntity : party.asSupplier;
   // With tabs, the latest contracts of the side shown.
@@ -194,6 +264,8 @@ export default async function ContractPartyPage({ params, searchParams }: Props)
         <p className="mb-2 font-mono text-xs uppercase tracking-widest text-muted">{role}</p>
         <h1 className="break-words text-3xl font-bold leading-tight sm:text-4xl">{party.name}</h1>
         <p className="mt-2 font-mono text-sm text-muted">NIF {party.nif}</p>
+        {/* Shown for reading; the name exactly as BASE publishes it, for anyone looking it up there. */}
+        {party.rawName !== party.name && <p className="mt-1 font-mono text-xs text-muted">Nome no BASE: {party.rawName}</p>}
       </header>
 
       {both && (
@@ -212,7 +284,7 @@ export default async function ContractPartyPage({ params, searchParams }: Props)
           ))}
         </nav>
       )}
-      {!person && <Side shown={shown} side={side} national={national} />}
+      <Side shown={shown} side={side} national={national} />
 
       {/* The API's latest contracts mix both sides (up to 10): a tab may have none of them, but always has its full list. */}
       <section aria-labelledby="ultimos" className="mt-10">
@@ -232,10 +304,11 @@ export default async function ContractPartyPage({ params, searchParams }: Props)
       </section>
 
       <p className="mt-8 max-w-2xl text-sm leading-relaxed text-muted">
-        Os números mostram o que as entidades públicas publicaram no Portal BASE. O valor contratado é o preço com que cada contrato foi
-        assinado, tal como as entidades o publicam: não são pagamentos confirmados. Num contrato em consórcio, com mais de um fornecedor,
-        cada fornecedor conta com o valor total do contrato. Um ajuste direto é legal dentro dos limites da lei; os dados servem para
-        conhecer padrões, não para tirar conclusões sobre um contrato em particular.
+        Os números mostram o que as entidades públicas publicaram no Portal BASE. Valor contratado:{" "}
+        {VALOR_CONTRATADO.charAt(0).toLowerCase()}
+        {VALOR_CONTRATADO.slice(1)} Em consórcio: {CONSORCIO.charAt(0).toLowerCase()}
+        {CONSORCIO.slice(1)} Um ajuste direto é legal dentro dos limites da lei; os dados servem para conhecer padrões, não para tirar
+        conclusões sobre um contrato em particular.
       </p>
       <ContractsSource updatedAt={updated?.updatedAt} source={updated?.source} />
     </div>

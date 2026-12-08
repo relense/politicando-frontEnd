@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Locator, test } from "@playwright/test";
 import { noSeriousA11yIssues } from "./helpers";
 
 test("contracts page: counter, procedures, rankings, search and more", async ({ page }) => {
@@ -14,7 +14,7 @@ test("contracts page: counter, procedures, rankings, search and more", async ({ 
 
   // Ajustes diretos by default, 20 per page, then more.
   const list = page.getByRole("list", { name: "Contratos", exact: true });
-  await expect(list.getByRole("listitem")).toHaveCount(16);
+  await expect(list.getByRole("listitem")).toHaveCount(12);
   await expect(page.getByRole("button", { name: "Mostrar mais" })).toHaveCount(0);
 
   // Hostile text in a contract's object is shown as text.
@@ -75,7 +75,7 @@ test("a contract page says it in plain words, its category, and similar contract
   await expect(page.getByText("55524000-9")).toBeVisible();
   const similar = page.getByRole("region", { name: "Contratos parecidos" });
   await expect(similar.getByRole("listitem").first()).toBeVisible();
-  await expect(similar.getByText("Agência Nacional de Estradas Imaginárias")).toHaveCount(0);
+  await expect(similar.getByText("Serviços Municipalizados de Água de Serra Alta")).toHaveCount(0);
   await noSeriousA11yIssues(page);
 });
 
@@ -85,7 +85,7 @@ test("an entity page says contracted value, not payments, with the update date a
   await expect(page.locator("dt", { hasText: "Valor contratado" })).toBeVisible();
   // The figures' labels; "Adjudicado a" on each contract says who won it, and stays.
   await expect(page.locator("dt", { hasText: /^(Adjudicado|Recebido)$/ })).toHaveCount(0);
-  await expect(page.getByText(/não são pagamentos confirmados/)).toBeVisible();
+  await expect(page.locator("p", { hasText: /não são pagamentos confirmados/ })).toBeVisible();
   await expect(page.getByText(/atualizado a 15-11-2026/)).toBeVisible();
   // A buyer's partners are its suppliers.
   await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", /principais fornecedores/);
@@ -96,11 +96,23 @@ test("an entity page says contracted value, not payments, with the update date a
 test("an entity page explains its figures: summary, direct awards' value, what and how, consortia", async ({ page }) => {
   await page.goto("/contratos/entidade/600000001");
   const summary = page.getByRole("region", { name: "Em resumo" });
-  await expect(summary.getByText(/^Celebrou \d+ contratos públicos/)).toBeVisible();
-  await expect(summary).toContainText(/da média nacional de [\d,]+%\./);
+  // Since when, and the value by direct award first, set beside the national value.
+  await expect(summary.getByText(/^Desde 2025, celebrou \d+ contratos públicos/)).toBeVisible();
+  await expect(summary).toContainText(
+    /[\d,]+% do valor contratado foi por ajuste direto \([\d,]+% dos contratos\), (acima da|abaixo da|em linha com a) média nacional de [\d,]+% do valor\./,
+  );
+  await expect(page.locator("dd", { hasText: /^2025–2026$/ })).toBeVisible();
   // How many by direct award, and how much of the value.
   await expect(page.getByText(/% dos contratos · .+ \([\d,]+% do valor\)/)).toBeVisible();
-  await expect(page.getByText(/^Média nacional: [\d,]+% dos contratos · [\d,]+% do valor$/)).toBeVisible();
+  await expect(page.getByText(/^Média nacional de ajustes diretos: [\d,]+% dos contratos · [\d,]+% do valor$/)).toBeVisible();
+  // The card counts the simplified ones too, and says so; and the overview's wider group, beside the national one.
+  await expect(page.getByText("Inclui ajuste direto simplificado.")).toBeVisible();
+  await expect(
+    page.getByText(
+      /^Pouca ou nenhuma concorrência \(ajuste direto, simplificado ou consulta prévia\): [\d,]+% do valor · [\d,]+% dos contratos\./,
+    ),
+  ).toBeVisible();
+  await expect(page.getByText(/^Média nacional: [\d,]+% do valor · [\d,]+% dos contratos$/)).toBeVisible();
   // What it bought, by value, contracts without a CPV shown as such; and by procedure.
   const what = page.getByRole("region", { name: "O que comprou" });
   await expect(what.getByRole("listitem").first()).toContainText(/\d+%/);
@@ -108,6 +120,10 @@ test("an entity page explains its figures: summary, direct awards' value, what a
   await expect(page.getByRole("region", { name: "Como contratou" }).getByRole("listitem").first()).toContainText(/contrato/);
   // The top partners, without payment wording (the figures are contract prices).
   await expect(page.getByRole("heading", { name: "Principais fornecedores" })).toBeVisible();
+  // Each one's share of what this body bought.
+  await expect(page.getByRole("heading", { name: "Principais fornecedores" }).locator("..").getByRole("listitem").first()).toContainText(
+    /\d+ contratos? · (<1|\d+)% do total comprado/,
+  );
   await expect(page.getByText(/mais (lhe )?pagou/)).toHaveCount(0);
   // Year by year, the year still running marked as such.
   const years = page.getByRole("region", { name: "Ao longo do tempo" });
@@ -115,19 +131,41 @@ test("an entity page explains its figures: summary, direct awards' value, what a
   await expect(years.getByRole("listitem").last()).toContainText(String(new Date().getFullYear()));
   await expect(years.getByRole("listitem").last()).toContainText("até agora");
   // A contract with two suppliers counts in full for each, and says so.
-  await expect(page.getByText(/^Inclui 1 contrato em consórcio \(.+\)\.$/)).toBeVisible();
-  await expect(page.getByText(/cada fornecedor conta com o valor total do contrato/)).toBeVisible();
+  // With a «?» on "em consórcio" (its text in the line until opened).
+  const consortium = page.locator("p", { hasText: /^Inclui 1 contrato em consórcio/ });
+  await expect(consortium).toBeVisible();
+  await expect(consortium).toContainText(/\(.+€\)\.$/);
+  await expect(consortium.getByRole("button", { name: "O que é um contrato em consórcio?" })).toBeVisible();
+  await expect(page.locator("p", { hasText: /^Os números mostram/ })).toContainText(/cada empresa conta com o valor total do contrato/);
   await expect(page.getByText("Em consórcio", { exact: true }).first()).toBeVisible();
   await noSeriousA11yIssues(page);
 });
 
-test("a private individual's page shows only the list: no summary, figures or comparisons", async ({ page }) => {
-  await page.goto("/contratos/entidade/200000017");
-  await expect(page.getByRole("heading", { level: 1, name: "Rui Exemplo Fictício" })).toBeVisible();
-  await expect(page.getByRole("heading", { level: 2, name: "Últimos contratos" })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Em resumo" })).toHaveCount(0);
-  await expect(page.locator("dt", { hasText: "Valor contratado" })).toHaveCount(0);
-  await expect(page.getByText(/média nacional/)).toHaveCount(0);
+test("a private individual has no page, not even by typing the NIF", async ({ page }) => {
+  const response = await page.goto("/contratos/entidade/200000017");
+  expect(response?.status()).toBe(404);
+  await expect(page.getByText("Rui Exemplo Fictício")).toHaveCount(0);
+});
+
+test("a «?» explains a term, with a tap on a phone", async ({ page, isMobile }) => {
+  const press = (locator: Locator) => (isMobile ? locator.tap() : locator.click());
+  await page.goto("/contratos/entidade/600000001");
+  const button = page.getByRole("button", { name: "O que é valor contratado?" });
+  await press(button);
+  await expect(page.getByRole("note").filter({ hasText: /não são pagamentos confirmados/ })).toBeVisible();
+  await expect(button).toHaveAttribute("aria-expanded", "true");
+  // The procedures' explanations are the API's, the same as on the contract pages.
+  await press(page.getByRole("button", { name: "O que é consulta prévia?" }));
+  await expect(page.getByRole("note").filter({ hasText: /pelo menos três empresas/ })).toBeVisible();
+  // No sideways scroll on a phone with an explanation open.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await noSeriousA11yIssues(page);
+});
+
+test("a name BASE publishes in capitals is shown for reading, with the published name in small print", async ({ page }) => {
+  await page.goto("/contratos/entidade/600000003");
+  await expect(page.getByRole("heading", { level: 1, name: "Serviços Municipalizados de Água de Serra Alta" })).toBeVisible();
+  await expect(page.getByText("Nome no BASE: SERVICOS MUNICIPALIZADOS DE AGUA DE SERRA ALTA")).toBeVisible();
   await noSeriousA11yIssues(page);
 });
 
@@ -145,6 +183,13 @@ test("an entity that buys and sells: tabs, opening on the side with more value",
   await expect(tabs.getByRole("link", { name: "Como comprador" })).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("heading", { level: 2, name: "Como comprador" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Ver todos os contratos que adjudicou" })).toBeVisible();
+  // The title, description and canonical address follow the tab: the side shown by default has the bare address.
+  await expect(page).toHaveTitle(/contratos públicos como comprador/);
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", /adjudicados .*principais fornecedores/);
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", /\/contratos\/entidade\/600000004\?lado=comprador$/);
+  await page.goto("/contratos/entidade/600000004");
+  await expect(page).toHaveTitle(/contratos públicos como fornecedor/);
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", /\/contratos\/entidade\/600000004$/);
 });
 
 test("a supplier without a NIF is not linked, and unknown contracts and NIFs are 404s", async ({ page }) => {

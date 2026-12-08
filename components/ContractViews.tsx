@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ContractGroup, ContractParty, ContractSummary } from "@/lib/api/contracts";
-import { competitionOf, contractsLabel, formatEuros, formatEurosShort, share } from "@/lib/api/contracts";
+import { competitionOf, contractsLabel, formatEuros, formatEurosDetail, formatEurosShort, share } from "@/lib/api/contracts";
+import { Term } from "@/components/Glossary";
 import { formatDate, formatPercent } from "@/lib/format";
 
 /** A body or company, linked to its page when BASE published its NIF. */
@@ -12,6 +13,16 @@ export function PartyName({ party }: { party: ContractParty }) {
   ) : (
     <span>{party.name}</span>
   );
+}
+
+/** Between parts of a row that sit apart on screen, so a screen reader or a copy reads "278 contratos · 134 milhões €". */
+const Sep = () => <span className="sr-only"> · </span>;
+
+/** A part of a whole in whole percents, "<1%" for a sliver: "17%". */
+export function wholePercent(part: number, whole: number): string | null {
+  if (whole <= 0) return null;
+  const value = (part / whole) * 100;
+  return part > 0 && value < 1 ? "<1%" : `${Math.round(value)}%`;
 }
 
 /** The colour of each kind of procedure, the same in the bars, the table and the badges. */
@@ -113,11 +124,14 @@ export function ShareChart({
   title,
   items,
   note,
+  explain,
 }: {
   id: string;
   title: string;
   items: { key: string; label: string; count: number; total: number }[];
   note?: string | null;
+  /** A glossary text by item key: a "?" beside that item. */
+  explain?: Record<string, string>;
 }) {
   const all = items.reduce((sum, item) => sum + item.total, 0);
   return (
@@ -130,14 +144,24 @@ export function ShareChart({
         {items.map((item) => (
           <li key={item.key} className="text-sm">
             <div className="flex items-baseline justify-between gap-3">
-              <span className="min-w-0 break-words">{item.label}</span>
+              <span className="min-w-0 break-words">
+                {explain?.[item.key] ? (
+                  <Term term={item.label.toLowerCase()} explain={explain[item.key]!}>
+                    {item.label}
+                  </Term>
+                ) : (
+                  item.label
+                )}
+              </span>
+              <Sep />
               <span className="shrink-0 font-mono text-xs tabular-nums">
-                <strong>{percentOf(item.total, all) ?? "0,0%"}</strong> · {formatEurosShort(item.total)}
+                <strong>{percentOf(item.total, all) ?? "0,0%"}</strong> · {formatEurosDetail(item.total)}
               </span>
             </div>
             <div aria-hidden="true" className="mt-1 h-1.5 rounded-full bg-surface">
               <div className="h-full rounded-full bg-ink" style={{ width: `${Math.max(1, share(item.total, all))}%` }} />
             </div>
+            <Sep />
             <p className="mt-0.5 font-mono text-[11px] text-muted">{contractsLabel(item.count)}</p>
           </li>
         ))}
@@ -174,13 +198,15 @@ export function YearChart({ id, years }: { id: string; years: { year: number; co
           return (
             <li key={item.year} className="grid grid-cols-[3.5rem_minmax(0,1fr)] items-center gap-x-3 text-sm">
               <span className="font-mono text-xs font-bold">{item.year}</span>
+              <Sep />
               <div className="min-w-0">
                 <div className="flex items-baseline justify-between gap-3">
                   <span className="font-mono text-[11px] text-muted">
                     {current && "até agora · "}
                     {contractsLabel(item.count)}
                   </span>
-                  <span className="shrink-0 font-mono text-xs font-bold tabular-nums">{formatEurosShort(item.total)}</span>
+                  <Sep />
+                  <span className="shrink-0 font-mono text-xs font-bold tabular-nums">{formatEurosDetail(item.total)}</span>
                 </div>
                 <div aria-hidden="true" className="mt-1 h-2 rounded-full bg-surface">
                   <div
@@ -207,11 +233,18 @@ export function Ranking({
   items,
   href,
   note,
+  whole,
+  shareLabel = "do total",
+  format = formatEurosShort,
 }: {
   title: string;
   items: ContractGroup[];
   href?: (key: string) => string | null;
   note?: string;
+  /** The entity's total for the side shown: each row then says its share of it ("17% do total"). */
+  whole?: number;
+  shareLabel?: string;
+  format?: (value: number) => string;
 }) {
   const max = items[0]?.total ?? 0;
   return (
@@ -224,7 +257,8 @@ export function Ranking({
           {items.map((item, index) => {
             const link = href?.(item.key) ?? null;
             return (
-              <li key={item.key} className="text-sm">
+              // By position: a private individual's row has no key of its own, and two of them stay two rows.
+              <li key={index} className="text-sm">
                 <div className="flex items-baseline justify-between gap-3">
                   <span className="min-w-0 break-words">
                     <span className="mr-1 font-mono text-xs text-muted">{index + 1}.</span>
@@ -236,12 +270,17 @@ export function Ranking({
                       item.label
                     )}
                   </span>
-                  <span className="shrink-0 font-mono text-xs font-bold tabular-nums">{formatEurosShort(item.total)}</span>
+                  <Sep />
+                  <span className="shrink-0 font-mono text-xs font-bold tabular-nums">{format(item.total)}</span>
                 </div>
                 <div aria-hidden="true" className="mt-1 h-1.5 rounded-full bg-surface">
                   <div className="h-full rounded-full bg-ink" style={{ width: `${Math.max(1, share(item.total, max))}%` }} />
                 </div>
-                <p className="mt-0.5 font-mono text-[11px] text-muted">{contractsLabel(item.count)}</p>
+                <Sep />
+                <p className="mt-0.5 font-mono text-[11px] text-muted">
+                  {contractsLabel(item.count)}
+                  {whole !== undefined && whole > 0 && ` · ${wholePercent(item.total, whole)} ${shareLabel}`}
+                </p>
               </li>
             );
           })}

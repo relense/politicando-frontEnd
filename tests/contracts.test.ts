@@ -5,6 +5,7 @@ import {
   byCompetition,
   competitionOf,
   directAwardTotals,
+  formatEurosDetail,
   formatEurosShort,
   getContract,
   getContractParty,
@@ -18,6 +19,7 @@ import {
   perYear,
   procedureFilter,
   share,
+  sideYears,
   type ContractSide,
 } from "@/lib/api/contracts";
 import { cpvCategories, mostValue } from "@/lib/cpvCategories";
@@ -173,34 +175,127 @@ describe("an entity's summary, in plain words", () => {
     counterparts: [{ key: "600000101", label: "Autoridade Tributária e Aduaneira", count: 40, total: 14_700_000 }],
     ...over,
   });
+  const national = { countShare: 59.4, totalShare: 22.4 };
 
-  it("a supplier: what it won, its biggest client, and how much came by direct award, with no judgement", () => {
-    expect(partySummary(side(), "fornecedor")).toEqual([
-      "Ganhou 391 contratos públicos, no valor de 92 milhões € sem IVA.",
+  it("a supplier: what it won since when, its biggest client, and how much of the value came by direct award", () => {
+    const years = [
+      { year: 2013, count: 1, total: 1 },
+      { year: 2012, count: 1, total: 1 },
+      { year: 2026, count: 1, total: 1 },
+    ];
+    expect(partySummary(side({ byYear: years }), "fornecedor")).toEqual([
+      "Desde 2012, ganhou 391 contratos públicos, no valor de 92 milhões € sem IVA.",
       "O maior cliente é Autoridade Tributária e Aduaneira (14,7 milhões €).",
-      "19,4% dos contratos foram por ajuste direto.",
+      "4,5% do valor contratado foi por ajuste direto (19,4% dos contratos).",
     ]);
+    expect(sideYears(side({ byYear: years }))).toEqual({ first: 2012, last: 2026 });
+    expect(sideYears(side())).toBeNull();
   });
 
-  it("compares the direct awards with the national average, only as above or below", () => {
-    expect(partySummary(side(), "fornecedor", 45.6)[2]).toBe(
-      "19,4% dos contratos foram por ajuste direto, abaixo da média nacional de 45,6%.",
+  it("compares the value by direct award with the national average, only as above, below or in line", () => {
+    expect(partySummary(side(), "fornecedor", national)[2]).toBe(
+      "4,5% do valor contratado foi por ajuste direto (19,4% dos contratos), abaixo da média nacional de 22,4% do valor.",
     );
-    expect(partySummary(side({ directAwards: 300 }), "fornecedor", 45.6)[2]).toBe(
-      "76,7% dos contratos foram por ajuste direto, acima da média nacional de 45,6%.",
+    expect(partySummary(side({ directAwardTotal: 40_000_000 }), "fornecedor", national)[2]).toBe(
+      "43,5% do valor contratado foi por ajuste direto (19,4% dos contratos), acima da média nacional de 22,4% do valor.",
     );
-    // The same once rounded: neither above nor below.
-    expect(partySummary(side(), "fornecedor", 19.44)[2]).toBe(
-      "19,4% dos contratos foram por ajuste direto, em linha com a média nacional de 19,4%.",
+    // Under 2 percentage points apart: in line.
+    expect(partySummary(side({ directAwardTotal: 19_500_000 }), "fornecedor", national)[2]).toBe(
+      "21,2% do valor contratado foi por ajuste direto (19,4% dos contratos), em linha com a média nacional de 22,4% do valor.",
+    );
+  });
+
+  it("under 10 contracts: the figures, with no comparison", () => {
+    const few = side({ count: 2, total: 1000, directAwards: 2, directAwardTotal: 1000 });
+    expect(partySummary(few, "fornecedor", national)[2]).toBe("100,0% do valor contratado foi por ajuste direto (100,0% dos contratos).");
+  });
+
+  it("an older API without the value: the count, compared by count", () => {
+    expect(partySummary(side({ directAwardTotal: null }), "fornecedor", national)[2]).toBe(
+      "19,4% dos contratos foram por ajuste direto, abaixo da média nacional de 59,4%.",
     );
   });
 
   it("a buyer: what it awarded and its biggest supplier; one contract and no partner read right", () => {
     expect(partySummary(side({ count: 1, total: 900, directAwards: 0, counterparts: [] }), "comprador")).toEqual([
-      "Celebrou 1 contrato público, no valor de 900\u00a0€ sem IVA.",
+      "Celebrou 1 contrato público, no valor de 900 € sem IVA.",
       "Nenhum foi por ajuste direto.",
     ]);
+    expect(partySummary(side({ byYear: [{ year: 2014, count: 1, total: 1 }] }), "comprador")[0]).toBe(
+      "Desde 2014, celebrou 391 contratos públicos, no valor de 92 milhões € sem IVA.",
+    );
     expect(partySummary(side(), "comprador")[1]).toBe("O maior fornecedor é Autoridade Tributária e Aduaneira (14,7 milhões €).");
+  });
+
+  it("the wider group, as the overview groups it: ajustes diretos and consultas prévias", () => {
+    const byProcedure = [
+      { kind: "direct_award", label: "", count: 305, total: 12_000_000 },
+      { kind: "direct_award_simplified", label: "", count: 21, total: 900_000 },
+      { kind: "prior_consultation", label: "", count: 392, total: 30_000_000 },
+      { kind: "public_tender", label: "", count: 371, total: 106_000_000 },
+    ];
+    expect(byCompetition(byProcedure).limited).toEqual({ count: 718, total: 42_900_000 });
+  });
+});
+
+describe("euros on the detail pages", () => {
+  it("two decimals for mil milhões, one for milhões, a single million in the singular", () => {
+    expect(formatEurosDetail(1_010_000_000)).toBe("1,01 mil milhões €");
+    expect(formatEurosDetail(149_144_051)).toBe("149,1 milhões €");
+    expect(formatEurosDetail(1_000_000)).toBe("1 milhão €");
+    expect(formatEurosDetail(1_040_000)).toBe("1 milhão €");
+    expect(formatEurosDetail(1_060_000)).toBe("1,1 milhões €");
+    expect(formatEurosDetail(230_349.4).replace(/\s/g, " ")).toBe("230 349 €");
+  });
+});
+
+describe("private individuals and names in the contract data", () => {
+  const party = (nif: string, name: string, person?: boolean) => ({
+    ...raw,
+    entities: [{ nif: "600000001", name: "MUNICIPIO DE VALE FORMOSO" }],
+    suppliers: [{ nif, name, ...(person === undefined ? {} : { person }) }],
+  });
+
+  it("a private individual's NIF is never kept, so it's never linked or sent to the page", () => {
+    expect(mapContractSummary(party("123456789", "RUI CAMARA")).suppliers).toEqual([{ nif: null, name: "Rui Camara" }]);
+    // A foreign ID with the same prefix but no Portuguese check digit keeps its link.
+    expect(mapContractSummary(party("123456788", "FOREIGN GMBH")).suppliers[0]!.nif).toBe("123456788");
+  });
+
+  it("the API's own person flag wins over the rule", () => {
+    expect(mapContractSummary(party("123456789", "EMPRESA", false)).suppliers[0]!.nif).toBe("123456789");
+    expect(mapContractSummary(party("512345678", "RUI", true)).suppliers[0]!.nif).toBeNull();
+  });
+
+  it("names in capitals are shown for reading", () => {
+    expect(mapContractSummary(party("512345678", "X")).entities[0]!.name).toBe("Município de Vale Formoso");
+  });
+
+  it("a ranking with private individuals: no NIF kept, and two people stay two rows", async () => {
+    server.use(
+      http.get(`${API}/contracts/stats`, () =>
+        HttpResponse.json({
+          by: "supplier",
+          items: [
+            { key: "123456789", label: "RUI EXEMPLO", count: 2, total: 20 },
+            { key: "200000012", label: "ANA EXEMPLO", count: 1, total: 10 },
+            { key: "512345678", label: "CLARANET PORTUGAL, S.A.", count: 1, total: 5 },
+          ],
+          totals: { count: 4, total: 35 },
+        }),
+      ),
+    );
+    const stats = await getContractStats("supplier");
+    expect(stats.items.map((item) => [item.key, item.label])).toEqual([
+      ["", "Rui Exemplo"],
+      ["", "Ana Exemplo"],
+      ["512345678", "Claranet Portugal, S.A."],
+    ]);
+  });
+
+  it("a private individual's page: none, even by its address", async () => {
+    const found = await getContractParty("200000017");
+    expect(found.person).toBe(true);
   });
 });
 
