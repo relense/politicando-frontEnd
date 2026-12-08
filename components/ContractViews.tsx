@@ -161,13 +161,15 @@ const RUNNING_YEAR = {
 export function YearChart({ id, years }: { id: string; years: { year: number; count: number; total: number }[] }) {
   const max = Math.max(0, ...years.map((item) => item.total));
   const now = new Date().getFullYear();
+  // Oldest first, whatever order the API sends.
+  const sorted = [...years].sort((a, b) => a.year - b.year);
   return (
     <section aria-labelledby={id} className="rounded-2xl border border-line p-4">
       <h3 id={id} className="font-bold">
         Ao longo do tempo
       </h3>
       <ul className="mt-3 space-y-2">
-        {years.map((item) => {
+        {sorted.map((item) => {
           const current = item.year === now;
           return (
             <li key={item.year} className="grid grid-cols-[3.5rem_minmax(0,1fr)] items-center gap-x-3 text-sm">

@@ -105,7 +105,10 @@ test("an entity page explains its figures: summary, direct awards' value, what a
   const what = page.getByRole("region", { name: "O que comprou" });
   await expect(what.getByRole("listitem").first()).toContainText(/\d+%/);
   await expect(what).toContainText("Sem classificação");
-  await expect(page.getByRole("region", { name: "Como comprou" }).getByRole("listitem").first()).toContainText(/contrato/);
+  await expect(page.getByRole("region", { name: "Como contratou" }).getByRole("listitem").first()).toContainText(/contrato/);
+  // The top partners, without payment wording (the figures are contract prices).
+  await expect(page.getByRole("heading", { name: "Principais fornecedores" })).toBeVisible();
+  await expect(page.getByText(/mais (lhe )?pagou/)).toHaveCount(0);
   // Year by year, the year still running marked as such.
   const years = page.getByRole("region", { name: "Ao longo do tempo" });
   await expect(years.getByRole("listitem")).toHaveCount(2);
