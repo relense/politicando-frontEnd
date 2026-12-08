@@ -181,8 +181,21 @@ function word(raw: string, first: boolean, person: boolean, next: string | undef
 }
 
 /** How a name from BASE is shown. `person`: a private individual, whose name gets no accents (surnames vary). */
+/**
+ * Light cleanup for every name, whatever its case: a 9-digit number in brackets is dropped ("S.A(501774360)": a NIF
+ * typed into the name, perhaps one of a person, never shown), a comma gets one space after it, spaces collapse.
+ */
+export function tidyName(raw: string): string {
+  return raw
+    .replace(/\s*\(\s*\d{9}\s*\)/g, "")
+    .replace(/\s+,/g, ",")
+    .replace(/,(?=\p{L})/gu, ", ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 export function displayName(raw: string, { person = false }: { person?: boolean } = {}): string {
-  const name = raw.trim().replace(/\s+/g, " ");
+  const name = tidyName(raw);
   if (!name || /\p{Ll}/u.test(name)) return name;
   const written = WRITTEN_OUT[name];
   if (written) return written;

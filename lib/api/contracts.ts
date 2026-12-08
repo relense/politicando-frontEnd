@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { cached, daily, hourly, request, searchOf } from "./client";
-import { formatPercent } from "@/lib/format";
+import { formatNumber, formatPercent } from "@/lib/format";
 import { safeHttpUrl } from "./mappers";
-import { displayName, isPersonNif } from "@/lib/partyNames";
+import { displayName, isPersonNif, tidyName } from "@/lib/partyNames";
 
 /*
  * Public contracts from Portal BASE (IMPIC's open data). Amounts are euros without VAT, as BASE publishes them, and
@@ -367,7 +367,8 @@ export async function getContractParty(nif: string): Promise<ContractPartyDetail
   return {
     ...result,
     name: displayName(result.name, { person: result.person ?? false }),
-    rawName: result.name,
+    // As published, only tidied: an embedded NIF never shows, not even in «Nome no BASE».
+    rawName: tidyName(result.name),
     person: result.person ?? false,
     asEntity: side(result.asEntity),
     asSupplier: side(result.asSupplier),
@@ -382,10 +383,11 @@ export async function getPlaceName(key: string): Promise<string> {
 
 // ---- Helpers -------------------------------------------------------------------------------------------------
 
-const exactEuros = new Intl.NumberFormat("pt-PT", { style: "currency", currency: "EUR" });
-const wholeEuros = new Intl.NumberFormat("pt-PT", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
-const oneDecimal = new Intl.NumberFormat("pt-PT", { maximumFractionDigits: 1 });
-const twoDecimals = new Intl.NumberFormat("pt-PT", { maximumFractionDigits: 2 });
+// Thousands always grouped, 4-digit numbers too ("8 928 €"), the same rule as formatNumber across the site.
+const exactEuros = new Intl.NumberFormat("pt-PT", { style: "currency", currency: "EUR", useGrouping: "always" });
+const wholeEuros = new Intl.NumberFormat("pt-PT", { style: "currency", currency: "EUR", maximumFractionDigits: 0, useGrouping: "always" });
+const oneDecimal = new Intl.NumberFormat("pt-PT", { maximumFractionDigits: 1, useGrouping: "always" });
+const twoDecimals = new Intl.NumberFormat("pt-PT", { maximumFractionDigits: 2, useGrouping: "always" });
 
 /** "906 352,76 €". */
 export const formatEuros = (value: number) => exactEuros.format(value);
@@ -417,9 +419,8 @@ export function eurosScale(value: number): { divisor: number; unit: string } {
   return { divisor: 1, unit: "euros" };
 }
 
-/** "1 contrato", "2 093 contratos". */
-export const contractsLabel = (count: number) =>
-  `${new Intl.NumberFormat("pt-PT").format(count)} ${count === 1 ? "contrato" : "contratos"}`;
+/** "1 contrato", "1 194 contratos". */
+export const contractsLabel = (count: number) => `${formatNumber(count)} ${count === 1 ? "contrato" : "contratos"}`;
 
 /** A part of a whole as a percentage, 0 when the whole is empty. */
 export const share = (part: number, whole: number) => (whole > 0 ? (part / whole) * 100 : 0);

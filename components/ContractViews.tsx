@@ -66,7 +66,13 @@ export function ContractItem({ contract }: { contract: ContractSummary }) {
         <div className="flex flex-wrap items-center gap-2">
           <ProcedureBadge kind={contract.procedure.kind} label={contract.procedure.label} />
           {/* More than one supplier: each counts the contract's full price, so the badge says why. */}
-          {contract.suppliers.length > 1 && <ConsortiumBadge />}
+          {contract.suppliers.length > 1 && (
+            <>
+              <Sep />
+              <ConsortiumBadge />
+            </>
+          )}
+          <Sep />
           <span className="font-mono text-xs text-muted">{formatDate(contract.publishedAt ?? contract.signedAt)}</span>
         </div>
         <h3 className="mt-2 line-clamp-4 break-words font-bold leading-snug">
@@ -89,7 +95,7 @@ export function ContractItem({ contract }: { contract: ContractSummary }) {
         <p className="text-right">
           <span className="block text-xl font-bold tabular-nums">
             {contract.price === null ? "Preço não publicado" : formatEuros(contract.price)}
-          </span>
+          </span>{" "}
           {contract.price !== null && <span className="block font-mono text-[11px] text-muted">sem IVA</span>}
         </p>
         {contract.baseUrl && (
@@ -256,15 +262,16 @@ export function Ranking({
       {items.length === 0 ? (
         <p className="mt-2 text-sm text-muted">Sem dados.</p>
       ) : (
-        <ol className="mt-3 space-y-3">
+        // The position from a CSS counter, so the page's text doesn't read "1. 1." on top of the list's own numbering.
+        <ol className="mt-3 space-y-3 [counter-reset:rank]">
           {items.map((item, index) => {
             const link = href?.(item.key) ?? null;
             return (
               // By position: a private individual's row has no key of its own, and two of them stay two rows.
-              <li key={index} className="text-sm">
+              <li key={index} className="text-sm [counter-increment:rank]">
                 <div className="flex items-baseline justify-between gap-3">
                   <span className="min-w-0 break-words">
-                    <span className="mr-1 font-mono text-xs text-muted">{index + 1}.</span>
+                    <span aria-hidden="true" className="mr-1 font-mono text-xs text-muted before:content-[counter(rank)_'.']" />
                     {link ? (
                       <Link href={link} className="text-link underline-offset-2 hover:underline">
                         {item.label}
