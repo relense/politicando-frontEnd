@@ -19,7 +19,8 @@ const PROCEDURES = [
 const BODIES = [
   { nif: "600000001", name: "Município de Vale Formoso" },
   { nif: "600000002", name: "Hospital de Serra Alta, EPE" },
-  { nif: "600000003", name: "Agência Nacional de Estradas Imaginárias" },
+  // In capitals and without accents, as BASE publishes many names: shown as "Serviços Municipalizados de Água de Serra Alta".
+  { nif: "600000003", name: "SERVICOS MUNICIPALIZADOS DE AGUA DE SERRA ALTA" },
 ];
 
 /** A public company that also sells to other bodies: both sides, more value as a supplier (the entity page's tabs). */
@@ -60,7 +61,8 @@ const CPVS = [
 
 /** 30 contracts, newest first, cycling through the procedures, bodies, suppliers and places. */
 export const contracts = Array.from({ length: 30 }, (_, index) => {
-  const [kind, label] = PROCEDURES[index % 4 === 3 ? 3 : index % 4 === 2 ? 2 : 0]!;
+  // A few simplified direct awards, counted with the direct awards on an entity's card and listed apart.
+  const [kind, label] = PROCEDURES[index % 4 === 3 ? 3 : index % 4 === 2 ? 2 : index % 8 === 1 ? 1 : 0]!;
   const place = PLACES[index % PLACES.length]!;
   const day = String(28 - (index % 28)).padStart(2, "0");
   return {
@@ -97,7 +99,8 @@ const detail = (contract: (typeof contracts)[number]) => {
     procedureExplained: procedure[2],
     basePrice: contract.price + 5000,
     effectivePrice: null,
-    deadlineDays: 365,
+    // Mostly a year; a three-year one (with a value per year) and a 30-day one.
+    deadlineDays: contract.id === "19999995" ? 1095 : contract.id === "19999988" ? 30 : 365,
     municipalities: [{ key: place.key, name: place.name }],
     legalBasis: "Artigo 20.º, n.º 1, alínea d) do Código dos Contratos Públicos",
     directAwardReason: contract.procedure.kind === "direct_award" ? "Urgência imperiosa (exemplo fictício)" : null,

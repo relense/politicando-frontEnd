@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { ContractRankings } from "@/components/ContractRankings";
-import { COMPETITION_COLOR, ContractList, ContractsSource, percentOf } from "@/components/ContractViews";
+import { COMPETITION_COLOR, ContractList, ContractsSource, percentOf, Sep } from "@/components/ContractViews";
 import { CountUp } from "@/components/CountUp";
 import { MoreContracts } from "@/components/MoreContracts";
 import { ApiError } from "@/lib/api/client";
@@ -172,7 +172,11 @@ export default async function ContractsPage({ searchParams }: Props) {
               Ajustes diretos
             </p>
             <CountUp value={direct.count} className="mt-2 block text-3xl font-bold leading-none tabular-nums sm:text-4xl" />
-            <p className="mt-2 font-mono text-[11px] text-muted">contratos sem concorrência aberta · {formatPercent(direct.countShare)}</p>
+            {/* Direct awards, the simplified ones included: the same words the entity pages use for the same number. */}
+            <p className="mt-2 font-mono text-[11px] text-muted">
+              contratos por ajuste direto · {formatPercent(direct.countShare)}
+              {since ? ` desde ${since}` : ""}
+            </p>
           </div>
           <div className="rounded-2xl border border-[color:var(--stage-debate)]/50 bg-[color-mix(in_srgb,var(--marker)_14%,transparent)] p-5">
             <p className="font-mono text-[11px] uppercase tracking-widest text-[color:var(--stage-debate)]">Em ajustes diretos</p>
@@ -180,7 +184,10 @@ export default async function ContractsPage({ searchParams }: Props) {
               <CountUp value={direct.total} divisor={scale.divisor} className="text-3xl font-bold leading-none tabular-nums sm:text-4xl" />
               <span className="font-mono text-sm font-bold">{scale.unit}</span>
             </p>
-            <p className="mt-2 font-mono text-[11px] text-muted">sem IVA · {formatPercent(direct.totalShare)} do dinheiro</p>
+            <p className="mt-2 font-mono text-[11px] text-muted">
+              sem IVA · {formatPercent(direct.totalShare)} do dinheiro
+              {since ? ` desde ${since}` : ""}
+            </p>
           </div>
         </div>
 
@@ -286,10 +293,18 @@ export default async function ContractsPage({ searchParams }: Props) {
                       />
                     </div>
                   </div>
-                  <span className="hidden text-right font-mono text-xs tabular-nums text-muted sm:block">{formatNumber(item.count)}</span>
+                  <span className="hidden text-right font-mono text-xs tabular-nums text-muted sm:block">
+                    <Sep />
+                    {formatNumber(item.count)}
+                    <span className="sr-only"> contratos</span>
+                  </span>
                   <span className="whitespace-nowrap text-right font-mono text-sm font-bold tabular-nums">
+                    <Sep />
                     {formatEurosCompact(item.total)}
-                    <span className="block text-[11px] font-normal text-muted sm:hidden">{formatNumber(item.count)} contratos</span>
+                    <span className="block text-[11px] font-normal text-muted sm:hidden">
+                      <Sep />
+                      {formatNumber(item.count)} contratos
+                    </span>
                   </span>
                   {/* Under the name on a computer; across the whole row on a phone, where the columns leave it too narrow. */}
                   {item.plain && (
@@ -306,7 +321,8 @@ export default async function ContractsPage({ searchParams }: Props) {
       {years && years.items.length > 0 && (
         <section aria-labelledby="por-ano" className="mt-12">
           <h2 id="por-ano" className="border-b-2 border-ink pb-2 font-mono text-sm font-bold uppercase tracking-widest">
-            Por ano
+            {/* The chart shows the last 6 years; the counters above go back further. */}
+            {years.items.length > 6 ? "Últimos 6 anos" : "Por ano"}
           </h2>
           <ul className="mt-6 flex items-end gap-3">
             {years.items.slice(-6).map((item, index, shown) => {
@@ -314,6 +330,7 @@ export default async function ContractsPage({ searchParams }: Props) {
               return (
                 <li key={item.key} className="flex min-w-0 flex-1 flex-col">
                   <span className="mb-1 text-lg font-bold tabular-nums sm:text-2xl">{formatEurosCompact(item.total)}</span>
+                  <Sep />
                   {/* Closed years in blue, stronger the more recent; the year still running in light stripes of it. */}
                   <span
                     aria-hidden="true"
@@ -336,6 +353,7 @@ export default async function ContractsPage({ searchParams }: Props) {
                     {item.label}
                     {current && <span className="font-normal text-muted"> · até agora</span>}
                   </span>
+                  <Sep />
                   <span className="font-mono text-[11px] text-muted">{contractsLabel(item.count)}</span>
                 </li>
               );

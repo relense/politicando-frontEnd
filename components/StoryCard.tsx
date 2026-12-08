@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArticleKindLabel } from "@/components/ArticleKind";
 import { leadOf, storyPath, storyPhoto, type Story } from "@/lib/api/stories";
-import { excerpt, formatCardWhen, formatDateTime } from "@/lib/format";
+import { formatCardWhen, formatDateTime } from "@/lib/format";
 import { initiativePath } from "@/lib/initiatives";
 import { partyPath } from "@/lib/parties";
 import { ArticleImage } from "./ArticleImage";
@@ -33,7 +33,7 @@ export function StoryCard({ story, why }: { story: Story; why?: string }) {
   // The lead outlet's photo, or another outlet's credited to it: an empty frame only when no outlet has one.
   const photo = storyPhoto(story);
   const others = story.sourceCount - 1;
-  const text = story.excerpt ? excerpt(story.excerpt) : "";
+  const text = story.excerpt ?? "";
 
   return (
     <article className={cardBox}>

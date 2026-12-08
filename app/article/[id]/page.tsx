@@ -20,7 +20,6 @@ import { FEATURES } from "@/lib/features";
 import { ArticleSidebar, type ArticleContext } from "@/components/ArticleSidebar";
 import type { MoreAboutGroup } from "@/components/MoreAbout";
 import { ApiError, getArticle, getComments, getFeedPage, getInitiative, getInitiatives } from "@/lib/api/client";
-import { excerpt } from "@/lib/format";
 import { SITE_URL } from "@/lib/site";
 import { clip, OG_BASE, pageTitle } from "@/lib/seo";
 import { articleComments, type Article } from "@/lib/types";
@@ -94,7 +93,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const article = await loadArticle((await params).id);
   // Never undefined: that would drop the site's description too, leaving the page with none.
   const description =
-    excerpt(article.excerpt, 160) ||
+    article.excerpt ||
     clip(`Notícia do ${article.source}: ${article.title}. Os partidos e as pessoas referidas, e o debate no Politicando.`);
   const path = `/article/${article.id}`;
   return {
@@ -135,7 +134,7 @@ export default async function ArticlePage({ params }: Props) {
     "@context": "https://schema.org",
     "@type": "NewsArticle",
     headline: article.title,
-    description: excerpt(article.excerpt, 160) || undefined,
+    description: article.excerpt || undefined,
     datePublished: article.publishedAt,
     image: article.imageUrl ?? undefined,
     url: `${SITE_URL}/article/${article.id}`,

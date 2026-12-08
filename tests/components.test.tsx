@@ -84,13 +84,13 @@ describe("ArticleCard", () => {
     }
   });
 
-  it("shortens the excerpt in lists and shows all of it on the article page", () => {
-    const long = "a".repeat(300);
-    const { unmount } = render(<ArticleCard article={article({ excerpt: long })} />);
-    expect(screen.getByText(/^a+…$/).textContent).toHaveLength(211);
+  it("shows the excerpt as the mapper left it, in lists and on the article page", () => {
+    const short = "Um resumo curto da notícia.";
+    const { unmount } = render(<ArticleCard article={article({ excerpt: short })} />);
+    expect(screen.getByText(short)).toBeInTheDocument();
     unmount();
-    render(<ArticleDetail article={article({ excerpt: long })} />);
-    expect(screen.getByText(long)).toBeInTheDocument();
+    render(<ArticleDetail article={article({ excerpt: short })} />);
+    expect(screen.getByText(short)).toBeInTheDocument();
   });
 
   it("links clearly to the original on the article page", () => {
