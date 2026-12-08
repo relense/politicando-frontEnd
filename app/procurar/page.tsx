@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
+import { HitItem, PeopleResults } from "@/components/PeopleResults";
 import { SiteSearchBox } from "@/components/SiteSearchBox";
 import { searchSite, type SearchGroup } from "@/lib/siteSearch";
 
@@ -23,18 +24,16 @@ function Group({ group }: { group: SearchGroup }) {
       <h2 id={id} className="border-b-2 border-ink pb-1 font-mono text-xs font-bold uppercase tracking-widest">
         {group.label}
       </h2>
-      <ul className="mt-1 flex flex-col">
-        {group.hits.map((hit) => (
-          <li key={`${hit.title}|${hit.href}`} className="border-b border-line">
-            <Link href={hit.href} className="group block py-2">
-              <span className="block font-serif text-lg font-bold leading-snug [overflow-wrap:anywhere] group-hover:underline">
-                {hit.title}
-              </span>
-              {hit.meta && <span className="block font-mono text-[11px] text-muted [overflow-wrap:anywhere]">{hit.meta}</span>}
-            </Link>
-          </li>
-        ))}
-      </ul>
+      {/* People load more in place: everyone who matches can be reached, not just the first few. */}
+      {group.people ? (
+        <PeopleResults start={group.people} />
+      ) : (
+        <ul className="mt-1 flex flex-col">
+          {group.hits.map((hit) => (
+            <HitItem key={`${hit.title}|${hit.href}`} title={hit.title} meta={hit.meta} href={hit.href} />
+          ))}
+        </ul>
+      )}
       {group.more && group.hits.length >= SHOWN && (
         <Link href={group.more} className="mt-2 inline-block font-mono text-xs font-bold underline">
           Ver mais em {group.label} <span aria-hidden="true">→</span>

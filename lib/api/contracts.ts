@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { cached, daily, hourly, request, searchOf } from "./client";
+import { formatPercent } from "@/lib/format";
 import { safeHttpUrl } from "./mappers";
 
 /*
@@ -49,6 +50,8 @@ const summarySchema = z.object({
   suppliers: z.array(partySchema).default([]),
   places: z.array(z.string()).default([]),
   baseUrl: z.string().nullish(),
+  // Lists send it too now (docs/contracts-api.md); an older API without it still gives a list.
+  cpv: z.object({ code: z.string(), description: z.string().nullish() }).nullish().catch(null),
 });
 
 const detailSchema = summarySchema.extend({
@@ -56,7 +59,6 @@ const detailSchema = summarySchema.extend({
   procedureExplained: z.string().nullish(),
   basePrice: z.number().nullish(),
   effectivePrice: z.number().nullish(),
-  cpv: z.object({ code: z.string(), description: z.string().nullish() }).nullish(),
   deadlineDays: z.number().nullish(),
   municipalities: z.array(z.object({ key: z.string(), name: z.string() })).default([]),
   legalBasis: z.string().nullish(),
@@ -84,16 +86,24 @@ const statsSchema = z.object({
   source: z.string().nullish(),
 });
 
+// The breakdowns came later (docs/contracts-api.md): an older API without them still gives a page.
+const breakdown = <T extends z.ZodTypeAny>(item: T) => z.array(item).nullish().catch(null);
 const sideSchema = z.object({
   count: z.number(),
   total: z.number(),
   directAwards: z.number(),
+  directAwardTotal: z.number().nullish().catch(null),
+  byProcedure: breakdown(z.object({ kind: z.string(), label: z.string(), count: z.number(), total: z.number() })),
+  byYear: breakdown(z.object({ year: z.number().int(), count: z.number(), total: z.number() })),
+  byCpv: breakdown(z.object({ division: z.string().nullable(), count: z.number(), total: z.number() })),
+  consortium: z.object({ count: z.number(), total: z.number() }).nullish().catch(null),
   counterparts: z.array(groupSchema).default([]),
 });
 
 const contractPartySchema = z.object({
   nif: z.string(),
   name: z.string(),
+  person: z.boolean().nullish().catch(null),
   asEntity: sideSchema,
   asSupplier: sideSchema,
   latest: z.array(summarySchema).default([]),
@@ -118,6 +128,8 @@ export type ContractSummary = {
   suppliers: ContractParty[];
   places: string[];
   baseUrl: string | null;
+  /** The main CPV: what the contract buys. */
+  cpv: { code: string; description: string | null } | null;
 };
 
 export type ContractDetail = ContractSummary & {
@@ -125,7 +137,6 @@ export type ContractDetail = ContractSummary & {
   procedureExplained: string | null;
   basePrice: number | null;
   effectivePrice: number | null;
-  cpv: { code: string; description: string | null } | null;
   deadlineDays: number | null;
   municipalities: { key: string; name: string }[];
   legalBasis: string | null;
@@ -147,10 +158,26 @@ export type ContractStats = {
   updatedAt: string | null;
   source: string | null;
 };
-export type ContractSide = { count: number; total: number; directAwards: number; counterparts: ContractGroup[] };
+/** One side of a NIF: as a buyer (public body) or as a supplier. Null or empty: an older API without that figure. */
+export type ContractSide = {
+  count: number;
+  total: number;
+  directAwards: number;
+  /** Euros in ajustes diretos, simplified ones included. */
+  directAwardTotal: number | null;
+  byProcedure: { kind: string; label: string; count: number; total: number }[];
+  byYear: { year: number; count: number; total: number }[];
+  /** By the main CPV's division (first 2 digits); null for contracts without one. */
+  byCpv: { division: string | null; count: number; total: number }[];
+  /** Contracts with more than one supplier; each supplier counts the full price. */
+  consortium: { count: number; total: number } | null;
+  counterparts: ContractGroup[];
+};
 export type ContractPartyDetail = {
   nif: string;
   name: string;
+  /** A private individual: only the list is shown, no summary or comparisons. */
+  person: boolean;
   asEntity: ContractSide;
   asSupplier: ContractSide;
   latest: ContractSummary[];
@@ -176,6 +203,7 @@ export function mapContractSummary(item: z.infer<typeof summarySchema>): Contrac
     suppliers: item.suppliers.map(mapParty),
     places: item.places,
     baseUrl: safeHttpUrl(item.baseUrl),
+    cpv: item.cpv ? { code: item.cpv.code, description: item.cpv.description ?? null } : null,
   };
 }
 
@@ -187,7 +215,6 @@ export function mapContractDetail(item: z.infer<typeof detailSchema>): ContractD
     procedureExplained: item.procedureExplained ?? null,
     basePrice: item.basePrice ?? null,
     effectivePrice: item.effectivePrice ?? null,
-    cpv: item.cpv ? { code: item.cpv.code, description: item.cpv.description ?? null } : null,
     deadlineDays: item.deadlineDays ?? null,
     municipalities: item.municipalities.filter((place) => /^LOCAL-\d{6}$/.test(place.key)),
     legalBasis: item.legalBasis ?? null,
@@ -210,6 +237,8 @@ export type ContractFilters = {
   q?: string;
   from?: string;
   to?: string;
+  /** The main CPV: a division ("72") or a full code ("72000000-5"). */
+  cpv?: string;
 };
 
 export type ContractQuery = ContractFilters & { sort?: "date" | "price"; limit?: number; cursor?: string };
@@ -217,6 +246,26 @@ export type ContractQuery = ContractFilters & { sort?: "date" | "price"; limit?:
 export async function getContracts(query: ContractQuery = {}): Promise<ContractPage> {
   const result = await request(`/contracts${searchOf(query)}`, pageSchema, cached);
   return { items: result.items.map(mapContractSummary), nextCursor: result.nextCursor ?? null };
+}
+
+/**
+ * "Contratos parecidos": up to 5 contracts with the same main CPV from other bodies, then from its division when the
+ * same code has too few. Kept a day like the contract page, which must not be kept for less. None on any failure.
+ */
+export async function getSimilarContracts(contract: ContractSummary): Promise<ContractSummary[]> {
+  if (!contract.cpv) return [];
+  const own = new Set(contract.entities.map((party) => party.nif).filter(Boolean));
+  const other = (item: ContractSummary) => item.id !== contract.id && !item.entities.some((party) => party.nif && own.has(party.nif));
+  const ask = (cpv: string) =>
+    request(`/contracts${searchOf({ cpv, limit: 20 })}`, pageSchema, daily)
+      .then((page) => page.items.map(mapContractSummary).filter(other))
+      .catch(() => [] as ContractSummary[]);
+  const found = await ask(contract.cpv.code);
+  if (found.length < 5) {
+    const seen = new Set(found.map((item) => item.id));
+    found.push(...(await ask(contract.cpv.code.slice(0, 2))).filter((item) => !seen.has(item.id)));
+  }
+  return found.slice(0, 5);
 }
 
 export async function getContract(id: string): Promise<ContractDetail> {
@@ -240,7 +289,21 @@ export async function getContractStats(
 
 export async function getContractParty(nif: string): Promise<ContractPartyDetail> {
   const result = await request(`/contracts/parties/${encodeURIComponent(nif)}`, contractPartySchema, cached);
-  return { ...result, latest: result.latest.map(mapContractSummary) };
+  const side = (raw: z.infer<typeof sideSchema>): ContractSide => ({
+    ...raw,
+    directAwardTotal: raw.directAwardTotal ?? null,
+    byProcedure: raw.byProcedure ?? [],
+    byYear: raw.byYear ?? [],
+    byCpv: raw.byCpv ?? [],
+    consortium: raw.consortium ?? null,
+  });
+  return {
+    ...result,
+    person: result.person ?? false,
+    asEntity: side(result.asEntity),
+    asSupplier: side(result.asSupplier),
+    latest: result.latest.map(mapContractSummary),
+  };
 }
 
 /** The name of a place, for "Contratos em Coimbra". */
@@ -322,4 +385,58 @@ export function formatEurosCompact(value: number): string {
   if (abs >= 1e9) return `${oneDecimal.format(value / 1e9)} mil M€`;
   if (abs >= 1e6) return `${oneDecimal.format(value / 1e6)} M€`;
   return wholeEuros.format(value);
+}
+
+/**
+ * "Em resumo": a few plain sentences about one side of an entity, from its figures. Facts only: the direct awards are
+ * compared with the national average (`nationalShare`, % of contracts) as above or below, never judged.
+ */
+export function partySummary(side: ContractSide, role: "comprador" | "fornecedor", nationalShare?: number | null): string[] {
+  const contracts = `${contractsLabel(side.count)} ${side.count === 1 ? "público" : "públicos"}`;
+  const top = side.counterparts[0];
+  const direct = share(side.directAwards, side.count);
+  const shown = formatPercent(direct);
+  const national = nationalShare == null ? null : formatPercent(nationalShare);
+  const compared =
+    national === null
+      ? ""
+      : shown === national
+        ? `, em linha com a média nacional de ${national}`
+        : `, ${direct > nationalShare! ? "acima" : "abaixo"} da média nacional de ${national}`;
+  return [
+    `${role === "fornecedor" ? "Ganhou" : "Celebrou"} ${contracts}, no valor de ${formatEurosShort(side.total)} sem IVA.`,
+    ...(top ? [`O maior ${role === "fornecedor" ? "cliente" : "fornecedor"} é ${top.label} (${formatEurosShort(top.total)}).`] : []),
+    side.directAwards > 0 ? `${shown} dos contratos foram por ajuste direto${compared}.` : "Nenhum foi por ajuste direto.",
+  ];
+}
+
+/** A contract longer than a year: its price per year, approximate (the price spread evenly). */
+export function perYear(price: number | null, days: number | null): number | null {
+  if (price === null || days === null || days <= 365) return null;
+  return price / (days / 365);
+}
+
+const listOf = (parties: ContractParty[]) =>
+  parties.length <= 1
+    ? (parties[0]?.name ?? "")
+    : `${parties
+        .slice(0, -1)
+        .map((party) => party.name)
+        .join(", ")} e ${parties.at(-1)!.name}`;
+
+/**
+ * "{Comprador} contratou {fornecedor} para «{objeto}», por {valor} sem IVA, através de {procedimento}, por N anos.": the
+ * contract in one plain sentence. What wasn't published is left out; without a buyer or a supplier there's no sentence.
+ */
+export function contractSentence(contract: ContractDetail): string | null {
+  if (contract.entities.length === 0 || contract.suppliers.length === 0) return null;
+  const years = contract.deadlineDays !== null && contract.deadlineDays >= 365 ? Math.round(contract.deadlineDays / 365) : null;
+  const procedure = contract.procedure.label.charAt(0).toLowerCase() + contract.procedure.label.slice(1);
+  return [
+    `${listOf(contract.entities)} contratou ${listOf(contract.suppliers)} para «${contract.object}»`,
+    contract.price !== null ? `, por ${formatEurosShort(contract.price)} sem IVA` : "",
+    `, através de ${procedure}`,
+    years ? `, por ${years} ${years === 1 ? "ano" : "anos"}` : "",
+    ".",
+  ].join("");
 }

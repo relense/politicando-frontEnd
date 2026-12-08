@@ -300,6 +300,39 @@ export async function markImporta(id: number, value: 1 | 0): Promise<{ importa: 
   });
 }
 
+/** A story's numbers right now, for a page that may be a cached copy. */
+export type StoryCounts = { importa: number; importance: number; comments: number };
+
+const countsSchema = z.object({
+  items: z.array(
+    z.object({
+      id: z.number(),
+      importa: z.number(),
+      importance: z.number(),
+      comments: z.number().nullish().catch(null),
+    }),
+  ),
+});
+
+/**
+ * The live Importa and comment numbers of the stories on a page (GET /stories/counts, up to 50 ids a request), by the id
+ * asked for: a story joined into another answers with that story's numbers. From the browser, once per page load. Any
+ * failure (an older API without it, the API down) gives no numbers, and the page keeps its own.
+ */
+export async function getStoryCounts(ids: readonly number[]): Promise<Map<number, StoryCounts>> {
+  const out = new Map<number, StoryCounts>();
+  const batches: number[][] = [];
+  for (let start = 0; start < ids.length; start += 50) batches.push(ids.slice(start, start + 50));
+  const pages = await Promise.all(
+    batches.map((batch) => request(`/stories/counts${searchOf({ ids: batch.join(",") })}`, countsSchema).catch(() => null)),
+  );
+  for (const item of pages.flatMap((page) => page?.items ?? [])) {
+    if (item.comments === null || item.comments === undefined) continue;
+    out.set(item.id, { importa: item.importa, importance: Math.min(1, Math.max(0, item.importance)), comments: item.comments });
+  }
+  return out;
+}
+
 /** The saved stories, by id (newest first: the first 100 are asked for), from the browser and never cached. */
 export async function getStoriesByIds(ids: number[]): Promise<Story[]> {
   if (ids.length === 0) return [];

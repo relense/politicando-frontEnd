@@ -7,6 +7,7 @@ import { formatNumber } from "@/lib/format";
 import { useAccountGate } from "@/lib/account";
 import { standingShort } from "@/lib/api/account";
 import { track } from "@/lib/analytics";
+import { useStoryCounts } from "@/lib/storyCounts";
 
 const FAILED = "Não contou. Tenta outra vez.";
 
@@ -77,16 +78,19 @@ export function applyImportaAnswer(id: number, answer: ImportaAnswer) {
 }
 
 /**
- * What to show for a story: this visit's latest answer, or the page's numbers with the reader's own mark counted. A mark on
- * an older story joined into this one (`mergedFrom`) counts as a mark on it.
+ * What to show for a story: the answer to a mark made on this visit (it wins), else the live numbers asked for once the
+ * page loaded (lib/storyCounts.ts), else the page's own, which may be a cached copy. A mark on an older story joined into
+ * this one (`mergedFrom`) counts as a mark on it.
  */
 function useImporta(id: number, importa: number, importance: number, mergedFrom: readonly number[] = []) {
   const stored = useSyncExternalStore(subscribe, read, () => "{}");
   const current = useLive(id);
+  const counts = useStoryCounts(id);
   const marks = parse(stored);
   const mine = current?.mine ?? [id, ...mergedFrom].some((each) => marks[each] === 1);
+  const base = counts ?? { importa, importance };
   // A cached page may not count the reader's own mark yet.
-  return { importa: current?.importa ?? Math.max(importa, mine ? 1 : 0), importance: current?.importance ?? importance, mine };
+  return { importa: current?.importa ?? Math.max(base.importa, mine ? 1 : 0), importance: current?.importance ?? base.importance, mine };
 }
 
 /** The number of readers who say a story matters, kept in step with the story's Importa buttons. */
