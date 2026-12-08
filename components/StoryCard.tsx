@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { ArticleKindLabel } from "@/components/ArticleKind";
 import { leadOf, storyPath, storyPhoto, type Story } from "@/lib/api/stories";
-import { excerpt, formatCardWhen, formatDateTime, formatNumber } from "@/lib/format";
+import { excerpt, formatCardWhen, formatDateTime } from "@/lib/format";
 import { initiativePath } from "@/lib/initiatives";
 import { partyPath } from "@/lib/parties";
 import { ArticleImage } from "./ArticleImage";
 import { ArticleMenu } from "./ArticleMenu";
 import { CardShare } from "./CardShare";
 import { CommentIcon } from "./icons";
+import { StoryCommentCount } from "./StoryCommentCount";
 import { ImportaButton } from "./ImportaButton";
 import { PartyChips } from "./PartyChips";
 import { SaveButton } from "./SaveButton";
@@ -110,8 +111,7 @@ export function StoryCard({ story, why }: { story: Story; why?: string }) {
         <Link prefetch={false} href={`${path}#comentarios`} className={cardAction}>
           <CommentIcon />
           <span>
-            <span className="tabular-nums">{formatNumber(story.commentCount)}</span>{" "}
-            <span className="max-sm:sr-only">{story.commentCount === 1 ? "comentário" : "comentários"}</span>
+            <StoryCommentCount id={story.id} count={story.commentCount} labelClassName="max-sm:sr-only" />
           </span>
         </Link>
         <CardShare path={path} title={story.title} className={cardAction} compact />
