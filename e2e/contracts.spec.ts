@@ -5,7 +5,8 @@ test("contracts page: counter, procedures, rankings, search and more", async ({ 
   await page.goto("/contratos");
   await expect(page.getByRole("heading", { level: 1, name: "Contratos públicos" })).toBeVisible();
   const counter = page.getByRole("region", { name: /Ajustes diretos desde/ });
-  await expect(counter).toContainText("contratos sem concorrência aberta");
+  await expect(counter).toContainText(/contratos por ajuste direto · [\d,]+% desde \d{4}/);
+  await expect(counter).not.toContainText("sem concorrência aberta");
   await expect(page.getByRole("list", { name: "Procedimentos" }).getByRole("listitem")).toHaveCount(6);
   // Rankings one tab at a time.
   await expect(page.getByRole("tabpanel", { name: "Entidades" })).toBeVisible();

@@ -16,7 +16,7 @@ export function PartyName({ party }: { party: ContractParty }) {
 }
 
 /** Between parts of a row that sit apart on screen, so a screen reader or a copy reads "278 contratos · 134 milhões €". */
-const Sep = () => <span className="sr-only"> · </span>;
+export const Sep = () => <span className="sr-only"> · </span>;
 
 /** A part of a whole in whole percents, "<1%" for a sliver: "17%". */
 export function wholePercent(part: number, whole: number): string | null {
