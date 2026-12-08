@@ -268,8 +268,45 @@ export const placeHandlers = [
         ),
       );
     });
-    found.sort((a, b) => Number(b.role === "presidente") - Number(a.role === "presidente") || rank[a.organ]! - rank[b.organ]!);
-    return HttpResponse.json({ items: found.slice(0, limit), total: found.length });
+    // The doc's order: the exact full name, more whole words, more word starts; then a presidente, CM, AM, AF, the shorter name.
+    const nameWords = (name: string) =>
+      fold(name)
+        .split(/[^\p{L}\p{N}]+/u)
+        .filter(Boolean);
+    const score = (name: string) => {
+      const parts = nameWords(name);
+      return [
+        Number(parts.join(" ") === words.join(" ")),
+        words.filter((word) => parts.includes(word)).length,
+        words.filter((word) => parts.some((part) => part.startsWith(word))).length,
+      ];
+    };
+    found.sort((a, b) => {
+      const [x, y] = [score(a.name), score(b.name)];
+      return (
+        y[0]! - x[0]! ||
+        y[1]! - x[1]! ||
+        y[2]! - x[2]! ||
+        Number(b.role === "presidente") - Number(a.role === "presidente") ||
+        rank[a.organ]! - rank[b.organ]! ||
+        a.name.length - b.name.length
+      );
+    });
+    // Paging: an opaque cursor (here, where the next page starts); one that isn't one is a 400.
+    const cursor = params.get("cursor");
+    let start = 0;
+    if (cursor) {
+      const decoded = Number(/^o(\d+)$/.exec(Buffer.from(cursor, "base64url").toString())?.[1] ?? NaN);
+      if (!Number.isInteger(decoded) || decoded < 0)
+        return HttpResponse.json({ error: { code: "invalid_cursor", message: "invalid_cursor" } }, { status: 400 });
+      start = decoded;
+    }
+    const end = start + limit;
+    return HttpResponse.json({
+      items: found.slice(start, end),
+      total: found.length,
+      nextCursor: end < found.length ? Buffer.from(`o${end}`).toString("base64url") : null,
+    });
   }),
   // A mayor's own page (places-api.md "GET /local-officials/:id").
   http.get(`${API}/local-officials/:id`, ({ params }) => {

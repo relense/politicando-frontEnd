@@ -34,3 +34,28 @@ test("search the site: from the box or the icon to /procurar, results grouped by
   await page.goto("/procurar?q=zzzqqqxx");
   await expect(page.getByText("Nada encontrado para «zzzqqqxx».")).toBeVisible();
 });
+
+test("search: more people load into the same list, so nobody looks missing", async ({ page }) => {
+  // 15 people elected locally match "lacerda" in the mock API, 10 per page: the second page comes from the browser.
+  await page.goto("/procurar?q=lacerda");
+  const people = page.getByRole("region", { name: "Pessoas" });
+  await expect(people.getByRole("listitem")).toHaveCount(5);
+  const more = people.getByRole("button", { name: "Ver mais pessoas (15)" });
+  await more.click();
+  await expect(people.getByRole("listitem")).toHaveCount(15);
+  await expect(people.getByRole("status")).toHaveText("A mostrar 15 de 15 pessoas.");
+  // Everyone is shown: no button left.
+  await expect(more).toHaveCount(0);
+  await noSeriousA11yIssues(page);
+});
+
+test("search: a page of people that fails to load says so, and the button stays", async ({ page }) => {
+  await page.goto("/procurar?q=lacerda");
+  await page.route("**/local-officials/search?*cursor=*", (route) => route.fulfill({ status: 500, body: "{}" }));
+  const people = page.getByRole("region", { name: "Pessoas" });
+  await people.getByRole("button", { name: "Ver mais pessoas (15)" }).click();
+  await expect(people.getByRole("alert")).toHaveText("Não foi possível carregar mais pessoas. Tenta outra vez.");
+  await expect(people.getByRole("button", { name: "Ver mais pessoas (15)" })).toBeVisible();
+  // What was there stays.
+  await expect(people.getByRole("listitem")).toHaveCount(10);
+});
