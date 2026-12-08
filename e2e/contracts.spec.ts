@@ -73,9 +73,34 @@ test("a contract page says it in plain words, its category, and similar contract
   await expect(page.locator("header p", { hasText: /^.+ contratou .+ para «.+», por .+ sem IVA, através de .+\.$/ })).toBeVisible();
   await expect(page.getByText(/Serviços de fornecimento de refeições para escolas/)).toBeVisible();
   await expect(page.getByText("55524000-9")).toBeVisible();
+  // How long, and the price spread over the years, said to be approximate.
+  await expect(page.locator("header p", { hasText: /, por 3 anos\.$/ })).toBeVisible();
+  await expect(page.getByText(/^≈ .+\/ano \(valor aproximado\)$/)).toBeVisible();
+  // Similar: the same kind of purchase and a similar value; at most 2 from the same buyer.
   const similar = page.getByRole("region", { name: "Contratos parecidos" });
+  await expect(similar.getByText("Mesmo tipo de compra e valor semelhante.")).toBeVisible();
   await expect(similar.getByRole("listitem").first()).toBeVisible();
-  await expect(similar.getByText("Serviços Municipalizados de Água de Serra Alta")).toHaveCount(0);
+  expect(
+    await similar.getByRole("listitem").filter({ hasText: "Serviços Municipalizados de Água de Serra Alta" }).count(),
+  ).toBeLessThanOrEqual(2);
+  await noSeriousA11yIssues(page);
+});
+
+test("similar contracts: when none is of a similar value, the closest, said not to be similar", async ({ page }) => {
+  await page.goto("/contratos/19999971");
+  const similar = page.getByRole("region", { name: "Contratos parecidos" });
+  await expect(similar.getByText("Não há contratos de valor semelhante com este código. Estes são os mais próximos.")).toBeVisible();
+  await expect(similar.getByText("e valor semelhante")).toHaveCount(0);
+  await expect(similar.getByRole("listitem").first()).toBeVisible();
+});
+
+test("a contract with two suppliers says it was a consortium, and how its value counts", async ({ page }) => {
+  await page.goto("/contratos/19999988");
+  await expect(page.locator("header p", { hasText: /^.+ contratou em consórcio .+ e .+ para «.+», por 30 dias\.$/ })).toBeVisible();
+  await expect(page.getByText("Em consórcio", { exact: true })).toBeVisible();
+  await expect(page.getByText(/O BASE não publica a divisão do valor; nas páginas de cada empresa conta o valor total\./)).toBeVisible();
+  // The plain category is always shown first.
+  await expect(page.getByText("Software e licenças", { exact: true })).toBeVisible();
   await noSeriousA11yIssues(page);
 });
 

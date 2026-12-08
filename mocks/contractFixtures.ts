@@ -99,7 +99,8 @@ const detail = (contract: (typeof contracts)[number]) => {
     procedureExplained: procedure[2],
     basePrice: contract.price + 5000,
     effectivePrice: null,
-    deadlineDays: 365,
+    // Mostly a year; a three-year one (with a value per year) and a 30-day one.
+    deadlineDays: contract.id === "19999995" ? 1095 : contract.id === "19999988" ? 30 : 365,
     municipalities: [{ key: place.key, name: place.name }],
     legalBasis: "Artigo 20.º, n.º 1, alínea d) do Código dos Contratos Públicos",
     directAwardReason: contract.procedure.kind === "direct_award" ? "Urgência imperiosa (exemplo fictício)" : null,

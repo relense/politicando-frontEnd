@@ -271,24 +271,67 @@ export async function getContracts(query: ContractQuery = {}): Promise<ContractP
   return { items: result.items.map(mapContractSummary), nextCursor: result.nextCursor ?? null };
 }
 
+/** How a contract's similar ones were found: the same code or only the same division, and how close in value. */
+export type SimilarContracts = {
+  items: ContractSummary[];
+  /** "code": the same full CPV; "division": the same first 2 digits were needed too (a broader category). */
+  scope: "code" | "division";
+  /** "similar": within 0.25× to 4× its price; "closest": none was, these are the nearest; "unknown": it has no price. */
+  value: "similar" | "closest" | "unknown";
+};
+
+const SIMILAR = 5;
+/** A similar value: from a quarter of the price to four times it. */
+const VALUE_WINDOW = 4;
+/** At most this many from the contract's own buyer. */
+const SAME_BUYER = 2;
+
+const newest = (item: ContractSummary) => item.publishedAt ?? item.signedAt ?? "";
+
 /**
- * "Contratos parecidos": up to 5 contracts with the same main CPV from other bodies, then from its division when the
- * same code has too few. Kept a day like the contract page, which must not be kept for less. None on any failure.
+ * "Contratos parecidos", until the API can sort by closeness (asked of the backend: `sort=closest&price=`): the 50
+ * newest of the last 3 years with the same main CPV, then its division when too few are of a similar value. Ranked by
+ * how close the price is (the ratio, so 2× and ½ are as far), then the newest; never itself, at most 2 from the same
+ * buyer. When none is of a similar value, the closest ones, and the page says so. Kept a day like the contract page.
  */
-export async function getSimilarContracts(contract: ContractSummary): Promise<ContractSummary[]> {
-  if (!contract.cpv) return [];
-  const own = new Set(contract.entities.map((party) => party.nif).filter(Boolean));
-  const other = (item: ContractSummary) => item.id !== contract.id && !item.entities.some((party) => party.nif && own.has(party.nif));
+export async function getSimilarContracts(contract: ContractSummary): Promise<SimilarContracts> {
+  if (!contract.cpv) return { items: [], scope: "code", value: contract.price === null ? "unknown" : "similar" };
+  const since = new Date();
+  since.setFullYear(since.getFullYear() - 3);
+  const from = since.toISOString().slice(0, 10);
   const ask = (cpv: string) =>
-    request(`/contracts${searchOf({ cpv, limit: 20 })}`, pageSchema, daily)
-      .then((page) => page.items.map(mapContractSummary).filter(other))
+    request(`/contracts${searchOf({ cpv, from, limit: 50 })}`, pageSchema, daily)
+      .then((page) => page.items.map(mapContractSummary).filter((item) => item.id !== contract.id))
       .catch(() => [] as ContractSummary[]);
-  const found = await ask(contract.cpv.code);
-  if (found.length < 5) {
-    const seen = new Set(found.map((item) => item.id));
-    found.push(...(await ask(contract.cpv.code.slice(0, 2))).filter((item) => !seen.has(item.id)));
-  }
-  return found.slice(0, 5);
+
+  const price = contract.price;
+  const distance = (item: ContractSummary) =>
+    price === null ? 0 : item.price === null || item.price <= 0 || price <= 0 ? Infinity : Math.abs(Math.log(item.price / price));
+  const similar = (item: ContractSummary) => price === null || distance(item) <= Math.log(VALUE_WINDOW);
+  const own = new Set(contract.entities.map((party) => party.nif).filter(Boolean));
+  const pick = (items: ContractSummary[]) => {
+    const ranked = [...items].sort((a, b) => distance(a) - distance(b) || newest(b).localeCompare(newest(a)));
+    let fromOwn = 0;
+    return ranked.filter((item) => {
+      if (!item.entities.some((party) => party.nif && own.has(party.nif))) return true;
+      return ++fromOwn <= SAME_BUYER;
+    });
+  };
+
+  const byCode = await ask(contract.cpv.code);
+  const fromCode = new Set(byCode.map((item) => item.id));
+  const candidates =
+    byCode.filter(similar).length >= SIMILAR
+      ? byCode
+      : [...byCode, ...(await ask(contract.cpv.code.slice(0, 2))).filter((item) => !fromCode.has(item.id))];
+  const close = pick(candidates.filter(similar)).slice(0, SIMILAR);
+  // Nothing of a similar value: the nearest ones, never presented as similar.
+  const items = close.length > 0 || price === null ? close : pick(candidates).slice(0, SIMILAR);
+  return {
+    items,
+    scope: items.some((item) => !fromCode.has(item.id)) ? "division" : "code",
+    value: price === null ? "unknown" : close.length > 0 ? "similar" : "closest",
+  };
 }
 
 export async function getContract(id: string): Promise<ContractDetail> {
@@ -488,19 +531,39 @@ const listOf = (parties: ContractParty[]) =>
         .map((party) => party.name)
         .join(", ")} e ${parties.at(-1)!.name}`;
 
+/** Within this many days of whole years, a contract's term reads as the years: 364, 366 and 1096 days are common. */
+const YEAR_SLACK = 5;
+const DAYS_PER_MONTH = 365 / 12;
+
+/** "1 dia", "30 dias", "cerca de 6 meses", "1 ano", "cerca de 13 meses", "cerca de 1 ano e meio", "3 anos": none for no term. */
+export function durationPhrase(days: number | null): string | null {
+  if (days === null || days <= 0) return null;
+  const years = Math.round(days / 365);
+  if (years >= 1 && Math.abs(days - years * 365) <= YEAR_SLACK) return `${years} ${years === 1 ? "ano" : "anos"}`;
+  if (days < 60) return `${days} ${days === 1 ? "dia" : "dias"}`;
+  const months = Math.round(days / DAYS_PER_MONTH);
+  if (months < 12) return `cerca de ${months} meses`;
+  if (months === 12) return "cerca de 1 ano";
+  if (months >= 17 && months <= 19) return "cerca de 1 ano e meio";
+  if (months < 24) return `cerca de ${months} meses`;
+  return `cerca de ${Math.max(2, years)} anos`;
+}
+
 /**
- * "{Comprador} contratou {fornecedor} para «{objeto}», por {valor} sem IVA, através de {procedimento}, por N anos.": the
- * contract in one plain sentence. What wasn't published is left out; without a buyer or a supplier there's no sentence.
+ * "{Comprador} contratou [em consórcio] {fornecedores} para «{objeto}», por {valor} sem IVA, através de {procedimento},
+ * por {prazo}.": the contract in one plain sentence. What wasn't published is left out; without a buyer or a supplier
+ * there's no sentence.
  */
 export function contractSentence(contract: ContractDetail): string | null {
   if (contract.entities.length === 0 || contract.suppliers.length === 0) return null;
-  const years = contract.deadlineDays !== null && contract.deadlineDays >= 365 ? Math.round(contract.deadlineDays / 365) : null;
+  const duration = durationPhrase(contract.deadlineDays);
   const procedure = contract.procedure.label.charAt(0).toLowerCase() + contract.procedure.label.slice(1);
+  const consortium = contract.suppliers.length > 1 ? "em consórcio " : "";
   return [
-    `${listOf(contract.entities)} contratou ${listOf(contract.suppliers)} para «${contract.object}»`,
-    contract.price !== null ? `, por ${formatEurosShort(contract.price)} sem IVA` : "",
+    `${listOf(contract.entities)} contratou ${consortium}${listOf(contract.suppliers)} para «${contract.object}»`,
+    contract.price !== null ? `, por ${formatEurosDetail(contract.price)} sem IVA` : "",
     `, através de ${procedure}`,
-    years ? `, por ${years} ${years === 1 ? "ano" : "anos"}` : "",
+    duration ? `, por ${duration}` : "",
     ".",
   ].join("");
 }

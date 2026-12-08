@@ -45,6 +45,11 @@ export function ProcedureBadge({ kind, label }: { kind: string; label: string })
   );
 }
 
+/** A contract with more than one supplier, in a list or on its own page. */
+export const ConsortiumBadge = () => (
+  <span className="rounded-full border border-line px-2 py-0.5 font-mono text-[11px] font-bold">Em consórcio</span>
+);
+
 const names = (parties: ContractParty[]) =>
   parties.map((party, index) => (
     <span key={`${party.nif}-${index}`}>
@@ -61,9 +66,7 @@ export function ContractItem({ contract }: { contract: ContractSummary }) {
         <div className="flex flex-wrap items-center gap-2">
           <ProcedureBadge kind={contract.procedure.kind} label={contract.procedure.label} />
           {/* More than one supplier: each counts the contract's full price, so the badge says why. */}
-          {contract.suppliers.length > 1 && (
-            <span className="rounded-full border border-line px-2 py-0.5 font-mono text-[11px] font-bold">Em consórcio</span>
-          )}
+          {contract.suppliers.length > 1 && <ConsortiumBadge />}
           <span className="font-mono text-xs text-muted">{formatDate(contract.publishedAt ?? contract.signedAt)}</span>
         </div>
         <h3 className="mt-2 line-clamp-4 break-words font-bold leading-snug">
