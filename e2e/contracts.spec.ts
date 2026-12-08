@@ -91,13 +91,14 @@ test("similar contracts: when none is of a similar value, the closest, said not 
   await page.goto("/contratos/19999971");
   const similar = page.getByRole("region", { name: "Contratos parecidos" });
   await expect(similar.getByText("Não há contratos de valor semelhante com este código. Estes são os mais próximos.")).toBeVisible();
-  await expect(similar.getByText("e valor semelhante")).toHaveCount(0);
+  // The subtitle names the kind of purchase only, not a similar value.
+  await expect(similar.getByText(/^(Mesmo tipo de compra|Mesma categoria)\.$/)).toBeVisible();
   await expect(similar.getByRole("listitem").first()).toBeVisible();
 });
 
 test("a contract with two suppliers says it was a consortium, and how its value counts", async ({ page }) => {
   await page.goto("/contratos/19999988");
-  await expect(page.locator("header p", { hasText: /^.+ contratou em consórcio .+ e .+ para «.+», por 30 dias\.$/ })).toBeVisible();
+  await expect(page.locator("header p", { hasText: /^.+ contratou em consórcio .+ e .+ para «.+», .+, por 30 dias\.$/ })).toBeVisible();
   await expect(page.getByText("Em consórcio", { exact: true })).toBeVisible();
   await expect(page.getByText(/O BASE não publica a divisão do valor; nas páginas de cada empresa conta o valor total\./)).toBeVisible();
   // The plain category is always shown first.
