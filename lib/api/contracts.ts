@@ -2,6 +2,7 @@ import { z } from "zod";
 import { cached, daily, hourly, request, searchOf } from "./client";
 import { formatPercent } from "@/lib/format";
 import { safeHttpUrl } from "./mappers";
+import { displayName, isPersonNif } from "@/lib/partyNames";
 
 /*
  * Public contracts from Portal BASE (IMPIC's open data). Amounts are euros without VAT, as BASE publishes them, and
@@ -36,7 +37,9 @@ export function competitionOf(kind: string): Competition {
 
 // ---- Schemas -------------------------------------------------------------------------------------------------
 
-const partySchema = z.object({ nif: z.string(), name: z.string() });
+// `person`: asked of the backend for contract parties and rankings; when sent, it wins over the NIF rule.
+const personFlag = z.boolean().nullish().catch(null);
+const partySchema = z.object({ nif: z.string(), name: z.string(), person: personFlag });
 
 const summarySchema = z.object({
   id: z.string(),
@@ -76,7 +79,7 @@ const proceduresSchema = z.object({
   items: z.array(z.object({ kind: z.string(), label: z.string(), plain: z.string().nullish(), count: z.number(), total: z.number() })),
 });
 
-const groupSchema = z.object({ key: z.string(), label: z.string(), count: z.number(), total: z.number() });
+const groupSchema = z.object({ key: z.string(), label: z.string(), count: z.number(), total: z.number(), person: personFlag });
 
 const statsSchema = z.object({
   by: z.string(),
@@ -150,7 +153,7 @@ export type ContractDetail = ContractSummary & {
 
 export type ContractPage = { items: ContractSummary[]; nextCursor: string | null };
 export type ProcedureTotal = { kind: string; label: string; plain: string | null; count: number; total: number };
-export type ContractGroup = z.infer<typeof groupSchema>;
+export type ContractGroup = { key: string; label: string; count: number; total: number };
 export type ContractStats = {
   by: string;
   items: ContractGroup[];
@@ -175,7 +178,9 @@ export type ContractSide = {
 };
 export type ContractPartyDetail = {
   nif: string;
+  /** For reading (`displayName`); `rawName` is the name as BASE publishes it. */
   name: string;
+  rawName: string;
   /** A private individual: only the list is shown, no summary or comparisons. */
   person: boolean;
   asEntity: ContractSide;
@@ -185,10 +190,28 @@ export type ContractPartyDetail = {
 
 // ---- Mappers -------------------------------------------------------------------------------------------------
 
-const mapParty = (party: z.infer<typeof partySchema>): ContractParty => ({
-  nif: /^\d{9}$/.test(party.nif) ? party.nif : null,
-  name: party.name,
-});
+/**
+ * A private individual's NIF is dropped here, before anything reaches a page: the API's `person` flag when it sends
+ * one, else the NIF rule (`isPersonNif`). A party with no NIF is most often a person too, so its name gets no accents.
+ */
+const isPerson = (nif: string, person: boolean | null | undefined) => person ?? isPersonNif(nif);
+
+const mapParty = (party: z.infer<typeof partySchema>): ContractParty => {
+  const person = isPerson(party.nif, party.person);
+  const nif = !person && /^\d{9}$/.test(party.nif) ? party.nif : null;
+  return { nif, name: displayName(party.name, { person: person || nif === null }) };
+};
+
+/** A ranking row: a private individual keeps their row, without the NIF (the rows are keyed by position). */
+const mapGroup = (group: z.infer<typeof groupSchema>): ContractGroup => {
+  const person = isPerson(group.key, group.person);
+  return {
+    key: person ? "" : group.key,
+    label: displayName(group.label, { person: person || !/^\d{9}$/.test(group.key) }),
+    count: group.count,
+    total: group.total,
+  };
+};
 
 export function mapContractSummary(item: z.infer<typeof summarySchema>): ContractSummary {
   return {
@@ -248,24 +271,67 @@ export async function getContracts(query: ContractQuery = {}): Promise<ContractP
   return { items: result.items.map(mapContractSummary), nextCursor: result.nextCursor ?? null };
 }
 
+/** How a contract's similar ones were found: the same code or only the same division, and how close in value. */
+export type SimilarContracts = {
+  items: ContractSummary[];
+  /** "code": the same full CPV; "division": the same first 2 digits were needed too (a broader category). */
+  scope: "code" | "division";
+  /** "similar": within 0.25× to 4× its price; "closest": none was, these are the nearest; "unknown": it has no price. */
+  value: "similar" | "closest" | "unknown";
+};
+
+const SIMILAR = 5;
+/** A similar value: from a quarter of the price to four times it. */
+const VALUE_WINDOW = 4;
+/** At most this many from the contract's own buyer. */
+const SAME_BUYER = 2;
+
+const newest = (item: ContractSummary) => item.publishedAt ?? item.signedAt ?? "";
+
 /**
- * "Contratos parecidos": up to 5 contracts with the same main CPV from other bodies, then from its division when the
- * same code has too few. Kept a day like the contract page, which must not be kept for less. None on any failure.
+ * "Contratos parecidos", until the API can sort by closeness (asked of the backend: `sort=closest&price=`): the 50
+ * newest of the last 3 years with the same main CPV, then its division when too few are of a similar value. Ranked by
+ * how close the price is (the ratio, so 2× and ½ are as far), then the newest; never itself, at most 2 from the same
+ * buyer. When none is of a similar value, the closest ones, and the page says so. Kept a day like the contract page.
  */
-export async function getSimilarContracts(contract: ContractSummary): Promise<ContractSummary[]> {
-  if (!contract.cpv) return [];
-  const own = new Set(contract.entities.map((party) => party.nif).filter(Boolean));
-  const other = (item: ContractSummary) => item.id !== contract.id && !item.entities.some((party) => party.nif && own.has(party.nif));
+export async function getSimilarContracts(contract: ContractSummary): Promise<SimilarContracts> {
+  if (!contract.cpv) return { items: [], scope: "code", value: contract.price === null ? "unknown" : "similar" };
+  const since = new Date();
+  since.setFullYear(since.getFullYear() - 3);
+  const from = since.toISOString().slice(0, 10);
   const ask = (cpv: string) =>
-    request(`/contracts${searchOf({ cpv, limit: 20 })}`, pageSchema, daily)
-      .then((page) => page.items.map(mapContractSummary).filter(other))
+    request(`/contracts${searchOf({ cpv, from, limit: 50 })}`, pageSchema, daily)
+      .then((page) => page.items.map(mapContractSummary).filter((item) => item.id !== contract.id))
       .catch(() => [] as ContractSummary[]);
-  const found = await ask(contract.cpv.code);
-  if (found.length < 5) {
-    const seen = new Set(found.map((item) => item.id));
-    found.push(...(await ask(contract.cpv.code.slice(0, 2))).filter((item) => !seen.has(item.id)));
-  }
-  return found.slice(0, 5);
+
+  const price = contract.price;
+  const distance = (item: ContractSummary) =>
+    price === null ? 0 : item.price === null || item.price <= 0 || price <= 0 ? Infinity : Math.abs(Math.log(item.price / price));
+  const similar = (item: ContractSummary) => price === null || distance(item) <= Math.log(VALUE_WINDOW);
+  const own = new Set(contract.entities.map((party) => party.nif).filter(Boolean));
+  const pick = (items: ContractSummary[]) => {
+    const ranked = [...items].sort((a, b) => distance(a) - distance(b) || newest(b).localeCompare(newest(a)));
+    let fromOwn = 0;
+    return ranked.filter((item) => {
+      if (!item.entities.some((party) => party.nif && own.has(party.nif))) return true;
+      return ++fromOwn <= SAME_BUYER;
+    });
+  };
+
+  const byCode = await ask(contract.cpv.code);
+  const fromCode = new Set(byCode.map((item) => item.id));
+  const candidates =
+    byCode.filter(similar).length >= SIMILAR
+      ? byCode
+      : [...byCode, ...(await ask(contract.cpv.code.slice(0, 2))).filter((item) => !fromCode.has(item.id))];
+  const close = pick(candidates.filter(similar)).slice(0, SIMILAR);
+  // Nothing of a similar value: the nearest ones, never presented as similar.
+  const items = close.length > 0 || price === null ? close : pick(candidates).slice(0, SIMILAR);
+  return {
+    items,
+    scope: items.some((item) => !fromCode.has(item.id)) ? "division" : "code",
+    value: price === null ? "unknown" : close.length > 0 ? "similar" : "closest",
+  };
 }
 
 export async function getContract(id: string): Promise<ContractDetail> {
@@ -284,7 +350,7 @@ export async function getContractStats(
   { order, limit, ...filters }: ContractFilters & { order?: "total" | "count"; limit?: number } = {},
 ): Promise<ContractStats> {
   const result = await request(`/contracts/stats${searchOf({ by, order, limit, ...filters })}`, statsSchema, hourly);
-  return { ...result, updatedAt: result.updatedAt ?? null, source: safeHttpUrl(result.source) };
+  return { ...result, items: result.items.map(mapGroup), updatedAt: result.updatedAt ?? null, source: safeHttpUrl(result.source) };
 }
 
 export async function getContractParty(nif: string): Promise<ContractPartyDetail> {
@@ -296,9 +362,12 @@ export async function getContractParty(nif: string): Promise<ContractPartyDetail
     byYear: raw.byYear ?? [],
     byCpv: raw.byCpv ?? [],
     consortium: raw.consortium ?? null,
+    counterparts: raw.counterparts.map(mapGroup),
   });
   return {
     ...result,
+    name: displayName(result.name, { person: result.person ?? false }),
+    rawName: result.name,
     person: result.person ?? false,
     asEntity: side(result.asEntity),
     asSupplier: side(result.asSupplier),
@@ -316,6 +385,7 @@ export async function getPlaceName(key: string): Promise<string> {
 const exactEuros = new Intl.NumberFormat("pt-PT", { style: "currency", currency: "EUR" });
 const wholeEuros = new Intl.NumberFormat("pt-PT", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
 const oneDecimal = new Intl.NumberFormat("pt-PT", { maximumFractionDigits: 1 });
+const twoDecimals = new Intl.NumberFormat("pt-PT", { maximumFractionDigits: 2 });
 
 /** "906 352,76 €". */
 export const formatEuros = (value: number) => exactEuros.format(value);
@@ -325,6 +395,17 @@ export function formatEurosShort(value: number): string {
   const abs = Math.abs(value);
   if (abs >= 1e9) return `${oneDecimal.format(value / 1e9)} mil milhões €`;
   if (abs >= 1e6) return `${oneDecimal.format(value / 1e6)} milhões €`;
+  return wholeEuros.format(value);
+}
+
+/** On the detail pages: "1,01 mil milhões €" (two decimals), "149,1 milhões €", "1 milhão €", "230 349 €". */
+export function formatEurosDetail(value: number): string {
+  const abs = Math.abs(value);
+  if (abs >= 1e9) return `${twoDecimals.format(value / 1e9)} mil milhões €`;
+  if (abs >= 1e6) {
+    const millions = oneDecimal.format(value / 1e6);
+    return `${millions} ${millions === "1" ? "milhão" : "milhões"} €`;
+  }
   return wholeEuros.format(value);
 }
 
@@ -354,7 +435,9 @@ export function directAwardTotals(procedures: readonly ProcedureTotal[]) {
 }
 
 /** Money and contracts by how open the procedure was to competition. */
-export function byCompetition(procedures: readonly ProcedureTotal[]): Record<Competition, { count: number; total: number }> {
+export function byCompetition(
+  procedures: readonly { kind: string; count: number; total: number }[],
+): Record<Competition, { count: number; total: number }> {
   const out: Record<Competition, { count: number; total: number }> = {
     open: { count: 0, total: 0 },
     limited: { count: 0, total: 0 },
@@ -387,26 +470,50 @@ export function formatEurosCompact(value: number): string {
   return wholeEuros.format(value);
 }
 
+/** The first and last year an entity has contracts in, or null when the API sends no years. */
+export function sideYears(side: ContractSide): { first: number; last: number } | null {
+  if (side.byYear.length === 0) return null;
+  const years = side.byYear.map((item) => item.year);
+  return { first: Math.min(...years), last: Math.max(...years) };
+}
+
+/** National shares of direct awards (simplified ones included), by contracts and by value, over all years. */
+export type NationalShares = { countShare: number; totalShare: number };
+
+/** Below this many contracts, a share says too little to set beside the national one. */
+export const FEW_TO_COMPARE = 10;
+
+/** Closer than this (percentage points), "em linha com" rather than above or below. */
+const IN_LINE = 2;
+
 /**
- * "Em resumo": a few plain sentences about one side of an entity, from its figures. Facts only: the direct awards are
- * compared with the national average (`nationalShare`, % of contracts) as above or below, never judged.
+ * "Em resumo": a few plain sentences about one side of an entity, from its figures. Facts only: the share of value by
+ * direct award is set beside the national one as above, below or in line, never judged, and not at all for an entity
+ * with few contracts. Without the value (an older API), the count, compared by count.
  */
-export function partySummary(side: ContractSide, role: "comprador" | "fornecedor", nationalShare?: number | null): string[] {
+export function partySummary(side: ContractSide, role: "comprador" | "fornecedor", national?: NationalShares | null): string[] {
   const contracts = `${contractsLabel(side.count)} ${side.count === 1 ? "público" : "públicos"}`;
   const top = side.counterparts[0];
-  const direct = share(side.directAwards, side.count);
-  const shown = formatPercent(direct);
-  const national = nationalShare == null ? null : formatPercent(nationalShare);
-  const compared =
-    national === null
-      ? ""
-      : shown === national
-        ? `, em linha com a média nacional de ${national}`
-        : `, ${direct > nationalShare! ? "acima" : "abaixo"} da média nacional de ${national}`;
+  const years = sideYears(side);
+  const verb = role === "fornecedor" ? "ganhou" : "celebrou";
+  const opening = years ? `Desde ${years.first}, ${verb}` : verb.charAt(0).toUpperCase() + verb.slice(1);
+  const comparable = national && side.count >= FEW_TO_COMPARE ? national : null;
+  const compare = (mine: number, theirs: number, unit: string) =>
+    `, ${Math.abs(mine - theirs) < IN_LINE ? "em linha com a" : mine > theirs ? "acima da" : "abaixo da"} média nacional de ${formatPercent(theirs)}${unit}`;
+  const countShare = share(side.directAwards, side.count);
+  let direct: string;
+  if (side.directAwards === 0) direct = "Nenhum foi por ajuste direto.";
+  else if (side.directAwardTotal !== null && side.total > 0) {
+    const valueShare = share(side.directAwardTotal, side.total);
+    direct = `${formatPercent(valueShare)} do valor contratado foi por ajuste direto (${formatPercent(countShare)} dos contratos)${
+      comparable ? compare(valueShare, comparable.totalShare, " do valor") : ""
+    }.`;
+  } else
+    direct = `${formatPercent(countShare)} dos contratos foram por ajuste direto${comparable ? compare(countShare, comparable.countShare, "") : ""}.`;
   return [
-    `${role === "fornecedor" ? "Ganhou" : "Celebrou"} ${contracts}, no valor de ${formatEurosShort(side.total)} sem IVA.`,
-    ...(top ? [`O maior ${role === "fornecedor" ? "cliente" : "fornecedor"} é ${top.label} (${formatEurosShort(top.total)}).`] : []),
-    side.directAwards > 0 ? `${shown} dos contratos foram por ajuste direto${compared}.` : "Nenhum foi por ajuste direto.",
+    `${opening} ${contracts}, no valor de ${formatEurosDetail(side.total)} sem IVA.`,
+    ...(top ? [`O maior ${role === "fornecedor" ? "cliente" : "fornecedor"} é ${top.label} (${formatEurosDetail(top.total)}).`] : []),
+    direct,
   ];
 }
 
@@ -424,19 +531,39 @@ const listOf = (parties: ContractParty[]) =>
         .map((party) => party.name)
         .join(", ")} e ${parties.at(-1)!.name}`;
 
+/** Within this many days of whole years, a contract's term reads as the years: 364, 366 and 1096 days are common. */
+const YEAR_SLACK = 5;
+const DAYS_PER_MONTH = 365 / 12;
+
+/** "1 dia", "30 dias", "cerca de 6 meses", "1 ano", "cerca de 13 meses", "cerca de 1 ano e meio", "3 anos": none for no term. */
+export function durationPhrase(days: number | null): string | null {
+  if (days === null || days <= 0) return null;
+  const years = Math.round(days / 365);
+  if (years >= 1 && Math.abs(days - years * 365) <= YEAR_SLACK) return `${years} ${years === 1 ? "ano" : "anos"}`;
+  if (days < 60) return `${days} ${days === 1 ? "dia" : "dias"}`;
+  const months = Math.round(days / DAYS_PER_MONTH);
+  if (months < 12) return `cerca de ${months} meses`;
+  if (months === 12) return "cerca de 1 ano";
+  if (months >= 17 && months <= 19) return "cerca de 1 ano e meio";
+  if (months < 24) return `cerca de ${months} meses`;
+  return `cerca de ${Math.max(2, years)} anos`;
+}
+
 /**
- * "{Comprador} contratou {fornecedor} para «{objeto}», por {valor} sem IVA, através de {procedimento}, por N anos.": the
- * contract in one plain sentence. What wasn't published is left out; without a buyer or a supplier there's no sentence.
+ * "{Comprador} contratou [em consórcio] {fornecedores} para «{objeto}», por {valor} sem IVA, através de {procedimento},
+ * por {prazo}.": the contract in one plain sentence. What wasn't published is left out; without a buyer or a supplier
+ * there's no sentence.
  */
 export function contractSentence(contract: ContractDetail): string | null {
   if (contract.entities.length === 0 || contract.suppliers.length === 0) return null;
-  const years = contract.deadlineDays !== null && contract.deadlineDays >= 365 ? Math.round(contract.deadlineDays / 365) : null;
+  const duration = durationPhrase(contract.deadlineDays);
   const procedure = contract.procedure.label.charAt(0).toLowerCase() + contract.procedure.label.slice(1);
+  const consortium = contract.suppliers.length > 1 ? "em consórcio " : "";
   return [
-    `${listOf(contract.entities)} contratou ${listOf(contract.suppliers)} para «${contract.object}»`,
-    contract.price !== null ? `, por ${formatEurosShort(contract.price)} sem IVA` : "",
+    `${listOf(contract.entities)} contratou ${consortium}${listOf(contract.suppliers)} para «${contract.object}»`,
+    contract.price !== null ? `, por ${formatEurosDetail(contract.price)} sem IVA` : "",
     `, através de ${procedure}`,
-    years ? `, por ${years} ${years === 1 ? "ano" : "anos"}` : "",
+    duration ? `, por ${duration}` : "",
     ".",
   ].join("");
 }

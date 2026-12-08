@@ -5,6 +5,8 @@ import {
   byCompetition,
   competitionOf,
   directAwardTotals,
+  durationPhrase,
+  formatEurosDetail,
   formatEurosShort,
   getContract,
   getContractParty,
@@ -18,6 +20,7 @@ import {
   perYear,
   procedureFilter,
   share,
+  sideYears,
   type ContractSide,
 } from "@/lib/api/contracts";
 import { cpvCategories, mostValue } from "@/lib/cpvCategories";
@@ -173,34 +176,127 @@ describe("an entity's summary, in plain words", () => {
     counterparts: [{ key: "600000101", label: "Autoridade Tributária e Aduaneira", count: 40, total: 14_700_000 }],
     ...over,
   });
+  const national = { countShare: 59.4, totalShare: 22.4 };
 
-  it("a supplier: what it won, its biggest client, and how much came by direct award, with no judgement", () => {
-    expect(partySummary(side(), "fornecedor")).toEqual([
-      "Ganhou 391 contratos públicos, no valor de 92 milhões € sem IVA.",
+  it("a supplier: what it won since when, its biggest client, and how much of the value came by direct award", () => {
+    const years = [
+      { year: 2013, count: 1, total: 1 },
+      { year: 2012, count: 1, total: 1 },
+      { year: 2026, count: 1, total: 1 },
+    ];
+    expect(partySummary(side({ byYear: years }), "fornecedor")).toEqual([
+      "Desde 2012, ganhou 391 contratos públicos, no valor de 92 milhões € sem IVA.",
       "O maior cliente é Autoridade Tributária e Aduaneira (14,7 milhões €).",
-      "19,4% dos contratos foram por ajuste direto.",
+      "4,5% do valor contratado foi por ajuste direto (19,4% dos contratos).",
     ]);
+    expect(sideYears(side({ byYear: years }))).toEqual({ first: 2012, last: 2026 });
+    expect(sideYears(side())).toBeNull();
   });
 
-  it("compares the direct awards with the national average, only as above or below", () => {
-    expect(partySummary(side(), "fornecedor", 45.6)[2]).toBe(
-      "19,4% dos contratos foram por ajuste direto, abaixo da média nacional de 45,6%.",
+  it("compares the value by direct award with the national average, only as above, below or in line", () => {
+    expect(partySummary(side(), "fornecedor", national)[2]).toBe(
+      "4,5% do valor contratado foi por ajuste direto (19,4% dos contratos), abaixo da média nacional de 22,4% do valor.",
     );
-    expect(partySummary(side({ directAwards: 300 }), "fornecedor", 45.6)[2]).toBe(
-      "76,7% dos contratos foram por ajuste direto, acima da média nacional de 45,6%.",
+    expect(partySummary(side({ directAwardTotal: 40_000_000 }), "fornecedor", national)[2]).toBe(
+      "43,5% do valor contratado foi por ajuste direto (19,4% dos contratos), acima da média nacional de 22,4% do valor.",
     );
-    // The same once rounded: neither above nor below.
-    expect(partySummary(side(), "fornecedor", 19.44)[2]).toBe(
-      "19,4% dos contratos foram por ajuste direto, em linha com a média nacional de 19,4%.",
+    // Under 2 percentage points apart: in line.
+    expect(partySummary(side({ directAwardTotal: 19_500_000 }), "fornecedor", national)[2]).toBe(
+      "21,2% do valor contratado foi por ajuste direto (19,4% dos contratos), em linha com a média nacional de 22,4% do valor.",
+    );
+  });
+
+  it("under 10 contracts: the figures, with no comparison", () => {
+    const few = side({ count: 2, total: 1000, directAwards: 2, directAwardTotal: 1000 });
+    expect(partySummary(few, "fornecedor", national)[2]).toBe("100,0% do valor contratado foi por ajuste direto (100,0% dos contratos).");
+  });
+
+  it("an older API without the value: the count, compared by count", () => {
+    expect(partySummary(side({ directAwardTotal: null }), "fornecedor", national)[2]).toBe(
+      "19,4% dos contratos foram por ajuste direto, abaixo da média nacional de 59,4%.",
     );
   });
 
   it("a buyer: what it awarded and its biggest supplier; one contract and no partner read right", () => {
     expect(partySummary(side({ count: 1, total: 900, directAwards: 0, counterparts: [] }), "comprador")).toEqual([
-      "Celebrou 1 contrato público, no valor de 900\u00a0€ sem IVA.",
+      "Celebrou 1 contrato público, no valor de 900 € sem IVA.",
       "Nenhum foi por ajuste direto.",
     ]);
+    expect(partySummary(side({ byYear: [{ year: 2014, count: 1, total: 1 }] }), "comprador")[0]).toBe(
+      "Desde 2014, celebrou 391 contratos públicos, no valor de 92 milhões € sem IVA.",
+    );
     expect(partySummary(side(), "comprador")[1]).toBe("O maior fornecedor é Autoridade Tributária e Aduaneira (14,7 milhões €).");
+  });
+
+  it("the wider group, as the overview groups it: ajustes diretos and consultas prévias", () => {
+    const byProcedure = [
+      { kind: "direct_award", label: "", count: 305, total: 12_000_000 },
+      { kind: "direct_award_simplified", label: "", count: 21, total: 900_000 },
+      { kind: "prior_consultation", label: "", count: 392, total: 30_000_000 },
+      { kind: "public_tender", label: "", count: 371, total: 106_000_000 },
+    ];
+    expect(byCompetition(byProcedure).limited).toEqual({ count: 718, total: 42_900_000 });
+  });
+});
+
+describe("euros on the detail pages", () => {
+  it("two decimals for mil milhões, one for milhões, a single million in the singular", () => {
+    expect(formatEurosDetail(1_010_000_000)).toBe("1,01 mil milhões €");
+    expect(formatEurosDetail(149_144_051)).toBe("149,1 milhões €");
+    expect(formatEurosDetail(1_000_000)).toBe("1 milhão €");
+    expect(formatEurosDetail(1_040_000)).toBe("1 milhão €");
+    expect(formatEurosDetail(1_060_000)).toBe("1,1 milhões €");
+    expect(formatEurosDetail(230_349.4).replace(/\s/g, " ")).toBe("230 349 €");
+  });
+});
+
+describe("private individuals and names in the contract data", () => {
+  const party = (nif: string, name: string, person?: boolean) => ({
+    ...raw,
+    entities: [{ nif: "600000001", name: "MUNICIPIO DE VALE FORMOSO" }],
+    suppliers: [{ nif, name, ...(person === undefined ? {} : { person }) }],
+  });
+
+  it("a private individual's NIF is never kept, so it's never linked or sent to the page", () => {
+    expect(mapContractSummary(party("123456789", "RUI CAMARA")).suppliers).toEqual([{ nif: null, name: "Rui Camara" }]);
+    // A foreign ID with the same prefix but no Portuguese check digit keeps its link.
+    expect(mapContractSummary(party("123456788", "FOREIGN GMBH")).suppliers[0]!.nif).toBe("123456788");
+  });
+
+  it("the API's own person flag wins over the rule", () => {
+    expect(mapContractSummary(party("123456789", "EMPRESA", false)).suppliers[0]!.nif).toBe("123456789");
+    expect(mapContractSummary(party("512345678", "RUI", true)).suppliers[0]!.nif).toBeNull();
+  });
+
+  it("names in capitals are shown for reading", () => {
+    expect(mapContractSummary(party("512345678", "X")).entities[0]!.name).toBe("Município de Vale Formoso");
+  });
+
+  it("a ranking with private individuals: no NIF kept, and two people stay two rows", async () => {
+    server.use(
+      http.get(`${API}/contracts/stats`, () =>
+        HttpResponse.json({
+          by: "supplier",
+          items: [
+            { key: "123456789", label: "RUI EXEMPLO", count: 2, total: 20 },
+            { key: "200000012", label: "ANA EXEMPLO", count: 1, total: 10 },
+            { key: "512345678", label: "CLARANET PORTUGAL, S.A.", count: 1, total: 5 },
+          ],
+          totals: { count: 4, total: 35 },
+        }),
+      ),
+    );
+    const stats = await getContractStats("supplier");
+    expect(stats.items.map((item) => [item.key, item.label])).toEqual([
+      ["", "Rui Exemplo"],
+      ["", "Ana Exemplo"],
+      ["512345678", "Claranet Portugal, S.A."],
+    ]);
+  });
+
+  it("a private individual's page: none, even by its address", async () => {
+    const found = await getContractParty("200000017");
+    expect(found.person).toBe(true);
   });
 });
 
@@ -260,16 +356,39 @@ describe("a contract in plain words (the contract page)", () => {
     expect(contractSentence(contract)).toBe(
       "Município de Vale Formoso contratou Refeições Quentes do Norte, Lda para «Refeições escolares», por 6,6 milhões € sem IVA, através de ajuste direto, por 3 anos.",
     );
+    expect(contractSentence({ ...contract, deadlineDays: 30 })).toMatch(/, por 30 dias\.$/);
+    expect(contractSentence({ ...contract, deadlineDays: 181 })).toMatch(/, por cerca de 6 meses\.$/);
   });
 
   it("leaves out what wasn't published, and needs both sides", () => {
-    expect(contractSentence({ ...contract, price: null, deadlineDays: 200 })).toBe(
+    expect(contractSentence({ ...contract, price: null, deadlineDays: null })).toBe(
       "Município de Vale Formoso contratou Refeições Quentes do Norte, Lda para «Refeições escolares», através de ajuste direto.",
     );
+    expect(contractSentence({ ...contract, deadlineDays: 0 })).toMatch(/através de ajuste direto\.$/);
     expect(contractSentence({ ...contract, suppliers: [] })).toBeNull();
+  });
+
+  it("more than one supplier: hired in a consortium", () => {
     expect(
       contractSentence({ ...contract, suppliers: [...contract.suppliers, { nif: "500000013", name: "Informática Cais Novo" }] }),
-    ).toMatch(/^Município de Vale Formoso contratou Refeições Quentes do Norte, Lda e Informática Cais Novo para /);
+    ).toMatch(/^Município de Vale Formoso contratou em consórcio Refeições Quentes do Norte, Lda e Informática Cais Novo para /);
+  });
+
+  it("how long, in words a reader would use", () => {
+    expect(durationPhrase(null)).toBeNull();
+    expect(durationPhrase(0)).toBeNull();
+    expect(durationPhrase(1)).toBe("1 dia");
+    expect(durationPhrase(30)).toBe("30 dias");
+    expect(durationPhrase(181)).toBe("cerca de 6 meses");
+    // A few days either side of whole years: the year.
+    expect(durationPhrase(364)).toBe("1 ano");
+    expect(durationPhrase(365)).toBe("1 ano");
+    expect(durationPhrase(366)).toBe("1 ano");
+    expect(durationPhrase(1096)).toBe("3 anos");
+    // Between one and two years: months, or a year and a half.
+    expect(durationPhrase(400)).toBe("cerca de 13 meses");
+    expect(durationPhrase(540)).toBe("cerca de 1 ano e meio");
+    expect(durationPhrase(1000)).toBe("cerca de 3 anos");
   });
 
   it("a value per year only for contracts longer than a year", () => {
@@ -280,24 +399,81 @@ describe("a contract in plain words (the contract page)", () => {
   });
 });
 
-describe("similar contracts: the same CPV, from other bodies (GET /contracts?cpv=)", () => {
-  it("up to 5, never this contract or one of the same body", async () => {
-    const page = await getContracts({ limit: 50 });
-    const meals = page.items.find((item) => item.cpv?.code === "55524000-9")!;
-    const similar = await getSimilarContracts(meals);
-    expect(similar.length).toBeGreaterThan(0);
-    expect(similar.length).toBeLessThanOrEqual(5);
-    for (const item of similar) {
-      expect(item.id).not.toBe(meals.id);
-      expect(item.cpv?.code.slice(0, 2)).toBe("55");
-      expect(item.entities.some((party) => meals.entities.some((own) => own.nif === party.nif))).toBe(false);
-    }
+describe("similar contracts: the same kind of purchase and a similar value (GET /contracts?cpv=)", () => {
+  const item = (id: string, price: number | null, buyer: string, publishedAt = "2026-10-01", cpv = "72000000-5") => ({
+    ...raw,
+    id,
+    price,
+    publishedAt,
+    entities: [{ nif: buyer, name: "Entidade" }],
+    cpv: { code: cpv, description: null },
+  });
+  const own = mapContractSummary(item("1", 100_000, "600000001"));
+  const answer = (byCpv: Record<string, ReturnType<typeof item>[]>) =>
+    server.use(
+      http.get(`${API}/contracts`, ({ request }) => {
+        const cpv = new URL(request.url).searchParams.get("cpv")!;
+        return HttpResponse.json({ items: byCpv[cpv] ?? [], nextCursor: null });
+      }),
+    );
+
+  it("the closest in value first (0.25× to 4×), then the newest; never itself; at most 2 from the same buyer", async () => {
+    answer({
+      "72000000-5": [
+        item("1", 100_000, "600000001"),
+        item("2", 9_000, "600000002"),
+        item("3", 110_000, "600000002"),
+        item("4", 95_000, "600000001"),
+        item("5", 90_000, "600000001"),
+        item("6", 300_000, "600000003"),
+        item("7", 110_000, "600000003", "2026-11-01"),
+        item("8", 100_500, "600000001"),
+      ],
+    });
+    const similar = await getSimilarContracts(own);
+    expect(similar.value).toBe("similar");
+    expect(similar.scope).toBe("code");
+    // 9 000 € is under a quarter: out. Of the same buyer (4, 5, 8) only the 2 closest.
+    expect(similar.items.map((contract) => contract.id)).toEqual(["8", "4", "7", "3", "6"]);
+  });
+
+  it("too few with the same code: the same division too, said to be the same category", async () => {
+    answer({ "72000000-5": [item("2", 120_000, "600000002")], "72": [item("3", 80_000, "600000003", "2026-10-01", "72500000-0")] });
+    const similar = await getSimilarContracts(own);
+    expect(similar.items.map((contract) => contract.id)).toEqual(["2", "3"]);
+    expect(similar.scope).toBe("division");
+  });
+
+  it("nothing of a similar value: the closest ones, said not to be similar", async () => {
+    answer({ "72000000-5": [item("2", 5_000, "600000002"), item("3", 1_000_000, "600000003")] });
+    const similar = await getSimilarContracts(own);
+    expect(similar.value).toBe("closest");
+    expect(similar.items.map((contract) => contract.id)).toEqual(["3", "2"]);
+  });
+
+  it("a contract without a price: the newest of the same kind, with no claim about value", async () => {
+    answer({ "72000000-5": [item("2", 5_000, "600000002", "2026-09-01"), item("3", 1_000_000, "600000003", "2026-11-01")] });
+    const similar = await getSimilarContracts({ ...own, price: null });
+    expect(similar.value).toBe("unknown");
+    expect(similar.items.map((contract) => contract.id)).toEqual(["3", "2"]);
+  });
+
+  it("asks only for the last 3 years, 50 at a time", async () => {
+    let asked: URLSearchParams | null = null;
+    server.use(
+      http.get(`${API}/contracts`, ({ request }) => {
+        asked ??= new URL(request.url).searchParams;
+        return HttpResponse.json({ items: [], nextCursor: null });
+      }),
+    );
+    await getSimilarContracts(own);
+    expect(asked!.get("limit")).toBe("50");
+    expect(asked!.get("from")).toMatch(new RegExp(`^${new Date().getFullYear() - 3}-\\d{2}-\\d{2}$`));
   });
 
   it("none without a CPV, and none when the API fails", async () => {
-    const page = await getContracts({ limit: 50 });
-    expect(await getSimilarContracts({ ...page.items[0]!, cpv: null })).toEqual([]);
+    expect((await getSimilarContracts({ ...own, cpv: null })).items).toEqual([]);
     server.use(http.get(`${API}/contracts`, () => HttpResponse.json({}, { status: 500 })));
-    expect(await getSimilarContracts({ ...page.items[0]!, cpv: { code: "55524000-9", description: null } })).toEqual([]);
+    expect((await getSimilarContracts(own)).items).toEqual([]);
   });
 });

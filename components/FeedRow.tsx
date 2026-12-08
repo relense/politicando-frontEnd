@@ -3,7 +3,7 @@ import { ArticleKindLabel } from "@/components/ArticleKind";
 import type { ArticleKind } from "@/lib/types";
 import type { ReactNode } from "react";
 import { storyPhoto, storyPath, type Story } from "@/lib/api/stories";
-import { excerpt, formatCardWhen, formatDateTime, formatNumber } from "@/lib/format";
+import { formatCardWhen, formatDateTime, formatNumber } from "@/lib/format";
 import { partyPath } from "@/lib/parties";
 import type { Article, ArticleParty } from "@/lib/types";
 import { ArticleImage } from "./ArticleImage";
@@ -145,7 +145,7 @@ export function StoryRow({ story, why }: { story: Story; why: string }) {
     <Row
       path={storyPath(story)}
       title={story.title}
-      text={story.excerpt ? excerpt(story.excerpt) : ""}
+      text={story.excerpt ?? ""}
       imageUrl={storyPhoto(story)?.url ?? null}
       source={lead.source}
       sourceDomain={lead.sourceDomain}
@@ -199,7 +199,7 @@ export function ArticleRow({ article, why }: { article: Article; why: string }) 
     <Row
       path={`/article/${article.id}`}
       title={article.title}
-      text={excerpt(article.excerpt)}
+      text={article.excerpt}
       imageUrl={article.imageUrl}
       source={article.source}
       sourceDomain={article.sourceDomain}

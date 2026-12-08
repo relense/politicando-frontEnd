@@ -1,7 +1,7 @@
 import { decode } from "he";
 import { z } from "zod";
 import type { Article, ArticleKind, PersonMention } from "@/lib/types";
-import { formatRelative, lisbonDay, lisbonDayFrom } from "@/lib/format";
+import { formatRelative, lisbonDay, lisbonDayFrom, newsExcerpt } from "@/lib/format";
 import { sourceName } from "@/lib/sources";
 import { cached, idBatches, request, searchOf } from "./client";
 import { mapArticle, safeHttpUrl } from "./mappers";
@@ -168,7 +168,7 @@ function mapStory(api: z.infer<typeof storySchema>): Story {
     mergedFrom: api.mergedFrom.filter((id) => id !== api.id),
     kind: api.kind ?? null,
     title: decode(api.title),
-    excerpt: api.excerpt ? decode(api.excerpt) : null,
+    excerpt: api.excerpt ? newsExcerpt(decode(api.excerpt)) : null,
     imageUrl: safeHttpUrl(api.imageUrl),
     firstPublishedAt: api.firstPublishedAt,
     lastPublishedAt: api.lastPublishedAt,

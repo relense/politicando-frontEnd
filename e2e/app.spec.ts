@@ -277,6 +277,8 @@ test("article page shows the excerpt and links to the original", async ({ page }
   await expect(link).toHaveAttribute("href", "https://example.com/noticia/100");
   await expect(link).toHaveAttribute("target", "_blank");
   await expect(page.getByText(/^Este é o texto de exemplo da notícia 100\./)).toContainText("…");
+  // Only a teaser of the outlet's text: the article stays theirs.
+  expect((await page.getByText(/^Este é o texto de exemplo da notícia 100\./).textContent())!.length).toBeLessThanOrEqual(150);
   await expect(page.locator("article time").first()).toContainText(/^[A-ZÁÉ][a-zçá-]+(-feira)?, \d+ de /);
   await expect(page.getByRole("button", { name: "Copiar ligação" })).toBeVisible();
   // The people it names who have a page here, each linked to it.

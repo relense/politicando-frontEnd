@@ -3,18 +3,18 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { cache } from "react";
-import { ContractList, ContractsSource, PartyName, ProcedureBadge } from "@/components/ContractViews";
+import { ConsortiumBadge, ContractList, ContractsSource, PartyName, ProcedureBadge } from "@/components/ContractViews";
 import { ApiError } from "@/lib/api/client";
 import {
   contractSentence,
   formatEuros,
-  formatEurosShort,
+  formatEurosDetail,
   getContract,
   getSimilarContracts,
   isContractId,
   perYear,
 } from "@/lib/api/contracts";
-import { cpvCategory, OTHER } from "@/lib/cpvCategories";
+import { cpvCategory } from "@/lib/cpvCategories";
 import { formatLongDate, formatNumber } from "@/lib/format";
 
 type Props = { params: Promise<{ id: string }> };
@@ -97,7 +97,7 @@ export default async function ContractPage({ params }: Props) {
           {contract.price !== null && <span className="ml-2 font-mono text-sm font-normal text-muted">sem IVA</span>}
         </p>
         {/* A contract longer than a year: the price spread evenly, said to be approximate. */}
-        {yearly !== null && <p className="mt-1 font-mono text-sm text-muted">≈ {formatEurosShort(yearly)}/ano (valor aproximado)</p>}
+        {yearly !== null && <p className="mt-1 font-mono text-sm text-muted">≈ {formatEurosDetail(yearly)}/ano (valor aproximado)</p>}
         {contract.baseUrl && (
           <a
             href={contract.baseUrl}
@@ -139,6 +139,11 @@ export default async function ContractPage({ params }: Props) {
                 ))}
           </Row>
           <Row label="Adjudicado a">
+            {contract.suppliers.length > 1 && (
+              <span className="mb-1 block">
+                <ConsortiumBadge />
+              </span>
+            )}
             {contract.suppliers.length === 0
               ? "Não publicado"
               : contract.suppliers.map((party, index) => (
@@ -146,6 +151,12 @@ export default async function ContractPage({ params }: Props) {
                     <PartyName party={party} />
                   </span>
                 ))}
+            {contract.suppliers.length > 1 && (
+              <span className="mt-1 block text-sm text-muted">
+                Contrato adjudicado a mais do que uma empresa. O BASE não publica a divisão do valor; nas páginas de cada empresa conta o
+                valor total.
+              </span>
+            )}
           </Row>
           <Row label="Preço contratual">{contract.price === null ? "Não publicado" : formatEuros(contract.price)}</Row>
           {contract.basePrice !== null && <Row label="Preço base">{formatEuros(contract.basePrice)} (o máximo que podia custar)</Row>}
@@ -162,7 +173,8 @@ export default async function ContractPage({ params }: Props) {
           {contract.centralized && <Row label="Compra centralizada">Feita através de uma central de compras</Row>}
           {contract.cpv && (
             <Row label="Categoria (CPV)">
-              {category && category !== OTHER && <span className="block font-bold">{category}</span>}
+              {/* The plain category first, "Outros" too; the code and its official description as published. */}
+              {category && <span className="block font-bold">{category}</span>}
               {contract.cpv.description ?? "—"} <span className="font-mono text-xs text-muted">{contract.cpv.code}</span>
             </Row>
           )}
@@ -195,14 +207,20 @@ export default async function ContractPage({ params }: Props) {
         </dl>
       </section>
 
-      {similar.length > 0 && (
+      {similar.items.length > 0 && (
         <section aria-labelledby="parecidos" className="mt-10">
           <h2 id="parecidos" className="text-xl font-bold">
             Contratos parecidos
           </h2>
-          <p className="mt-1 text-sm text-muted">Da mesma categoria (CPV), feitos por outras entidades.</p>
+          <p className="mt-1 text-sm text-muted">
+            {similar.scope === "code" ? "Mesmo tipo de compra" : "Mesma categoria"}
+            {similar.value === "similar" ? " e valor semelhante." : "."}
+          </p>
+          {similar.value === "closest" && (
+            <p className="mt-1 text-sm">Não há contratos de valor semelhante com este código. Estes são os mais próximos.</p>
+          )}
           <div className="mt-4">
-            <ContractList contracts={similar} label="Contratos parecidos" />
+            <ContractList contracts={similar.items} label="Contratos parecidos" />
           </div>
         </section>
       )}
