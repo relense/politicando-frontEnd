@@ -73,13 +73,10 @@ export function deputySummary(
   );
   const { total, approved } = deputy.initiatives;
   if (total > 0) sentences.push(`Nesta legislatura assina ${plural(total, "iniciativa", "iniciativas")}, ${approved} aprovadas.`);
-  const counted = votes ? votes.favor + votes.against + votes.abstention : 0;
-  if (votes && counted > 0) {
-    sentences.push(
-      votes.brokeRanks > 0
-        ? `Em ${plural(counted, "votação registada", "votações registadas")}, votou ${plural(votes.brokeRanks, "vez", "vezes")} diferente da bancada.`
-        : `Em ${plural(counted, "votação registada", "votações registadas")}, nunca votou diferente da bancada.`,
-    );
+  // Most votes are recorded by group, and a deputy's vote is assumed from it, so "never against the group" can't be known:
+  // only the times the record names the deputy are counted, and none says nothing.
+  if (votes && votes.brokeRanks > 0) {
+    sentences.push(`Votou ${plural(votes.brokeRanks, "vez", "vezes")} diferente da bancada, nas votações com registo individual.`);
   }
 
   const known = government?.title ?? leader ?? deputy.role ?? null;
