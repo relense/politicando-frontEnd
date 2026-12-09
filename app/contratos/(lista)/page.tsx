@@ -154,8 +154,9 @@ export default async function ContractsPage({ searchParams }: Props) {
         </h2>
         <div className="grid gap-3 sm:grid-cols-3">
           <div className="rounded-2xl border border-line p-5">
-            <p className="font-mono text-[11px] uppercase tracking-widest text-muted">Contratos publicados</p>
-            <CountUp value={direct.allCount} className="mt-2 block text-3xl font-bold leading-none tabular-nums sm:text-4xl" />
+            <p className="font-mono text-[11px] uppercase tracking-widest text-muted">Contratos publicados</p>{" "}
+            <CountUp value={direct.allCount} className="mt-2 block text-3xl font-bold leading-none sm:text-4xl" />
+            <Sep />
             <p className="mt-2 font-mono text-[11px] text-muted">
               {formatEurosShort(direct.allTotal)}
               {since ? ` desde ${since}` : ""}
@@ -170,8 +171,8 @@ export default async function ContractsPage({ searchParams }: Props) {
           >
             <p className="font-mono text-[11px] uppercase tracking-widest" style={{ color: COMPETITION_COLOR.limited }}>
               Ajustes diretos
-            </p>
-            <CountUp value={direct.count} className="mt-2 block text-3xl font-bold leading-none tabular-nums sm:text-4xl" />
+            </p>{" "}
+            <CountUp value={direct.count} className="mt-2 block text-3xl font-bold leading-none sm:text-4xl" />{" "}
             {/* Direct awards, the simplified ones included: the same words the entity pages use for the same number. */}
             <p className="mt-2 font-mono text-[11px] text-muted">
               contratos por ajuste direto · {formatPercent(direct.countShare)}
@@ -179,17 +180,21 @@ export default async function ContractsPage({ searchParams }: Props) {
             </p>
           </div>
           <div className="rounded-2xl border border-[color:var(--stage-debate)]/50 bg-[color-mix(in_srgb,var(--marker)_14%,transparent)] p-5">
-            <p className="font-mono text-[11px] uppercase tracking-widest text-[color:var(--stage-debate)]">Em ajustes diretos</p>
+            <p className="font-mono text-[11px] uppercase tracking-widest text-[color:var(--stage-debate)]">Em ajustes diretos</p>{" "}
             <p className="mt-2 flex items-baseline gap-2">
-              <CountUp value={direct.total} divisor={scale.divisor} className="text-3xl font-bold leading-none tabular-nums sm:text-4xl" />
+              <CountUp value={direct.total} divisor={scale.divisor} className="text-3xl font-bold leading-none sm:text-4xl" />{" "}
               <span className="font-mono text-sm font-bold">{scale.unit}</span>
-            </p>
+            </p>{" "}
             <p className="mt-2 font-mono text-[11px] text-muted">
               sem IVA · {formatPercent(direct.totalShare)} do dinheiro
               {since ? ` desde ${since}` : ""}
             </p>
           </div>
         </div>
+        {/* One way of saying it: the cards count both kinds of direct award; the list below shows them apart. */}
+        <p className="mt-2 font-mono text-[11px] text-muted">
+          Os ajustes diretos incluem o ajuste direto simplificado, que na lista por procedimento aparece em separado.
+        </p>
 
         <div className="mt-3 grid gap-5 rounded-2xl border border-line p-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:items-center">
           <div>
@@ -276,7 +281,7 @@ export default async function ContractsPage({ searchParams }: Props) {
                   className={`grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 py-3 sm:grid-cols-[minmax(0,1fr)_5.5rem_7rem] ${highlight ? "-mx-3 rounded-lg px-3" : ""}`}
                   style={highlight ? { backgroundColor: `color-mix(in srgb, ${COMPETITION_COLOR.limited} 8%, transparent)` } : undefined}
                 >
-                  <div className="min-w-0">
+                  <div className="col-start-1 row-span-2 row-start-1 min-w-0 sm:row-span-1">
                     <h3 className="text-sm font-bold">
                       {item.label}{" "}
                       <span className="font-mono text-[11px] font-normal text-muted">
@@ -293,20 +298,18 @@ export default async function ContractsPage({ searchParams }: Props) {
                       />
                     </div>
                   </div>
-                  <span className="hidden text-right font-mono text-xs tabular-nums text-muted sm:block">
+                  {/* The count once: its own column on a computer, under the value on a phone (placed by the grid). */}
+                  <span className="col-start-2 row-start-2 text-right font-mono text-[11px] tabular-nums text-muted sm:row-start-1 sm:text-xs">
                     <Sep />
                     {formatNumber(item.count)}
-                    <span className="sr-only"> contratos</span>
+                    <span className="sm:sr-only"> contratos</span>
                   </span>
-                  <span className="whitespace-nowrap text-right font-mono text-sm font-bold tabular-nums">
+                  <span className="col-start-2 row-start-1 whitespace-nowrap text-right font-mono text-sm font-bold tabular-nums sm:col-start-3">
                     <Sep />
                     {formatEurosCompact(item.total)}
-                    <span className="block text-[11px] font-normal text-muted sm:hidden">
-                      <Sep />
-                      {formatNumber(item.count)} contratos
-                    </span>
                   </span>
                   {/* Under the name on a computer; across the whole row on a phone, where the columns leave it too narrow. */}
+                  {item.plain && <Sep />}
                   {item.plain && (
                     <p className={`col-span-full mt-2 text-xs leading-relaxed sm:col-span-1 ${highlight ? "" : "text-muted"}`}>
                       {item.plain}

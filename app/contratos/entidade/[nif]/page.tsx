@@ -120,21 +120,22 @@ function Side({ shown, side, national }: { shown: SideKey; side: ContractSide; n
         </h3>
         <p className="mt-1 max-w-2xl leading-relaxed">{partySummary(side, shown, national).join(" ")}</p>
       </section>
+      {/* Spaces between a figure's parts, so its text reads "Contratos 1 089 2012–2026", not glued. */}
       <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
         <div>
-          <dt className="font-mono text-xs text-muted">Contratos</dt>
-          <dd className="text-2xl font-bold tabular-nums">{formatNumber(side.count)}</dd>
+          <dt className="font-mono text-xs text-muted">Contratos</dt>{" "}
+          <dd className="text-2xl font-bold tabular-nums">{formatNumber(side.count)}</dd>{" "}
           {years && (
             <dd className="font-mono text-xs text-muted">{years.first === years.last ? years.first : `${years.first}–${years.last}`}</dd>
-          )}
+          )}{" "}
         </div>
         <div>
           <dt className="font-mono text-xs text-muted">
             <Term term="valor contratado" explain={VALOR_CONTRATADO}>
               Valor contratado
             </Term>
-          </dt>
-          <dd className="text-2xl font-bold tabular-nums">{formatEurosDetail(side.total)}</dd>
+          </dt>{" "}
+          <dd className="text-2xl font-bold tabular-nums">{formatEurosDetail(side.total)}</dd>{" "}
         </div>
         <div className="col-span-2 sm:col-span-1">
           <dt className="font-mono text-xs text-muted">
@@ -145,30 +146,30 @@ function Side({ shown, side, national }: { shown: SideKey; side: ContractSide; n
             ) : (
               "Por ajuste direto"
             )}
-          </dt>
-          <dd className="text-2xl font-bold tabular-nums">{formatNumber(side.directAwards)}</dd>
+          </dt>{" "}
+          <dd className="text-2xl font-bold tabular-nums">{formatNumber(side.directAwards)}</dd>{" "}
           <dd className="font-mono text-xs text-muted">
             {percentOf(side.directAwards, side.count)} dos contratos
             {side.directAwardTotal !== null &&
               ` · ${formatEurosDetail(side.directAwardTotal)} (${percentOf(side.directAwardTotal, side.total) ?? "0,0%"} do valor)`}
-          </dd>
+          </dd>{" "}
           {/* The card counts both kinds; "Como ganhou" lists them apart. */}
           {side.byProcedure.some((item) => item.kind === "direct_award_simplified") && (
             <dd className="font-mono text-xs text-muted">Inclui ajuste direto simplificado.</dd>
-          )}
+          )}{" "}
           {national && (
             <dd className="mt-1 font-mono text-xs text-muted">
               Média nacional de ajustes diretos: {percentOf(national.countShare, 100)} dos contratos · {percentOf(national.totalShare, 100)}{" "}
               do valor
             </dd>
-          )}
+          )}{" "}
         </div>
       </dl>
       {/* The overview's wider group, the same procedures on both sides. */}
       {limited && side.count > 0 && (
         <p className="mt-3 text-sm">
           <span className="font-bold">Pouca ou nenhuma concorrência</span> (ajuste direto, simplificado ou consulta prévia):{" "}
-          {shares(limited.count, limited.total, side)}.
+          {shares(limited.count, limited.total, side)}.{" "}
           {national && (
             <span className="block font-mono text-xs text-muted">
               Média nacional: {formatPercent(national.limited.totalShare)} do valor · {formatPercent(national.limited.countShare)} dos

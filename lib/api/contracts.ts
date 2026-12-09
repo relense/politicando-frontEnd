@@ -1,8 +1,8 @@
 import { z } from "zod";
-import { cached, daily, hourly, request, searchOf } from "./client";
-import { formatPercent } from "@/lib/format";
+import { ApiError, cached, daily, hourly, request, searchOf } from "./client";
+import { formatNumber, formatPercent } from "@/lib/format";
 import { safeHttpUrl } from "./mappers";
-import { displayName, isPersonNif } from "@/lib/partyNames";
+import { displayName, isPersonNif, tidyName } from "@/lib/partyNames";
 
 /*
  * Public contracts from Portal BASE (IMPIC's open data). Amounts are euros without VAT, as BASE publishes them, and
@@ -271,11 +271,11 @@ export async function getContracts(query: ContractQuery = {}): Promise<ContractP
   return { items: result.items.map(mapContractSummary), nextCursor: result.nextCursor ?? null };
 }
 
-/** How a contract's similar ones were found: the same code or only the same division, and how close in value. */
+/** How a contract's similar ones were found: how broad a category was needed, and how close in value. */
 export type SimilarContracts = {
   items: ContractSummary[];
-  /** "code": the same full CPV; "division": the same first 2 digits were needed too (a broader category). */
-  scope: "code" | "division";
+  /** "code": the same full CPV; "category": its first 5 digits; "division": its first 2 (the broadest). */
+  scope: "code" | "category" | "division";
   /** "similar": within 0.25× to 4× its price; "closest": none was, these are the nearest; "unknown": it has no price. */
   value: "similar" | "closest" | "unknown";
 };
@@ -285,25 +285,14 @@ const SIMILAR = 5;
 const VALUE_WINDOW = 4;
 /** At most this many from the contract's own buyer. */
 const SAME_BUYER = 2;
+/** Enough nearest ones from the API to still have 5 after dropping the contract itself and capping its own buyer. */
+const CLOSEST_LIMIT = 20;
+const BROADER = { code: 1, category: 2, division: 3 } as const;
 
 const newest = (item: ContractSummary) => item.publishedAt ?? item.signedAt ?? "";
 
-/**
- * "Contratos parecidos", until the API can sort by closeness (asked of the backend: `sort=closest&price=`): the 50
- * newest of the last 3 years with the same main CPV, then its division when too few are of a similar value. Ranked by
- * how close the price is (the ratio, so 2× and ½ are as far), then the newest; never itself, at most 2 from the same
- * buyer. When none is of a similar value, the closest ones, and the page says so. Kept a day like the contract page.
- */
-export async function getSimilarContracts(contract: ContractSummary): Promise<SimilarContracts> {
-  if (!contract.cpv) return { items: [], scope: "code", value: contract.price === null ? "unknown" : "similar" };
-  const since = new Date();
-  since.setFullYear(since.getFullYear() - 3);
-  const from = since.toISOString().slice(0, 10);
-  const ask = (cpv: string) =>
-    request(`/contracts${searchOf({ cpv, from, limit: 50 })}`, pageSchema, daily)
-      .then((page) => page.items.map(mapContractSummary).filter((item) => item.id !== contract.id))
-      .catch(() => [] as ContractSummary[]);
-
+/** Distance in value (a ratio, so 2× and ½ are as far), the window test, and the pick: nearest, then newest, own buyer capped. */
+function similarRanking(contract: ContractSummary) {
   const price = contract.price;
   const distance = (item: ContractSummary) =>
     price === null ? 0 : item.price === null || item.price <= 0 || price <= 0 ? Infinity : Math.abs(Math.log(item.price / price));
@@ -312,21 +301,91 @@ export async function getSimilarContracts(contract: ContractSummary): Promise<Si
   const pick = (items: ContractSummary[]) => {
     const ranked = [...items].sort((a, b) => distance(a) - distance(b) || newest(b).localeCompare(newest(a)));
     let fromOwn = 0;
-    return ranked.filter((item) => {
-      if (!item.entities.some((party) => party.nif && own.has(party.nif))) return true;
-      return ++fromOwn <= SAME_BUYER;
-    });
+    return ranked
+      .filter((item) => {
+        if (!item.entities.some((party) => party.nif && own.has(party.nif))) return true;
+        return ++fromOwn <= SAME_BUYER;
+      })
+      .slice(0, SIMILAR);
   };
+  return { similar, pick };
+}
 
-  const byCode = await ask(contract.cpv.code);
+/**
+ * "Contratos parecidos": the nearest in value from the API (`sort=closest&price=`), over the last 3 years, with the
+ * same full CPV, then its 5-digit category, then its division, until 5 are of a similar value. Never itself, at most 2
+ * from the same buyer. When none is of a similar value, the nearest ones, and the page says so. A contract without a
+ * price, or an API that doesn't sort by closeness yet (400), gets the newest with the same code ranked here instead.
+ * Kept a day like the contract page.
+ */
+export async function getSimilarContracts(contract: ContractSummary): Promise<SimilarContracts> {
+  if (!contract.cpv) return { items: [], scope: "code", value: contract.price === null ? "unknown" : "similar" };
+  const since = new Date();
+  since.setFullYear(since.getFullYear() - 3);
+  const from = since.toISOString().slice(0, 10);
+  if (contract.price !== null && contract.price > 0) {
+    const nearest = await closestFromApi(contract, contract.cpv.code, contract.price, from);
+    if (nearest) return nearest;
+  }
+  return similarFromNewest(contract, contract.cpv.code, from);
+}
+
+async function closestFromApi(contract: ContractSummary, code: string, price: number, from: string): Promise<SimilarContracts | null> {
+  const { similar, pick } = similarRanking(contract);
+  const scopes = [
+    ["code", code],
+    ["category", code.slice(0, 5)],
+    ["division", code.slice(0, 2)],
+  ] as const;
+  const scopeOf = new Map<string, SimilarContracts["scope"]>();
+  const candidates: ContractSummary[] = [];
+  for (const [scope, cpv] of scopes) {
+    let items: ContractSummary[];
+    try {
+      const page = await request(`/contracts${searchOf({ cpv, sort: "closest", price, from, limit: CLOSEST_LIMIT })}`, pageSchema, daily);
+      items = page.items.map(mapContractSummary);
+    } catch (error) {
+      // An API without `sort=closest` (or a 5-digit cpv) yet: the page ranks the newest itself.
+      if (error instanceof ApiError && error.status === 400) return scope === "code" ? null : finish();
+      items = [];
+    }
+    for (const item of items) {
+      if (item.id === contract.id || scopeOf.has(item.id)) continue;
+      scopeOf.set(item.id, scope);
+      candidates.push(item);
+    }
+    if (pick(candidates.filter(similar)).length >= SIMILAR) break;
+  }
+  return finish();
+
+  function finish(): SimilarContracts {
+    const close = pick(candidates.filter(similar));
+    // Nothing of a similar value: the nearest ones, never presented as similar.
+    const items = close.length > 0 ? close : pick(candidates);
+    const scope = items.reduce<SimilarContracts["scope"]>((broadest, item) => {
+      const own = scopeOf.get(item.id) ?? "code";
+      return BROADER[own] > BROADER[broadest] ? own : broadest;
+    }, "code");
+    return { items, scope, value: close.length > 0 ? "similar" : "closest" };
+  }
+}
+
+/** The way before `sort=closest`: the 50 newest with the same code, then its division when too few are of a similar value. */
+async function similarFromNewest(contract: ContractSummary, code: string, from: string): Promise<SimilarContracts> {
+  const { similar, pick } = similarRanking(contract);
+  const price = contract.price;
+  const ask = (cpv: string) =>
+    request(`/contracts${searchOf({ cpv, from, limit: 50 })}`, pageSchema, daily)
+      .then((page) => page.items.map(mapContractSummary).filter((item) => item.id !== contract.id))
+      .catch(() => [] as ContractSummary[]);
+  const byCode = await ask(code);
   const fromCode = new Set(byCode.map((item) => item.id));
   const candidates =
     byCode.filter(similar).length >= SIMILAR
       ? byCode
-      : [...byCode, ...(await ask(contract.cpv.code.slice(0, 2))).filter((item) => !fromCode.has(item.id))];
-  const close = pick(candidates.filter(similar)).slice(0, SIMILAR);
-  // Nothing of a similar value: the nearest ones, never presented as similar.
-  const items = close.length > 0 || price === null ? close : pick(candidates).slice(0, SIMILAR);
+      : [...byCode, ...(await ask(code.slice(0, 2))).filter((item) => !fromCode.has(item.id))];
+  const close = pick(candidates.filter(similar));
+  const items = close.length > 0 || price === null ? close : pick(candidates);
   return {
     items,
     scope: items.some((item) => !fromCode.has(item.id)) ? "division" : "code",
@@ -367,7 +426,8 @@ export async function getContractParty(nif: string): Promise<ContractPartyDetail
   return {
     ...result,
     name: displayName(result.name, { person: result.person ?? false }),
-    rawName: result.name,
+    // As published, only tidied: an embedded NIF never shows, not even in «Nome no BASE».
+    rawName: tidyName(result.name),
     person: result.person ?? false,
     asEntity: side(result.asEntity),
     asSupplier: side(result.asSupplier),
@@ -382,10 +442,11 @@ export async function getPlaceName(key: string): Promise<string> {
 
 // ---- Helpers -------------------------------------------------------------------------------------------------
 
-const exactEuros = new Intl.NumberFormat("pt-PT", { style: "currency", currency: "EUR" });
-const wholeEuros = new Intl.NumberFormat("pt-PT", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
-const oneDecimal = new Intl.NumberFormat("pt-PT", { maximumFractionDigits: 1 });
-const twoDecimals = new Intl.NumberFormat("pt-PT", { maximumFractionDigits: 2 });
+// Thousands always grouped, 4-digit numbers too ("8 928 €"), the same rule as formatNumber across the site.
+const exactEuros = new Intl.NumberFormat("pt-PT", { style: "currency", currency: "EUR", useGrouping: "always" });
+const wholeEuros = new Intl.NumberFormat("pt-PT", { style: "currency", currency: "EUR", maximumFractionDigits: 0, useGrouping: "always" });
+const oneDecimal = new Intl.NumberFormat("pt-PT", { maximumFractionDigits: 1, useGrouping: "always" });
+const twoDecimals = new Intl.NumberFormat("pt-PT", { maximumFractionDigits: 2, useGrouping: "always" });
 
 /** "906 352,76 €". */
 export const formatEuros = (value: number) => exactEuros.format(value);
@@ -417,9 +478,8 @@ export function eurosScale(value: number): { divisor: number; unit: string } {
   return { divisor: 1, unit: "euros" };
 }
 
-/** "1 contrato", "2 093 contratos". */
-export const contractsLabel = (count: number) =>
-  `${new Intl.NumberFormat("pt-PT").format(count)} ${count === 1 ? "contrato" : "contratos"}`;
+/** "1 contrato", "1 194 contratos". */
+export const contractsLabel = (count: number) => `${formatNumber(count)} ${count === 1 ? "contrato" : "contratos"}`;
 
 /** A part of a whole as a percentage, 0 when the whole is empty. */
 export const share = (part: number, whole: number) => (whole > 0 ? (part / whole) * 100 : 0);

@@ -35,21 +35,24 @@ export function Term({ children, term, explain }: { children: ReactNode; term: s
       <button
         type="button"
         aria-expanded={open}
-        aria-controls={id}
+        aria-controls={open ? id : undefined}
         aria-label={`O que é ${term}?`}
         onClick={() => setOpen((value) => !value)}
         className="ml-1 inline-flex size-6 items-center justify-center rounded-full border border-line align-middle font-mono text-[11px] font-bold normal-case tracking-normal text-muted hover:bg-surface hover:text-ink"
+        // The "?" drawn by CSS: the button's name is its aria-label, and the page's text doesn't read "Valor contratado?".
       >
-        ?
+        <span aria-hidden="true" className="before:content-['?']" />
       </button>
-      <span
-        id={id}
-        role="note"
-        hidden={!open}
-        className="mt-1 block max-w-xs rounded-lg border border-line bg-paper p-2 text-left font-sans text-xs font-normal normal-case leading-relaxed tracking-normal text-ink"
-      >
-        {explain}
-      </span>
+      {/* In the page only while open, so its text isn't part of the page's text when closed. */}
+      {open && (
+        <span
+          id={id}
+          role="note"
+          className="mt-1 block max-w-xs rounded-lg border border-line bg-paper p-2 text-left font-sans text-xs font-normal normal-case leading-relaxed tracking-normal text-ink"
+        >
+          {explain}
+        </span>
+      )}
     </span>
   );
 }

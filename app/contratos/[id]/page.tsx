@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { cache } from "react";
-import { ConsortiumBadge, ContractList, ContractsSource, PartyName, ProcedureBadge } from "@/components/ContractViews";
+import { ConsortiumBadge, ContractList, Sep, ContractsSource, PartyName, ProcedureBadge } from "@/components/ContractViews";
 import { ApiError } from "@/lib/api/client";
 import {
   contractSentence,
@@ -93,7 +93,7 @@ export default async function ContractPage({ params }: Props) {
         {sentence && <p className="mt-3 max-w-3xl text-lg leading-relaxed">{sentence}</p>}
         {contract.description && <p className="mt-3 leading-relaxed">{contract.description}</p>}
         <p className="mt-4 text-3xl font-bold tabular-nums">
-          {contract.price === null ? "Preço não publicado" : formatEuros(contract.price)}
+          {contract.price === null ? "Preço não publicado" : formatEuros(contract.price)}{" "}
           {contract.price !== null && <span className="ml-2 font-mono text-sm font-normal text-muted">sem IVA</span>}
         </p>
         {/* A contract longer than a year: the price spread evenly, said to be approximate. */}
@@ -174,7 +174,12 @@ export default async function ContractPage({ params }: Props) {
           {contract.cpv && (
             <Row label="Categoria (CPV)">
               {/* The plain category first, "Outros" too; the code and its official description as published. */}
-              {category && <span className="block font-bold">{category}</span>}
+              {category && (
+                <>
+                  <span className="block font-bold">{category}</span>
+                  <Sep />
+                </>
+              )}
               {contract.cpv.description ?? "—"} <span className="font-mono text-xs text-muted">{contract.cpv.code}</span>
             </Row>
           )}

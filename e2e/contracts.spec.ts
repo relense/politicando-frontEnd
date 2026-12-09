@@ -1,6 +1,9 @@
 import { expect, type Locator, test } from "@playwright/test";
 import { noSeriousA11yIssues } from "./helpers";
 
+/** What a copy, a text-only view or a search snippet gets: the element's text, spaces made plain. */
+const textOf = async (locator: Locator) => ((await locator.textContent()) ?? "").replace(/\s+/g, " ").trim();
+
 test("contracts page: counter, procedures, rankings, search and more", async ({ page }) => {
   await page.goto("/contratos");
   await expect(page.getByRole("heading", { level: 1, name: "Contratos públicos" })).toBeVisible();
@@ -8,6 +11,19 @@ test("contracts page: counter, procedures, rankings, search and more", async ({ 
   await expect(counter).toContainText(/contratos por ajuste direto · [\d,]+% desde \d{4}/);
   await expect(counter).not.toContainText("sem concorrência aberta");
   await expect(page.getByRole("list", { name: "Procedimentos" }).getByRole("listitem")).toHaveCount(6);
+  // Each value once in the page's text, its parts apart: no "1 371 8951 371 895", no count twice, no "1 1".
+  expect(await textOf(counter.locator(":scope > div > div").nth(1))).toMatch(
+    /^Ajustes diretos \d{1,3}( \d{3})* contratos por ajuste direto · [\d,]+% desde \d{4}$/,
+  );
+  expect(await textOf(counter.locator(":scope > div > div").nth(2))).toMatch(
+    /^Em ajustes diretos [\d,]+ (mil milhões de euros|milhões de euros|euros) sem IVA · [\d,]+% do dinheiro desde \d{4}$/,
+  );
+  await expect(counter).toContainText("Os ajustes diretos incluem o ajuste direto simplificado");
+  const procedure = await textOf(page.getByRole("list", { name: "Procedimentos" }).getByRole("listitem").first());
+  expect(procedure).toMatch(/^.+ · [\d,]+% do dinheiro · \d{1,3}( \d{3})* contratos · [\d, ]+(mil M€|M€|€)( · .+)?$/);
+  expect(procedure.match(/\d[\d ]* contratos/g)).toHaveLength(1);
+  const ranked = await textOf(page.getByRole("tabpanel", { name: "Entidades" }).getByRole("listitem").first());
+  expect(ranked).toMatch(/^\D.* · \d{1,3}( \d{3})* contratos? · [\d, ]+(mil M€|M€|€)$/);
   // Rankings one tab at a time.
   await expect(page.getByRole("tabpanel", { name: "Entidades" })).toBeVisible();
   await page.getByRole("tab", { name: "Concelhos" }).click();
@@ -74,6 +90,9 @@ test("a contract page says it in plain words, its category, and similar contract
   await expect(page.locator("header p", { hasText: /^.+ contratou .+ para «.+», por .+ sem IVA, através de .+\.$/ })).toBeVisible();
   await expect(page.getByText(/Serviços de fornecimento de refeições para escolas/)).toBeVisible();
   await expect(page.getByText("55524000-9")).toBeVisible();
+  // The plain category and the official description apart; the price and «sem IVA» apart.
+  expect(await textOf(page.locator("dd", { hasText: "55524000-9" }))).toMatch(/^.+ · .+ 55524000-9$/);
+  expect(await textOf(page.locator("header p.text-3xl"))).toMatch(/€ sem IVA$/);
   // How long, and the price spread over the years, said to be approximate.
   await expect(page.locator("header p", { hasText: /, por 3 anos\.$/ })).toBeVisible();
   await expect(page.getByText(/^≈ .+\/ano \(valor aproximado\)$/)).toBeVisible();
@@ -129,6 +148,11 @@ test("an entity page explains its figures: summary, direct awards' value, what a
     /[\d,]+% do valor contratado foi por ajuste direto \([\d,]+% dos contratos\), (acima da|abaixo da|em linha com a) média nacional de [\d,]+% do valor\./,
   );
   await expect(page.locator("dd", { hasText: /^2025–2026$/ })).toBeVisible();
+  // A figure's parts apart in the page's text, and the glossary's closed explanation not in it.
+  expect(await textOf(page.locator("dl > div").first())).toMatch(/^Contratos \d{1,3}( \d{3})* 2025–2026$/);
+  expect(await textOf(page.locator("p", { hasText: "Pouca ou nenhuma concorrência" }))).toMatch(/dos contratos\. Média nacional: /);
+  const row = await textOf(page.getByRole("heading", { name: "Principais fornecedores" }).locator("..").getByRole("listitem").first());
+  expect(row).toMatch(/^\D.* · .+€ · \d{1,3}( \d{3})* contratos?( · .+)?$/);
   // How many by direct award, and how much of the value.
   await expect(page.getByText(/% dos contratos · .+ \([\d,]+% do valor\)/)).toBeVisible();
   await expect(page.getByText(/^Média nacional de ajustes diretos: [\d,]+% dos contratos · [\d,]+% do valor$/)).toBeVisible();
@@ -221,8 +245,11 @@ test("an entity that buys and sells: tabs, opening on the side with more value",
 
 test("a supplier without a NIF is not linked, and unknown contracts and NIFs are 404s", async ({ page }) => {
   await page.goto("/contratos?tipo=todos");
-  await expect(page.getByText("Joana Exemplo").first()).toBeVisible();
+  await expect(page.getByRole("list", { name: "Contratos", exact: true }).getByText("Joana Exemplo").first()).toBeVisible();
   await expect(page.getByRole("link", { name: "Joana Exemplo" })).toHaveCount(0);
+  // A private individual keeps their row in the ranking (the API sends key "" and person: true), with no link.
+  await page.getByRole("tab", { name: "Empresas" }).click();
+  await expect(page.getByRole("tabpanel", { name: "Empresas" }).getByText("Joana Exemplo")).toBeVisible();
 
   for (const path of ["/contratos/999", "/contratos/abc", "/contratos/entidade/123456789", "/contratos/entidade/abc"]) {
     const response = await page.goto(path);
