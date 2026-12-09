@@ -179,6 +179,7 @@ export function SectionLink({
       {/* Wraps instead of overflowing: the column is narrower below 2xl. */}
       <span className="min-w-0 flex-1">
         <span className="block break-words font-mono text-sm font-bold">{item.label}</span>
+        {!compact && <span className="sr-only"> · </span>}
         {!compact && <span className="block break-words text-xs leading-snug text-muted">{item.hint}</span>}
       </span>
     </>
