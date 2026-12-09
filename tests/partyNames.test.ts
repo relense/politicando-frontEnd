@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { displayName, isPersonNif } from "@/lib/partyNames";
+import { tidyName, displayName, isPersonNif } from "@/lib/partyNames";
 
 describe("a private individual's NIF (never linked, never sent to the page)", () => {
   it("a Portuguese NIF for a person: 9 digits, a valid check digit and a 1, 2, 3 or 45 prefix", () => {
@@ -59,6 +59,17 @@ describe("names as BASE publishes them, shown for reading", () => {
     expect(displayName("RUI CAMARA SAUDE", { person: true })).toBe("Rui Camara Saude");
     // Nor acronyms: Ana, not ANA.
     expect(displayName("ANA TAP", { person: true })).toBe("Ana Tap");
+  });
+
+  it("every name, mixed case too, loses a NIF typed into it and gets tidy spacing around commas", () => {
+    expect(displayName("Novabase Digital, S.A(501774360)")).toBe("Novabase Digital, S.A");
+    expect(displayName("ESRI PT - Sistemas Informação Geográfica,SA")).toBe("ESRI PT - Sistemas Informação Geográfica, SA");
+    expect(displayName("Empresa  Exemplo ,Lda ( 123456789 )")).toBe("Empresa Exemplo, Lda");
+    // All caps: tidied, then made readable.
+    expect(displayName("EMPRESA EXEMPLO,LDA (123456789)")).toBe("Empresa Exemplo, Lda");
+    // Numbers that aren't a NIF stay.
+    expect(displayName("Lote 2 (2024)")).toBe("Lote 2 (2024)");
+    expect(tidyName("A(501774360)")).toBe("A");
   });
 
   it("hyphens and the first word", () => {

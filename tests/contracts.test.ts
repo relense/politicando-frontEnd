@@ -268,6 +268,26 @@ describe("private individuals and names in the contract data", () => {
     expect(mapContractSummary(party("512345678", "RUI", true)).suppliers[0]!.nif).toBeNull();
   });
 
+  it('the API\'s shape for a person (docs/contracts-api.md): nif "", person: true; a name, no link, no accents', async () => {
+    expect(mapContractSummary(party("", "MARIA CAMARA", true)).suppliers).toEqual([{ nif: null, name: "Maria Camara" }]);
+    server.use(
+      http.get(`${API}/contracts/stats`, () =>
+        HttpResponse.json({
+          by: "supplier",
+          items: [
+            { key: "", label: "Maria Exemplo", count: 1, total: 10, person: true },
+            { key: "", label: "Rui Exemplo", count: 1, total: 10, person: true },
+          ],
+          totals: { count: 2, total: 20 },
+        }),
+      ),
+    );
+    expect((await getContractStats("supplier")).items.map((item) => [item.key, item.label])).toEqual([
+      ["", "Maria Exemplo"],
+      ["", "Rui Exemplo"],
+    ]);
+  });
+
   it("names in capitals are shown for reading", () => {
     expect(mapContractSummary(party("512345678", "X")).entities[0]!.name).toBe("Município de Vale Formoso");
   });
@@ -295,8 +315,8 @@ describe("private individuals and names in the contract data", () => {
   });
 
   it("a private individual's page: none, even by its address", async () => {
-    const found = await getContractParty("200000017");
-    expect(found.person).toBe(true);
+    // The API answers 404 for a private individual's NIF, as if it were in no contract.
+    await expect(getContractParty("200000017")).rejects.toMatchObject({ status: 404 });
   });
 });
 
@@ -458,17 +478,43 @@ describe("similar contracts: the same kind of purchase and a similar value (GET 
     expect(similar.items.map((contract) => contract.id)).toEqual(["3", "2"]);
   });
 
-  it("asks only for the last 3 years, 50 at a time", async () => {
-    let asked: URLSearchParams | null = null;
+  it("asks the API for the nearest in value (sort=closest&price=), the last 3 years: the code, then 5 digits, then the division", async () => {
+    const asked: URLSearchParams[] = [];
     server.use(
       http.get(`${API}/contracts`, ({ request }) => {
-        asked ??= new URL(request.url).searchParams;
+        asked.push(new URL(request.url).searchParams);
         return HttpResponse.json({ items: [], nextCursor: null });
       }),
     );
     await getSimilarContracts(own);
-    expect(asked!.get("limit")).toBe("50");
-    expect(asked!.get("from")).toMatch(new RegExp(`^${new Date().getFullYear() - 3}-\\d{2}-\\d{2}$`));
+    expect(asked.map((params) => params.get("cpv"))).toEqual(["72000000-5", "72000", "72"]);
+    expect(asked[0]!.get("sort")).toBe("closest");
+    expect(asked[0]!.get("price")).toBe("100000");
+    expect(asked[0]!.get("limit")).toBe("20");
+    expect(asked[0]!.get("from")).toMatch(new RegExp(`^${new Date().getFullYear() - 3}-\\d{2}-\\d{2}$`));
+  });
+
+  it("too few with the same code: the same 5-digit category next, said to be the same category", async () => {
+    answer({ "72000000-5": [item("2", 120_000, "600000002")], "72000": [item("3", 80_000, "600000003", "2026-10-01", "72000100-1")] });
+    const similar = await getSimilarContracts(own);
+    expect(similar.items.map((contract) => contract.id)).toEqual(["2", "3"]);
+    expect(similar.scope).toBe("category");
+  });
+
+  it("an API that doesn't sort by closeness yet (400): the 50 newest with the code, ranked here", async () => {
+    const asked: URLSearchParams[] = [];
+    server.use(
+      http.get(`${API}/contracts`, ({ request }) => {
+        const params = new URL(request.url).searchParams;
+        asked.push(params);
+        if (params.get("sort") === "closest") return HttpResponse.json({ error: { code: "invalid_request" } }, { status: 400 });
+        return HttpResponse.json({ items: params.get("cpv") === "72000000-5" ? [item("2", 120_000, "600000002")] : [], nextCursor: null });
+      }),
+    );
+    const similar = await getSimilarContracts(own);
+    expect(similar.items.map((contract) => contract.id)).toEqual(["2"]);
+    expect(asked.at(-2)!.get("limit")).toBe("50");
+    expect(asked.at(-2)!.get("sort")).toBeNull();
   });
 
   it("none without a CPV, and none when the API fails", async () => {
