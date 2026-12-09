@@ -145,6 +145,17 @@ export default function PrivacyPage() {
         fonte indicada. Quem for referido pode pedir a correção de um erro ou exercer o direito de resposta pelo mesmo endereço.
       </p>
 
+      <h2>Contratos públicos</h2>
+      <p>
+        O Politicando republica os contratos públicos do portal BASE (
+        <a href="https://dados.gov.pt" target="_blank" rel="noopener noreferrer">
+          dados.gov.pt
+        </a>
+        ), que a lei obriga a serem públicos, para dar transparência à despesa pública (interesse legítimo). Alguns contratos são celebrados
+        com particulares: deles mostramos apenas o nome, dentro do contrato. Nunca mostramos o NIF de um particular, e não há página nem
+        pesquisa por pessoa. Quem se quiser opor pode escrever para <a href={`mailto:${PRIVACY_EMAIL}`}>{PRIVACY_EMAIL}</a>.
+      </p>
+
       <h2>Alterações</h2>
       <p>Se esta política mudar, atualizamos a data no topo da página. Mudanças importantes são anunciadas no site.</p>
     </LegalPage>

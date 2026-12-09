@@ -309,7 +309,7 @@ export default async function ContractsPage({ searchParams }: Props) {
                     {formatEurosCompact(item.total)}
                   </span>
                   {/* Under the name on a computer; across the whole row on a phone, where the columns leave it too narrow. */}
-                  {item.plain && <Sep />}
+                  {item.plain && " "}
                   {item.plain && (
                     <p className={`col-span-full mt-2 text-xs leading-relaxed sm:col-span-1 ${highlight ? "" : "text-muted"}`}>
                       {item.plain}

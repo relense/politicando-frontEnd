@@ -1511,3 +1511,18 @@ test("an article says what kind it is, in gray under the outlet: news, opinion o
   await expect(podcast.getByText("Podcast", { exact: true })).toBeVisible();
   await noSeriousA11yIssues(page);
 });
+
+test("each section link reads its name, then its description, apart", async ({ page }) => {
+  await page.goto("/");
+  const news = page.locator("a", { hasText: "De todos os partidos" }).first();
+  expect(((await news.textContent()) ?? "").replace(/\s+/g, " ").trim()).toBe("Notícias · De todos os partidos");
+});
+
+test("privacy policy explains the public contracts and private individuals", async ({ page }) => {
+  await page.goto("/privacidade");
+  await expect(page.getByRole("heading", { name: "Contratos públicos" })).toBeVisible();
+  const text = ((await page.locator("p", { hasText: "portal BASE" }).textContent()) ?? "").replace(/\s+/g, " ");
+  expect(text).toContain("BASE (dados.gov.pt), que a lei obriga a serem públicos");
+  expect(text).toContain("Nunca mostramos o NIF de um particular, e não há página nem pesquisa por pessoa.");
+  expect(text).toContain("info@politicando.pt");
+});

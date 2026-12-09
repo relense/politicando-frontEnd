@@ -12,7 +12,7 @@ export const SITE_OWNER = process.env.NEXT_PUBLIC_SITE_OWNER ?? null;
 /** For privacy requests: access, correction, deletion. Falls back to the contact address. */
 export const PRIVACY_EMAIL = process.env.NEXT_PUBLIC_PRIVACY_EMAIL || CONTACT_EMAIL;
 /** When the privacy, cookies and terms pages last changed. */
-export const LEGAL_UPDATED = "2026-11-16";
+export const LEGAL_UPDATED = "2026-12-09";
 
 /** Our podcast's show on Spotify: its player always starts on the newest episode, so this never changes. */
 export const PODCAST_SHOW_URL = "https://open.spotify.com/show/6qMcWa60jvf3CqsSZtzPtT";

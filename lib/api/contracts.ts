@@ -609,20 +609,34 @@ export function durationPhrase(days: number | null): string | null {
   return `cerca de ${Math.max(2, years)} anos`;
 }
 
+/** How each procedure reads inside the contract sentence; any other kind reads "através de {label}". */
+const PROCEDURE_PHRASES: Partial<Record<ProcedureKind, string>> = {
+  direct_award: "por ajuste direto",
+  direct_award_simplified: "por ajuste direto simplificado",
+  prior_consultation: "por consulta prévia",
+  public_tender: "através de concurso público",
+  limited_tender: "através de concurso limitado",
+  framework_agreement: "ao abrigo de um acordo-quadro",
+  excluded: "em contratação excluída",
+};
+
+function procedurePhrase({ kind, label }: { kind: string; label: string }): string {
+  return PROCEDURE_PHRASES[kind as ProcedureKind] ?? `através de ${label.charAt(0).toLowerCase()}${label.slice(1)}`;
+}
+
 /**
- * "{Comprador} contratou [em consórcio] {fornecedores} para «{objeto}», por {valor} sem IVA, através de {procedimento},
- * por {prazo}.": the contract in one plain sentence. What wasn't published is left out; without a buyer or a supplier
+ * "{Comprador} contratou [em consórcio] {fornecedores} para «{objeto}», por {valor} sem IVA, {procedimento}, por {prazo}.":
+ * the contract in one plain sentence. What wasn't published is left out; without a buyer or a supplier
  * there's no sentence.
  */
 export function contractSentence(contract: ContractDetail): string | null {
   if (contract.entities.length === 0 || contract.suppliers.length === 0) return null;
   const duration = durationPhrase(contract.deadlineDays);
-  const procedure = contract.procedure.label.charAt(0).toLowerCase() + contract.procedure.label.slice(1);
   const consortium = contract.suppliers.length > 1 ? "em consórcio " : "";
   return [
     `${listOf(contract.entities)} contratou ${consortium}${listOf(contract.suppliers)} para «${contract.object}»`,
     contract.price !== null ? `, por ${formatEurosDetail(contract.price)} sem IVA` : "",
-    `, através de ${procedure}`,
+    `, ${procedurePhrase(contract.procedure)}`,
     duration ? `, por ${duration}` : "",
     ".",
   ].join("");
