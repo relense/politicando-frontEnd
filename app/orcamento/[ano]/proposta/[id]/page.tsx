@@ -7,7 +7,7 @@ import { cache } from "react";
 import { ImplementationSection } from "@/components/budget/AfterVote";
 import { ResultBadge } from "@/components/budget/BudgetParts";
 import { BudgetFollow } from "@/components/budget/BudgetFollow";
-import { AutomaticLabel, PlannedLine, ProposalVotes, ScriptLink } from "@/components/budget/ProposalItem";
+import { PlannedLine, ProposalVotes, ScriptLink } from "@/components/budget/ProposalItem";
 import { ProposalNewsList, ProposalStatements } from "@/components/budget/ProposalPress";
 import { authorsPhrase, partyFull, resultsAwaited, tidyStatus, votedLine } from "@/lib/budget";
 import { getBudgetProposal, getBudgets } from "@/lib/api/budget";
@@ -138,7 +138,6 @@ export default async function BudgetProposalPage({ params }: Props) {
             Fonte: Parlamento <span aria-hidden="true">↗</span>
           </a>
         )}
-        <AutomaticLabel proposal={proposal} />
       </p>
       <p className="mt-4 font-mono text-[11px] text-muted">
         Resultados nos termos do Parlamento. O texto da proposta está no PDF oficial

@@ -44,8 +44,9 @@ test("Sobre explains where AI is used and how the news are picked", async ({ pag
 test("the article page has the story's Importa and follow boxes once", async ({ page }) => {
   test.skip(!FEATURES.stories, "Stories are switched off in lib/features.ts.");
   await page.goto("/article/100");
-  const text = await textOf(page.locator("main"));
-  expect(text.match(/Seguir esta história/g) ?? []).toHaveLength(1);
+  // The box's heading once (the button inside it is also called «Seguir esta história»).
+  await expect(page.getByRole("heading", { name: "Seguir esta história" })).toHaveCount(1);
+  expect((await textOf(page.locator("main"))).match(/dizem que importa|diz que importa|a dizer que importa/g) ?? []).toHaveLength(1);
   await expect(page.locator("#importa")).toHaveCount(1);
   await expect(page.locator("#importa-topo")).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Seguir esta história" })).toBeVisible();

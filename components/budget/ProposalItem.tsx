@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { AiNotice } from "@/components/AiNotice";
 import type { BudgetProposal, BudgetVote } from "@/lib/api/budget";
 import { authorsShort, nextPlanned, plannedLine } from "@/lib/budget";
 import { formatDate } from "@/lib/format";
@@ -31,14 +30,10 @@ export function ProposalMeta({ proposal, today, awaited = false }: { proposal: B
   );
 }
 
-/** Beside «PDF oficial» when a model wrote the summary from it: the site's one AI label. */
-export const AutomaticLabel = ({ proposal }: { proposal: BudgetProposal }) =>
-  proposal.plain?.automatic ? <AiNotice className="self-center" /> : null;
-
 /** «Resumo», and «· Gerado por IA» when a model wrote it. */
 export const SummaryLabel = ({ proposal }: { proposal: BudgetProposal }) => (
   <span className="mr-1.5 font-mono text-[10px] font-bold uppercase tracking-widest text-muted">
-    Resumo{proposal.plain?.automatic && <span className="font-normal normal-case tracking-normal"> · Gerado por IA</span>}
+    Resumo{proposal.plain?.automatic && <span className="font-normal normal-case tracking-normal"> · Gerado por IA</span>}{" "}
   </span>
 );
 
@@ -163,7 +158,6 @@ export function ProposalItem({ proposal, today, awaited = false }: { proposal: B
               PDF oficial <span aria-hidden="true">↗</span>
             </a>
           )}
-          <AutomaticLabel proposal={proposal} />
         </p>
       </div>
     </details>

@@ -61,7 +61,7 @@ test("State Budget: the current one, today's votes, each party, the filters and 
   await expect(irs).toContainText("Rui Valadares: contra");
   // The official title stays the heading; the summary under it, labelled «Resumo», marked as written by a model.
   await expect(irs.getByRole("heading", { level: 3 })).toHaveText("Artigo 9.º do Código do IRS");
-  await expect(irs).toContainText("ResumoMuda os escalões do IRS Jovem");
+  await expect(irs).toContainText("Resumo · Gerado por IA Muda os escalões do IRS Jovem");
   await expect(irs).toContainText("Gerado por IA");
   await expect(irs.getByRole("link", { name: /PDF oficial/ })).toHaveAttribute("href", "https://example.com/oe/28301.pdf");
   await irs.getByRole("link", { name: /Página da proposta/ }).click();
@@ -80,7 +80,7 @@ test("State Budget: the current one, today's votes, each party, the filters and 
   await expect(page.getByText("Aprovada", { exact: true }).first()).toBeVisible();
   // «O que disseram»: from the news, grouped by party, each linking to its article; a voice without a party is left out.
   const said = page.getByRole("region", { name: "O que disseram" });
-  await expect(said).toContainText("das notícias, não do registo do Parlamento");
+  await expect(said).toContainText("das notícias por inteligência artificial, não do registo do Parlamento");
   await expect(said.getByRole("heading", { level: 3 })).toHaveText(["Partido Social Democrata", "Partido Socialista"]);
   // Shown as the article has it (a quote in «» or a paraphrase): never wrapped in quotes of our own.
   await expect(said.getByText("Diz que os mais novos ficam com «mais rendimento disponível».", { exact: true })).toBeVisible();
