@@ -16,11 +16,11 @@ import { NEWEST } from "@/lib/feedFilter";
 import { FEED_PAGE_SIZE, getElections, getInitiatives, getParliament, getParties, getPartyStandings } from "@/lib/api/client";
 import { formatNumber, formatPercent } from "@/lib/format";
 import { partyLeaders } from "@/lib/parliament";
-import { getPartyVoteSummary } from "@/lib/api/partyVotes";
+import { getPartyVotes, getPartyVoteSummary } from "@/lib/api/partyVotes";
 import { findPartyByParam, partyPath } from "@/lib/parties";
 import { getPartyProfile } from "@/lib/partyProfiles";
 import type { DeputySummary, Election, Parliament, Party, PartyStanding } from "@/lib/types";
-import { breadcrumbs, clip, jsonLd, OG_BASE, partyLd } from "@/lib/seo";
+import { breadcrumbs, clipSentences, jsonLd, OG_BASE, partyLd } from "@/lib/seo";
 
 type Props = { params: Promise<{ name: string }>; searchParams: Promise<{ ver?: string | string[] }> };
 
@@ -43,7 +43,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const title = `${party.acronym}: ${party.name}`;
   return {
     title,
-    description: clip(getPartyProfile(party.slug)?.summary ?? `As últimas notícias sobre ${party.name}.`),
+    description: clipSentences(getPartyProfile(party.slug)?.summary ?? `As últimas notícias sobre ${party.name}.`),
     alternates: { canonical: partyPath(party.slug) },
     openGraph: { ...OG_BASE, title, url: partyPath(party.slug) },
   };
@@ -82,10 +82,14 @@ export default async function PartyPage({ params, searchParams }: Props) {
   const deputies = parliament ? sortDeputies(parliament.deputies, party.slug) : [];
   const { leader } = partyLeaders(deputies, party.slug);
 
-  const [page, initiatives, votes] = await Promise.all([
+  const [page, initiatives, votes, votePage] = await Promise.all([
     tab === "noticias" ? (news ?? loadNews()) : null,
     seats > 0 && (tab === "noticias" || tab === "iniciativas") ? getInitiatives({ party: party.slug }).catch(() => null) : null,
     seats > 0 ? getPartyVoteSummary(party.slug) : null,
+    // The votes in the page's HTML: the first 20 on their tab, the latest 3 beside the news.
+    seats > 0 && (tab === "votacoes" || tab === "noticias")
+      ? getPartyVotes(party.slug, { page: 1, limit: tab === "votacoes" ? 20 : 3 }).catch(() => null)
+      : null,
   ]);
 
   const profile = getPartyProfile(party.slug);
@@ -197,7 +201,7 @@ export default async function PartyPage({ params, searchParams }: Props) {
                 </SidePanel>
                 {votes && (
                   <SidePanel title="Como votou" more={{ href: tabPath(party.slug, "votacoes"), label: "Todas" }}>
-                    <PartyVotes slug={party.slug} acronym={party.acronym} compact />
+                    <PartyVotes slug={party.slug} acronym={party.acronym} compact initialPage={votePage} />
                   </SidePanel>
                 )}
                 <SidePanel title="Iniciativas" more={{ href: tabPath(party.slug, "iniciativas"), label: "Todas" }}>
@@ -219,7 +223,7 @@ export default async function PartyPage({ params, searchParams }: Props) {
               O Parlamento regista os votos por bancada: aqui está o sentido de voto da bancada do {party.acronym} nas votações que decidem
               uma iniciativa (na generalidade e votação final global). Quando parte da bancada votou de outra forma, é assinalado.
             </p>
-            <PartyVotes slug={party.slug} acronym={party.acronym} summary={votes} />
+            <PartyVotes slug={party.slug} acronym={party.acronym} summary={votes} initialPage={votePage} />
           </section>
         )}
       </div>

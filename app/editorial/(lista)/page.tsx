@@ -661,10 +661,14 @@ function BlogRow({ post, partyOf }: { post: EditorialPost; partyOf: (tag: string
             {typeof post.commentCount === "number" && (
               <Link prefetch={false} href={`${href}#comentarios`} className={action}>
                 <CommentIcon />
-                <span>
-                  <span>{post.commentCount}</span>{" "}
-                  <span className="max-sm:sr-only">{post.commentCount === 1 ? "comentário" : "comentários"}</span>
-                </span>
+                {post.commentCount === 0 ? (
+                  <span className="max-sm:sr-only">Comentar</span>
+                ) : (
+                  <span>
+                    <span>{post.commentCount}</span>{" "}
+                    <span className="max-sm:sr-only">{post.commentCount === 1 ? "comentário" : "comentários"}</span>
+                  </span>
+                )}
               </Link>
             )}
           </div>

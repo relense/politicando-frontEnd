@@ -304,9 +304,7 @@ function AgendaBar({ item, now, count }: { item: Prediction; now: number; count:
       </div>
       <p className="mt-1 flex justify-between gap-2 font-mono text-[10px] text-muted">
         <span>abriu {weekday}</span>
-        <span>
-          {formatNumber(count)} {count === 1 ? "previsão" : "previsões"} até agora
-        </span>
+        <span>{count === 0 ? "Faz a primeira previsão" : `${formatNumber(count)} ${count === 1 ? "previsão" : "previsões"} até agora`}</span>
         <span className="max-sm:hidden">fecha quando a sessão começa</span>
       </p>
     </div>
@@ -367,9 +365,13 @@ function ThreadTeaser({ threadId, state, picked }: { threadId: number; state: Pr
             </span>
           ))}
         </span>
-        <span>
-          <b>{formatNumber(replies)}</b> a discutir
-        </span>
+        {replies > 0 ? (
+          <span>
+            <b>{formatNumber(replies)}</b> a discutir
+          </span>
+        ) : (
+          <span>Sê a primeira pessoa a comentar</span>
+        )}
         <span
           className={`ml-auto text-[10px] font-bold uppercase tracking-wider ${state === "decided" ? "text-[var(--favor)]" : "text-[var(--contra)]"}`}
         >
@@ -431,7 +433,7 @@ function WeekVotes({ items, onChoose, chosen }: { items: Prediction[]; onChoose:
                 <span className="font-mono text-[11px] text-muted">{[item.voteLabel, item.author].filter(Boolean).join(" · ")}</span>
               </span>
               {item.id === chosen ? (
-                <span className="shrink-0 font-mono text-[11px] text-muted">Em cima</span>
+                <span className="shrink-0 font-mono text-[11px] text-muted">Mostrada acima</span>
               ) : state === "open" ? (
                 <button
                   type="button"

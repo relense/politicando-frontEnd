@@ -95,10 +95,12 @@ const listSchema = z.object({
 export type ApiPartyVoteListInput = z.input<typeof listSchema>;
 
 /** One page of the party's votes, newest first; the API pages by number and says how many match. */
+export type PartyVotesPage = { votes: PartyVote[]; total: number; page: number; pages: number };
+
 export async function getPartyVotes(
   slug: string,
   { filter, page = 1, limit = 20 }: { filter?: PartyVoteFilter | null; page?: number; limit?: number } = {},
-): Promise<{ votes: PartyVote[]; total: number; page: number; pages: number }> {
+): Promise<PartyVotesPage> {
   const query = new URLSearchParams({ page: String(page), limit: String(limit) });
   if (filter) query.set("position", filter);
   const raw = await request(`/parties/${encodeURIComponent(slug)}/votes?${query}`, listSchema);
