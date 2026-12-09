@@ -35,9 +35,14 @@ describe("seo helpers", () => {
 
 describe("clipSentences: a description made of whole sentences", () => {
   it("keeps the sentences that fit, never a cut one", () => {
-    const text = "O PS é um partido de centro-esquerda fundado em 1973. " + "Governou Portugal em vários períodos desde 1976 e tem a maior bancada da oposição. " + "Terceira frase longa que já não cabe no limite de caracteres.";
+    const text =
+      "O PS é um partido de centro-esquerda fundado em 1973. " +
+      "Governou Portugal em vários períodos desde 1976 e tem a maior bancada da oposição. " +
+      "Terceira frase longa que já não cabe no limite de caracteres.";
     const out = clipSentences(text);
-    expect(out).toBe("O PS é um partido de centro-esquerda fundado em 1973. Governou Portugal em vários períodos desde 1976 e tem a maior bancada da oposição.");
+    expect(out).toBe(
+      "O PS é um partido de centro-esquerda fundado em 1973. Governou Portugal em vários períodos desde 1976 e tem a maior bancada da oposição.",
+    );
     expect(out).not.toMatch(/…$/);
   });
 

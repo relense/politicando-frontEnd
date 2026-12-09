@@ -158,6 +158,8 @@ export default async function DeputyPage({ params }: Props) {
               {role ?? `${deputy.gender === "F" ? "Deputada" : "Deputado"} à Assembleia da República`}
             </p>
             {deputy.fullName !== deputy.name && <p className="mt-0.5 font-mono text-xs text-muted">{deputy.fullName}</p>}
+            {/* The portraits are the Parliament's own (app.parlamento.pt). */}
+            {deputy.photoUrl && <p className="mt-1 font-mono text-[10px] text-muted">Foto: Assembleia da República</p>}
           </div>
           <div className="sm:self-start">
             <ArticleActions title={deputy.name} />

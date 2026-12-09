@@ -39,7 +39,7 @@ import { partyColor } from "@/lib/parliament";
 import { AfterVoteSection } from "./AfterVote";
 import { BudgetBox } from "./BudgetBox";
 import { HeadlineColumns, ProgressBar, ResultBadge, SharesBar, ToneBadge } from "./BudgetParts";
-import { ProposalMeta, proposalPath } from "./ProposalItem";
+import { ProposalMeta, proposalPath, SummaryLabel } from "./ProposalItem";
 import { FilterButton, LinkPending, LoadingNote } from "./Pending";
 import { ProposalList } from "./ProposalList";
 import { ProvisionalNote } from "./ProvisionalNote";
@@ -376,7 +376,7 @@ export function BudgetYearView({
                   <h3 className="mt-1 font-serif text-xl font-bold leading-snug [overflow-wrap:anywhere]">{todayVoted[0]!.title}</h3>
                   {todayVoted[0]!.plain && (
                     <p className="mt-1 text-sm leading-snug [overflow-wrap:anywhere]">
-                      <span className="mr-1.5 font-mono text-[10px] font-bold uppercase tracking-widest text-muted">Resumo</span>
+                      <SummaryLabel proposal={todayVoted[0]!} />
                       {todayVoted[0]!.plain.summary}
                     </p>
                   )}

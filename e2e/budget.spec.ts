@@ -62,7 +62,7 @@ test("State Budget: the current one, today's votes, each party, the filters and 
   // The official title stays the heading; the summary under it, labelled «Resumo», marked as written by a model.
   await expect(irs.getByRole("heading", { level: 3 })).toHaveText("Artigo 9.º do Código do IRS");
   await expect(irs).toContainText("ResumoMuda os escalões do IRS Jovem");
-  await expect(irs).toContainText("Resumo automático");
+  await expect(irs).toContainText("Gerado por IA");
   await expect(irs.getByRole("link", { name: /PDF oficial/ })).toHaveAttribute("href", "https://example.com/oe/28301.pdf");
   await irs.getByRole("link", { name: /Página da proposta/ }).click();
   await expect(page).toHaveURL(/\/orcamento\/2027\/proposta\/28301$/);

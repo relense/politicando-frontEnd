@@ -3,7 +3,13 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState } from "react";
-import { getPartyVotes, type PartyVoteFilter, type PartyVotesPage, type PartyVotePosition, type PartyVoteSummary } from "@/lib/api/partyVotes";
+import {
+  getPartyVotes,
+  type PartyVoteFilter,
+  type PartyVotesPage,
+  type PartyVotePosition,
+  type PartyVoteSummary,
+} from "@/lib/api/partyVotes";
 import { formatDate, formatNumber } from "@/lib/format";
 import { headlineOf, initiativePath } from "@/lib/initiatives";
 

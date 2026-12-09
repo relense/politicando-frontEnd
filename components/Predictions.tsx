@@ -304,7 +304,9 @@ function AgendaBar({ item, now, count }: { item: Prediction; now: number; count:
       </div>
       <p className="mt-1 flex justify-between gap-2 font-mono text-[10px] text-muted">
         <span>abriu {weekday}</span>
-        <span>{count === 0 ? "Faz a primeira previsão" : `${formatNumber(count)} ${count === 1 ? "previsão" : "previsões"} até agora`}</span>
+        <span>
+          {count === 0 ? "Faz a primeira previsão" : `${formatNumber(count)} ${count === 1 ? "previsão" : "previsões"} até agora`}
+        </span>
         <span className="max-sm:hidden">fecha quando a sessão começa</span>
       </p>
     </div>

@@ -124,7 +124,9 @@ export function ImportaCount({
             <h2 id={headingId} className="text-2xl font-bold leading-none">
               {formatNumber(shown.importa)}
             </h2>{" "}
-            <p className="font-mono text-[11px] text-muted">{shown.importa === 1 ? "leitor diz que importa" : "leitores dizem que importa"}</p>
+            <p className="font-mono text-[11px] text-muted">
+              {shown.importa === 1 ? "leitor diz que importa" : "leitores dizem que importa"}
+            </p>
           </>
         )}
       </div>
@@ -228,8 +230,7 @@ export function ImportaButton({
           }`}
         >
           <ImportanceDots importance={state.importance} />
-          <span className="max-sm:sr-only">Importa</span>{" "}
-          {/* No "0": the button is the invitation. */}
+          <span className="max-sm:sr-only">Importa</span> {/* No "0": the button is the invitation. */}
           {count > 0 && <span className={`tabular-nums ${mine ? "" : "text-muted"}`}>{formatNumber(count)}</span>}
           <span className="sr-only"> leitores dizem que «{title}» importa</span>
         </button>

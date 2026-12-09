@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { PathStep, PersonKind, PersonPath, StepKind } from "@/lib/api/people";
-import { STEP_LABELS, stepHeading } from "@/lib/records";
+import { newestFirst, STEP_LABELS, stepHeading } from "@/lib/records";
 
 /** One mid-tone per kind of step, readable on light and dark paper; the kind is also written out, never colour only. */
 export const STEP_COLORS: Record<StepKind, string> = {
@@ -15,9 +15,10 @@ export const STEP_COLORS: Record<StepKind, string> = {
 
 const external = <span className="sr-only"> (abre num novo separador)</span>;
 
-/** "Percurso": the dated steps of a career, ongoing first, as a vertical timeline. */
+/** "Percurso": the dated steps of a career, ongoing first, then newest first, as a vertical timeline. */
 export function CareerTimeline({ steps, limit }: { steps: PathStep[]; limit?: number }) {
-  const shown = limit ? steps.slice(0, limit) : steps;
+  const ordered = newestFirst(steps);
+  const shown = limit ? ordered.slice(0, limit) : ordered;
   return (
     <ol className="relative ml-1.5 space-y-4 border-l-2 border-line pl-5">
       {shown.map((step, index) => {
