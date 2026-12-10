@@ -1,0 +1,299 @@
+"use client";
+
+import { useQueries } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
+import { useEffect, useId, useMemo, useRef, useState, type Ref } from "react";
+import { addRecent, browserStorage, clearRecent, readRecent, removeRecent } from "@/lib/recentSearches";
+import { referenceOf, SEARCH_SECTIONS, searchQuery, withoutExact, type SearchHit } from "@/lib/searchSections";
+
+type Group = { key: string; label: string; hits: SearchHit[]; more: string | null };
+type Answer = { state: "too_short" } | { state: "error" } | { state: "done"; groups: Group[] };
+
+/** How long the words must rest before searching: fewer requests while typing, results still within a moment. */
+const DEBOUNCE_MS = 200;
+
+function useDebounced(value: string, ms: number): string {
+  const [settled, setSettled] = useState(value);
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(value), ms);
+    return () => clearTimeout(timer);
+  }, [value, ms]);
+  return settled;
+}
+
+async function askSection(q: string, section: string): Promise<Answer> {
+  const response = await fetch(`/api/procurar?q=${encodeURIComponent(q)}&seccao=${section}`);
+  if (!response.ok) throw new Error(`search ${response.status}`);
+  return (await response.json()) as Answer;
+}
+
+/**
+ * The site's search, from the header on every page (⌘K, Ctrl+K or "/" too). Each section is asked on its own
+ * (GET /api/procurar), so the first results show as soon as they come; sections keep their fixed order (never by
+ * party), an exact number goes first and is chosen already. A native modal dialog gives the focus trap and Esc.
+ */
+export function SearchPalette({ ref }: { ref: Ref<HTMLDialogElement> }) {
+  const router = useRouter();
+  const ids = useId();
+  const input = useRef<HTMLInputElement>(null);
+  const [text, setText] = useState("");
+  const [recent, setRecent] = useState<string[]>([]);
+  // What the reader chose with the arrows, for these words; -1: nothing chosen, so Enter opens every result (/procurar).
+  const [choice, setChoice] = useState<{ q: string | null; index: number }>({ q: null, index: -1 });
+  const q = searchQuery(useDebounced(text, DEBOUNCE_MS));
+  const typed = searchQuery(text);
+
+  // Only the sections that can answer: an exact number only when the words look like one.
+  const sections = useMemo(() => SEARCH_SECTIONS.filter((section) => section.key !== "exato" || (q && referenceOf(q))), [q]);
+  const answers = useQueries({
+    queries: sections.map((section) => ({
+      queryKey: ["procurar", q, section.key],
+      queryFn: () => askSection(q!, section.key),
+      enabled: q !== null,
+      staleTime: 5 * 60_000,
+      gcTime: 10 * 60_000,
+      retry: false,
+    })),
+  });
+
+  const groups = withoutExact(
+    answers.flatMap((answer) => (answer.data?.state === "done" ? answer.data.groups.filter((group) => group.hits.length > 0) : [])),
+  );
+  const pending = q !== null && answers.some((answer) => answer.isPending);
+  const failed = q !== null && answers.length > 0 && answers.every((answer) => answer.isError || answer.data?.state === "error");
+  const everything = q ? `/procurar?q=${encodeURIComponent(q)}` : null;
+  const options: { href: string; title: string; meta: string | null; group: string }[] = [
+    ...groups.flatMap((group) => group.hits.map((hit) => ({ ...hit, group: group.key }))),
+    ...(everything ? [{ href: everything, title: "Ver todos os resultados", meta: null, group: "todos" }] : []),
+  ];
+  const exactOnly = groups[0]?.key === "exato" && groups[0].hits.length === 1;
+
+  // New words: nothing chosen, unless a single exact number came back, which is chosen for Enter.
+  const active = choice.q === q ? choice.index : exactOnly ? 0 : -1;
+  // Where each section's options start in the list, for their ids.
+  const starts = groups.map((_, index) => groups.slice(0, index).reduce((sum, group) => sum + group.hits.length, 0));
+
+  const optionId = (index: number) => `${ids}-opcao-${index}`;
+
+  function close() {
+    input.current?.closest("dialog")?.close();
+  }
+
+  function go(href: string) {
+    addRecent(browserStorage(), text);
+    close();
+    setText("");
+    if (/^https?:\/\//.test(href)) window.location.assign(href);
+    else router.push(href);
+  }
+
+  function onKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      if (options.length === 0) return;
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      setChoice({ q, index: (active + step + options.length) % options.length });
+    } else if (event.key === "Enter") {
+      event.preventDefault();
+      const chosen = options[active];
+      if (chosen) go(chosen.href);
+      else if (everything) go(everything);
+    }
+  }
+
+  const resultsLabel = `${ids}-resultados`;
+  return (
+    <dialog
+      ref={ref}
+      aria-label="Procurar no Politicando"
+      onClick={(event) => {
+        // A click on the dialog element itself is a click on the backdrop.
+        if (event.target === event.currentTarget) event.currentTarget.close();
+      }}
+      className="m-0 h-dvh max-h-none w-full max-w-none bg-paper text-ink shadow-xl sm:mx-auto sm:mt-[10vh] sm:h-auto sm:max-h-[75vh] sm:max-w-xl sm:rounded-2xl sm:border sm:border-line"
+    >
+      <div className="flex h-full flex-col sm:max-h-[75vh]">
+        {/* The box's focus shows as the line under it turning dark: the outline would sit on the dialog's edge. */}
+        <div className="flex items-center gap-2 border-b-2 border-line px-4 focus-within:border-ink">
+          <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5 shrink-0 fill-none stroke-current stroke-2 text-muted">
+            <circle cx="11" cy="11" r="7" />
+            <path d="m20 20-4-4" />
+          </svg>
+          <input
+            ref={input}
+            type="text"
+            role="combobox"
+            aria-label="Procurar no Politicando"
+            aria-expanded={options.length > 0}
+            aria-controls={resultsLabel}
+            aria-autocomplete="list"
+            aria-activedescendant={options[active] ? optionId(active) : undefined}
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+            // Opening the palette focuses the box: the recent searches are read then, as another tab may have changed them.
+            onFocus={(event) => {
+              setRecent(readRecent(browserStorage()));
+              event.currentTarget.select();
+            }}
+            onKeyDown={onKeyDown}
+            placeholder="Pessoas, partidos, propostas, notícias…"
+            autoComplete="off"
+            spellCheck={false}
+            maxLength={100}
+            // The site's :focus-visible outline isn't in a layer, so only an inline style turns it off here; the line below shows focus.
+            style={{ outline: "none" }}
+            className="h-14 min-w-0 flex-1 bg-transparent text-base placeholder:text-muted"
+          />
+          <form method="dialog">
+            <button type="submit" className="rounded px-2 py-1 font-mono text-xs text-muted hover:bg-surface">
+              Fechar
+            </button>
+          </form>
+        </div>
+
+        <div className="flex-1 overflow-y-auto p-2">
+          {!text.trim() && recent.length > 0 && (
+            <section aria-labelledby={`${ids}-recentes`} className="mb-2">
+              <div className="flex items-baseline justify-between px-2 pb-1 pt-1">
+                <h2 id={`${ids}-recentes`} className="font-mono text-xs font-bold uppercase tracking-widest text-muted">
+                  Pesquisas recentes
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearRecent(browserStorage());
+                    setRecent([]);
+                    input.current?.focus();
+                  }}
+                  className="rounded px-1 font-mono text-xs underline hover:bg-surface"
+                >
+                  Limpar
+                </button>
+              </div>
+              <ul className="flex flex-col">
+                {recent.map((item) => (
+                  <li key={item} className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setText(item);
+                        input.current?.focus();
+                      }}
+                      className="min-w-0 flex-1 truncate rounded px-2 py-2 text-left text-sm hover:bg-surface"
+                    >
+                      {item}
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Remover «${item}»`}
+                      onClick={() => {
+                        removeRecent(browserStorage(), item);
+                        setRecent(readRecent(browserStorage()));
+                        input.current?.focus();
+                      }}
+                      className="flex size-8 shrink-0 items-center justify-center rounded text-muted hover:bg-surface"
+                    >
+                      <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4 fill-none stroke-current stroke-2">
+                        <path d="M6 6l12 12M18 6L6 18" />
+                      </svg>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {!text.trim() && (
+            <p className="px-2 py-2 text-sm text-muted">
+              Pessoas, partidos, sítios, propostas ao Orçamento, iniciativas, notícias, contratos e mais. Também um número, como «1843C».
+            </p>
+          )}
+
+          <p role="status" className="px-2 text-sm text-muted empty:hidden">
+            {text.trim() && !typed
+              ? "Escreve pelo menos 2 letras."
+              : failed
+                ? "Não foi possível procurar agora. Tenta daqui a pouco."
+                : q && !pending && groups.length === 0
+                  ? `Nada encontrado para «${q}».`
+                  : pending && groups.length === 0
+                    ? "A procurar…"
+                    : ""}
+          </p>
+
+          <div role="listbox" id={resultsLabel} aria-label="Resultados" hidden={options.length === 0}>
+            {groups.map((group, groupIndex) => {
+              const start = starts[groupIndex]!;
+              const headingId = `${ids}-grupo-${group.key}`;
+              return (
+                <div key={group.key} role="group" aria-labelledby={headingId} className="mb-2">
+                  <div id={headingId} className="px-2 pb-1 pt-2 font-mono text-xs font-bold uppercase tracking-widest text-muted">
+                    {group.label}
+                  </div>
+                  {group.hits.map((hit, index) => (
+                    <Option
+                      key={`${hit.href}|${hit.title}`}
+                      id={optionId(start + index)}
+                      selected={active === start + index}
+                      title={hit.title}
+                      meta={hit.meta}
+                      onChoose={() => go(hit.href)}
+                    />
+                  ))}
+                </div>
+              );
+            })}
+            {everything && (
+              <div className="border-t border-line pt-1">
+                <Option
+                  id={optionId(options.length - 1)}
+                  selected={active === options.length - 1}
+                  title="Ver todos os resultados"
+                  meta={null}
+                  onChoose={() => go(everything)}
+                />
+              </div>
+            )}
+          </div>
+        </div>
+
+        <p aria-hidden="true" className="hidden border-t border-line px-4 py-2 font-mono text-[11px] text-muted sm:block">
+          ↑↓ para escolher · Enter para abrir · Esc para fechar
+        </p>
+      </div>
+    </dialog>
+  );
+}
+
+function Option({
+  id,
+  selected,
+  title,
+  meta,
+  onChoose,
+}: {
+  id: string;
+  selected: boolean;
+  title: string;
+  meta: string | null;
+  onChoose: () => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  // The chosen one stays in view as the arrows move through a long list.
+  useEffect(() => {
+    if (selected) ref.current?.scrollIntoView({ block: "nearest" });
+  }, [selected]);
+  return (
+    <div
+      ref={ref}
+      id={id}
+      role="option"
+      aria-selected={selected}
+      onClick={onChoose}
+      className={`cursor-pointer rounded px-2 py-2 hover:bg-surface ${selected ? "bg-surface outline outline-2 -outline-offset-2 outline-ink" : ""}`}
+    >
+      <span className="block text-sm font-bold leading-snug">{title}</span>
+      {meta && <span className="block font-mono text-xs text-muted">{meta}</span>}
+    </div>
+  );
+}

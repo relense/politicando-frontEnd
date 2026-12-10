@@ -9,7 +9,7 @@ type Props = { searchParams: Promise<Record<string, string | string[] | undefine
 
 export const metadata: Metadata = {
   title: "Procurar",
-  description: "Procura pessoas, sítios, partidos, notícias, iniciativas, o Orçamento, contratos públicos e o fórum.",
+  description: "Procura pessoas, sítios, partidos, notícias, o podcast, iniciativas, o Orçamento, contratos públicos e o fórum.",
   alternates: { canonical: "/procurar" },
   // A search is the site's own pages again: kept out of the index.
   robots: { index: false, follow: true },
@@ -56,11 +56,12 @@ export default async function SearchPage({ searchParams }: Props) {
       </div>
       {!result && (
         <p className="mt-4 text-sm text-muted">
-          Procura deputados, eleitos das câmaras, assembleias e juntas, distritos, concelhos e freguesias, partidos, notícias, iniciativas
-          no Parlamento, propostas ao Orçamento, contratos públicos e conversas do fórum.
+          Procura deputados, membros do Governo, eleitos das câmaras, assembleias e juntas, distritos, concelhos e freguesias, partidos,
+          notícias, episódios do podcast, iniciativas no Parlamento, propostas ao Orçamento, contratos públicos e conversas do fórum. Também
+          um número, como «1843C».
         </p>
       )}
-      {result?.state === "too_short" && <p className="mt-4 text-sm text-muted">Escreve pelo menos 3 letras.</p>}
+      {result?.state === "too_short" && <p className="mt-4 text-sm text-muted">Escreve pelo menos 2 letras.</p>}
       {result?.state === "error" && (
         <p role="alert" className="mt-4 rounded-2xl border border-dashed border-line p-6 text-center text-muted">
           Não foi possível procurar agora. Tenta daqui a pouco.
