@@ -40,7 +40,17 @@ export default function PrivacyPage() {
         Para ler não precisas de conta. Se criares uma, guardamos o <b>nome público</b> que escolheres (aparece nos teus comentários), a tua{" "}
         <b>palavra-passe cifrada</b> (nunca a vemos), a data de criação e o que a conta serve para sincronizar entre dispositivos: as
         notícias que guardaste ou escondeste, os jornais e partidos que silenciaste, as histórias que leste, os teus votos, gostos e marcas
-        &quot;Importa&quot;, e o que escreveste nos comentários e no fórum. Não pedimos email nem o teu nome verdadeiro.
+        &quot;Importa&quot;, e o que escreveste nos comentários e no fórum. O email é opcional, e não pedimos o teu nome verdadeiro.
+      </p>
+      <p>
+        Também podes entrar com a tua <b>conta Google</b>. Nesse caso, a Google envia-nos só o teu <b>email</b> e o <b>identificador</b> que
+        dá à tua conta Google, nada mais (nem o nome, nem a fotografia). A conta fica com um nome público ao acaso, que podes mudar, e sem
+        palavra-passe, até definires uma. O email serve para recuperar a conta e para os avisos dela; só recebes a newsletter se a pedires.
+        Ao entrares, a Google trata os teus dados segundo a{" "}
+        <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">
+          política de privacidade
+        </a>{" "}
+        dela.
       </p>
       <p>
         A sessão fica num cookie, <code>politicando_session</code>, que dura 30 dias (vê a <Link href="/cookies">política de cookies</Link>
@@ -120,8 +130,8 @@ export default function PrivacyPage() {
       <h2>Com quem partilhamos</h2>
       <p>
         Não vendemos nem cedemos dados. Usamos apenas os prestadores necessários para o site funcionar: o alojamento, o envio de emails da
-        newsletter, a Google (reCAPTCHA) e a Umami (estatística sem dados pessoais). Podemos ter de entregar dados às autoridades quando a
-        lei o exigir.
+        newsletter, a Google (reCAPTCHA e, se a escolheres, a entrada com Google) e a Umami (estatística sem dados pessoais). Podemos ter de
+        entregar dados às autoridades quando a lei o exigir.
       </p>
 
       <h2>Os teus direitos</h2>
