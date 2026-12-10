@@ -10,11 +10,14 @@ export const SEARCH_SECTIONS = [
   { key: "exato", label: "Número exato" },
   { key: "orcamento", label: "Orçamento do Estado" },
   { key: "iniciativas", label: "Iniciativas no Parlamento" },
+  { key: "votacoes", label: "Votações" },
   { key: "pessoas", label: "Pessoas" },
   { key: "partidos", label: "Partidos" },
   { key: "noticias", label: "Notícias" },
   { key: "historias", label: "Histórias" },
+  { key: "blog", label: "Blog" },
   { key: "podcast", label: "Podcast" },
+  { key: "agenda", label: "Agenda" },
   { key: "contratos", label: "Contratos públicos" },
   { key: "sitios", label: "Sítios" },
   { key: "forum", label: "Fórum" },
@@ -41,13 +44,14 @@ const INITIATIVE_TYPES: Record<string, string> = {
 };
 
 /**
- * "1843C", "n.º 398" or "PPL 398": a number the reader may have copied, or null for words. `type` is the initiative type
+ * "1843C" (or "1843-c"), "n.º 398" or "PPL 398": a number the reader may have copied, or null for words. `type` is the initiative type
  * its abbreviation names, when it has one (then it can't be a Budget proposal).
  */
 export function referenceOf(input: string): { number: string; type: string | null } | null {
-  const match = input.trim().match(/^(?:(PJL|PPL|PJR|PPR)\s*)?(?:n\.?\s*º\s*)?(\d{1,5}[a-z]?)$/i);
+  // A Budget number may come with a dash or a space before its letter: "1843-c", "1843 C".
+  const match = input.trim().match(/^(?:(PJL|PPL|PJR|PPR)\s*)?(?:n\.?\s*º\s*)?(\d{1,5})(?:[\s-]?([a-z]))?$/i);
   if (!match) return null;
-  return { number: match[2]!.toUpperCase(), type: match[1] ? INITIATIVE_TYPES[match[1].toUpperCase()]! : null };
+  return { number: `${match[2]}${match[3] ?? ""}`.toUpperCase(), type: match[1] ? INITIATIVE_TYPES[match[1].toUpperCase()]! : null };
 }
 
 /** An exact reference shows once, at the top: it's left out of its own section below. */

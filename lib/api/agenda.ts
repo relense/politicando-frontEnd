@@ -64,17 +64,27 @@ export function mapAgendaItem(raw: z.infer<typeof itemSchema>): AgendaItem {
   };
 }
 
-export type AgendaQuery = { kinds?: AgendaKind[]; district?: string; open?: boolean; from?: string; cursor?: string; limit?: number };
+/** `q`: words in an event's title or description, 2–200 characters (backend docs/agenda-api.md). */
+export type AgendaQuery = {
+  kinds?: AgendaKind[];
+  district?: string;
+  open?: boolean;
+  from?: string;
+  q?: string;
+  cursor?: string;
+  limit?: number;
+};
 
 export type AgendaPage = { items: AgendaItem[]; nextCursor: string | null; total: number | null };
 
 /** What is coming, soonest first; null while the API has no calendar yet. */
-export async function getAgenda({ kinds = [], district, open, from, cursor, limit = 50 }: AgendaQuery = {}): Promise<AgendaPage | null> {
+export async function getAgenda({ kinds = [], district, open, from, q, cursor, limit = 50 }: AgendaQuery = {}): Promise<AgendaPage | null> {
   const search = searchOf({
     kind: kinds.join(",") || undefined,
     district,
     open: open ? "true" : undefined,
     from,
+    q,
     cursor,
     limit,
   });

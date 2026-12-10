@@ -1,11 +1,15 @@
-import { getBudgetProposals, getBudgets } from "@/lib/api/budget";
-import { getFeedPage, getGovernment, getInitiatives, getParliament, getParties } from "@/lib/api/client";
+import { getAgenda } from "@/lib/api/agenda";
+import { getBudgetProposals, getBudgets, searchBudgetProposals } from "@/lib/api/budget";
+import { getEditorial, getFeedPage, getGovernment, getInitiatives, getParliament, getParties } from "@/lib/api/client";
 import { getContracts } from "@/lib/api/contracts";
 import { getBoards, getThreads } from "@/lib/api/forums";
 import { localOfficialPath, searchLocalOfficialsPage } from "@/lib/api/localOfficials";
 import { getPlaces } from "@/lib/api/places";
 import { getEpisodes } from "@/lib/api/podcast";
 import { getStories, storyPath } from "@/lib/api/stories";
+import { searchVotes } from "@/lib/api/votes";
+import { KIND_LABELS } from "@/lib/agenda";
+import { editorialPath } from "@/lib/editorial";
 import { FEATURES } from "@/lib/features";
 import { fold, formatDate } from "@/lib/format";
 import { initiativePath } from "@/lib/initiatives";
@@ -156,19 +160,59 @@ const proposalHit = (item: ProposalItem): SearchHit => ({
   href: `/orcamento/${item.year}/proposta/${item.id}`,
 });
 
-/** This year's Budget proposals matching (the Budget with proposals, newest first); null when there's none. */
-async function budget(q: string, limit = SHOWN): Promise<{ items: ProposalItem[]; year: number } | null> {
+/**
+ * Budget proposals matching, from every year (an exact number first, then the newest year). An older API without that
+ * search: this year's Budget only. Null when there's no Budget with proposals.
+ */
+async function budget(q: string, limit = SHOWN): Promise<{ items: ProposalItem[] } | null> {
+  const everyYear = await searchBudgetProposals(q, limit);
+  if (everyYear) return { items: everyYear.items };
   const budgets = await getBudgets();
   const current = budgets?.items.find((item) => item.proposals > 0);
   if (!current) return null;
-  return { year: current.year, items: (await getBudgetProposals(current.year, { q, limit })).items };
+  return { items: (await getBudgetProposals(current.year, { q, limit })).items };
 }
 
-/** The latest 50 episodes, matched by title here: the API can't search them yet. */
+/** Plenary votes, each naming its initiative's type and number (several types share numbers). */
+async function votes(q: string): Promise<SearchHit[] | null> {
+  const found = await searchVotes(q, SHOWN);
+  return (
+    found?.map((vote) => ({
+      title: vote.initiative.title,
+      meta:
+        [
+          formatDate(vote.date),
+          vote.phase,
+          vote.result,
+          vote.initiative.number ? `${vote.initiative.type} n.º ${vote.initiative.number}` : vote.initiative.type,
+        ]
+          .filter(Boolean)
+          .join(" · ") || null,
+      href: initiativePath(vote.initiative.id),
+    })) ?? null
+  );
+}
+
+async function blog(q: string): Promise<SearchHit[]> {
+  const page = await getEditorial({ q, limit: SHOWN });
+  return page.items.map((post) => ({ title: post.title, meta: formatDate(post.publishedAt), href: editorialPath(post.slug) }));
+}
+
+/** Upcoming events only, as the agenda lists them; null while the API has no calendar. */
+async function agenda(q: string): Promise<SearchHit[] | null> {
+  const page = await getAgenda({ q, limit: SHOWN });
+  return (
+    page?.items.map((item) => ({
+      title: item.title,
+      meta: [KIND_LABELS[item.kind].label, formatDate(item.start)].filter(Boolean).join(" · "),
+      href: `/agenda#evento-${item.id}`,
+    })) ?? null
+  );
+}
+
+/** Every episode whose title has the words, searched by the API. */
 async function podcast(q: string): Promise<SearchHit[]> {
-  return (await getEpisodes(50))
-    .filter((episode) => matchesAll(episode.title, q))
-    .map((episode) => ({ title: episode.title, meta: "Podcast", href: episode.url! }));
+  return (await getEpisodes(SHOWN, q)).map((episode) => ({ title: episode.title, meta: "Podcast", href: episode.url! }));
 }
 
 /** What carries exactly that number: this year's Budget proposals and Parliament's initiatives. */
@@ -179,7 +223,9 @@ async function exact(q: string): Promise<SearchHit[] | null> {
     reference.type ? null : budget(reference.number),
     /^\d+$/.test(reference.number) ? getInitiatives({ q: reference.number, limit: 20 }) : null,
   ]);
-  const fromBudget = (proposals?.items ?? []).filter((item) => item.number.toUpperCase() === reference.number).map(proposalHit);
+  const fromBudget = (proposals?.items ?? [])
+    .filter((item) => item.number.replace(/[\s-]+/g, "").toUpperCase() === reference.number)
+    .map(proposalHit);
   const fromParliament = (found?.initiatives ?? [])
     .filter((item) => item.number === reference.number && (!reference.type || item.type === reference.type))
     .map(initiativeHit);
@@ -220,11 +266,20 @@ const RUN: Record<SearchSectionKey, (q: string) => Promise<Found>> = {
     return found ? { hits: found.items.map(proposalHit), more: `/orcamento?q=${encodeURIComponent(q)}#propostas` } : null;
   },
   iniciativas: async (q) => ({ hits: await initiatives(q), more: `/iniciativas?q=${encodeURIComponent(q)}` }),
+  votacoes: async (q) => {
+    const hits = await votes(q);
+    return hits ? { hits, more: null } : null;
+  },
   pessoas: async (q) => ({ ...(await people(q)), more: null }),
   partidos: async (q) => ({ hits: await parties(q), more: null }),
   noticias: async (q) => ({ hits: await news(q), more: `/?q=${encodeURIComponent(q)}` }),
   historias: async (q) => (FEATURES.stories ? { hits: await stories(q), more: null } : null),
+  blog: async (q) => ({ hits: await blog(q), more: `/editorial?q=${encodeURIComponent(q)}` }),
   podcast: async (q) => ({ hits: await podcast(q), more: null }),
+  agenda: async (q) => {
+    const hits = await agenda(q);
+    return hits ? { hits, more: null } : null;
+  },
   contratos: async (q) => ({ hits: await contracts(q), more: `/contratos?q=${encodeURIComponent(q)}` }),
   sitios: async (q) => ({ hits: await places(q), more: null }),
   forum: async (q) => ({ hits: await forum(q), more: null }),

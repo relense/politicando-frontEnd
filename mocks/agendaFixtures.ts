@@ -102,7 +102,16 @@ export const agendaHandlers = [
     const kinds = (url.searchParams.get("kind") ?? "").split(",").filter(Boolean);
     const district = url.searchParams.get("district");
     const open = url.searchParams.get("open") === "true";
+    // Search (docs/agenda-api.md): words in the title or summary, 2–200 characters, accents and case ignored.
+    const q = url.searchParams.get("q");
+    if (q !== null && q.trim().length < 2) return HttpResponse.json({ error: { code: "invalid_query" } }, { status: 400 });
+    const fold = (text: string) =>
+      text
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase();
     const matching = items()
+      .filter((item) => !q || fold(`${item.title} ${item.summary ?? ""}`).includes(fold(q.trim())))
       .filter((item) => kinds.length === 0 || kinds.includes(item.kind))
       .filter((item) => !district || item.place?.district === district)
       .filter((item) => !open || item.attend.open)

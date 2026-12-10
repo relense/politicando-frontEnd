@@ -77,6 +77,45 @@ describe("the site's search", () => {
     expect(group(await searchSite("PJL 398"), "exato")).toBeUndefined();
   });
 
+  it("finds Budget proposals from every year, with a link to this year's list", async () => {
+    const budget = group(await searchSite("propinas"), "orcamento");
+    expect(budget?.hits).toEqual([
+      { title: "Artigo 30.º · Propinas", meta: "OE 2026 · proposta n.º 40C", href: "/orcamento/2026/proposta/26002" },
+    ]);
+  });
+
+  it("an older API without the every-year search still finds this year's proposals", async () => {
+    server.use(http.get("*/api/v2/budget/proposals", () => HttpResponse.json({ error: "not_found" }, { status: 404 })));
+    expect(group(await searchSite("irs"), "orcamento")?.hits[0]).toMatchObject({ href: "/orcamento/2027/proposta/28301" });
+    expect(group(await searchSite("propinas"), "orcamento")).toBeUndefined();
+  });
+
+  it("a Budget number typed with a dash or a space is still exact, from any year", async () => {
+    for (const q of ["1260-c", "1260 C"])
+      expect(group(await searchSite(q), "exato")?.hits[0]).toMatchObject({ href: "/orcamento/2027/proposta/28301" });
+    expect(group(await searchSite("40C"), "exato")?.hits[0]).toMatchObject({ meta: "OE 2026 · proposta n.º 40C" });
+  });
+
+  it("finds plenary votes, each naming its initiative's type and number, linking to the initiative", async () => {
+    const votes = group(await searchSite("irs"), "votacoes");
+    expect(votes?.hits[0]).toEqual({
+      title: "Altera o Código do IRS para rendimentos do trabalho (7)",
+      meta: "29-10-2026 · Votação final global · Aprovado · Projeto de Lei n.º 394",
+      href: "/iniciativas/4994",
+    });
+  });
+
+  it("finds blog posts, linking to them", async () => {
+    const blog = group(await searchSite("como se faz"), "blog");
+    expect(blog?.hits[0]).toMatchObject({ title: "Como se faz uma lei", href: "/editorial/como-se-faz-uma-lei" });
+  });
+
+  it("finds upcoming agenda events, linking to them on the agenda", async () => {
+    const agenda = group(await searchSite("conselho de ministros"), "agenda");
+    expect(agenda?.hits[0]).toMatchObject({ title: "Conselho de Ministros", href: "/agenda#evento-conselho-ministros" });
+    expect(agenda?.hits[0]?.meta).toMatch(/^Governo · /);
+  });
+
   it("words are never an exact reference", async () => {
     expect(group(await searchSite("irs"), "exato")).toBeUndefined();
   });
@@ -197,11 +236,14 @@ describe("the site's search", () => {
       "exato",
       "orcamento",
       "iniciativas",
+      "votacoes",
       "pessoas",
       "partidos",
       "noticias",
       "historias",
+      "blog",
       "podcast",
+      "agenda",
       "contratos",
       "sitios",
       "forum",

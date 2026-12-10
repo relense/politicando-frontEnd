@@ -50,25 +50,16 @@ These were asked before and may already be done; check with the backend before b
 - **Hiding comments in admin,** without SQL.
 - **A dedicated sitemap list,** instead of walking pages of articles.
 
-## To ask: search, one request per section (10 Dec 2026)
+## Search, one request per section (10 Dec 2026)
 
 The header's search palette (`components/SearchPalette.tsx`) asks each section of the site's search on its own
 (`GET /api/procurar` → `lib/siteSearch.ts`) as the reader types. Each reader has 300 API requests a minute
-(`docs/rate-limits.md`), so every section must cost one request. Until each item below exists, that section is left out.
+(`docs/rate-limits.md`), so every section costs one request.
 
-1. **Every Budget year at once:** `GET /budget/proposals?q=…&limit=5`, the items of `/budget/:year/proposals` (each with
-   its `year`) across all years, newest first, an exact `number` (e.g. `1843C`) first. Today only the current Budget is
-   searched: one request per year would be about 20.
-2. **Blog posts:** `q` on `GET /editorial` (title and text, Portuguese stemming as on `/initiatives`), the daily
-   «o que aconteceu» included.
-3. **The agenda:** `q` on `GET /agenda` (an event's title and description).
-4. **Votes:** a search of plenary votes by words or the initiative's number, e.g. `GET /votes?q=…&limit=5`, each with its
-   date, phase, initiative (`id`, `type`, `number`, `title`) and result. No votes listing exists today.
-5. **The forum across boards:** `q` on one call for every board. Today search asks each board (`GET /forums/:board/threads?q=`),
-   one request per board.
-6. **Optional, podcast episodes:** `q` on `GET /podcast`. Today the latest 50 are matched by title in the frontend.
-
-Each in its `docs/*.md` with an example response.
+- **Live, read by the frontend:** `GET /budget/proposals?q=` (every Budget year; an older API without it falls back to
+  this year's Budget), `q` on `GET /editorial`, `GET /agenda` and `GET /podcast`, and `GET /votes?q=`.
+- **Still to ask: the forum across boards.** `q` on one call for every board. Today search asks each board
+  (`GET /forums/:board/threads?q=`), one request per board.
 
 ## Asked: admin «readers» (24 Nov 2026)
 

@@ -9,7 +9,8 @@ type Props = { searchParams: Promise<Record<string, string | string[] | undefine
 
 export const metadata: Metadata = {
   title: "Procurar",
-  description: "Procura pessoas, sítios, partidos, notícias, o podcast, iniciativas, o Orçamento, contratos públicos e o fórum.",
+  description:
+    "Procura pessoas, sítios, partidos, notícias, o blog, o podcast, a agenda, iniciativas, votações, o Orçamento, contratos públicos e o fórum.",
   alternates: { canonical: "/procurar" },
   // A search is the site's own pages again: kept out of the index.
   robots: { index: false, follow: true },
@@ -30,7 +31,7 @@ function Group({ group }: { group: SearchGroup }) {
       ) : (
         <ul className="mt-1 flex flex-col">
           {group.hits.map((hit) => (
-            <HitItem key={`${hit.title}|${hit.href}`} title={hit.title} meta={hit.meta} href={hit.href} />
+            <HitItem key={`${hit.title}|${hit.href}|${hit.meta ?? ""}`} title={hit.title} meta={hit.meta} href={hit.href} />
           ))}
         </ul>
       )}
@@ -57,8 +58,8 @@ export default async function SearchPage({ searchParams }: Props) {
       {!result && (
         <p className="mt-4 text-sm text-muted">
           Procura deputados, membros do Governo, eleitos das câmaras, assembleias e juntas, distritos, concelhos e freguesias, partidos,
-          notícias, episódios do podcast, iniciativas no Parlamento, propostas ao Orçamento, contratos públicos e conversas do fórum. Também
-          um número, como «1843C».
+          notícias, artigos do blog, episódios do podcast, a agenda, iniciativas e votações no Parlamento, propostas ao Orçamento de todos
+          os anos, contratos públicos e conversas do fórum. Também um número, como «1843C».
         </p>
       )}
       {result?.state === "too_short" && <p className="mt-4 text-sm text-muted">Escreve pelo menos 2 letras.</p>}

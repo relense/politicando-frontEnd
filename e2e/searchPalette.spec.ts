@@ -42,6 +42,8 @@ test("from any page: results as you type, grouped, the arrows and Enter open one
 test("the shortcuts open it, Esc closes it, and '/' typed in a box stays text", async ({ page, isMobile }) => {
   test.skip(isMobile, "Keyboard shortcuts are for keyboards.");
   await page.goto("/iniciativas");
+  // The shortcut's hint shows once the page's script runs, and with it the shortcuts.
+  await expect(page.getByRole("banner").locator("kbd")).toBeVisible();
   await page.keyboard.press("Control+k");
   await expect(box(page)).toBeFocused();
   await page.keyboard.press("Escape");
@@ -53,6 +55,24 @@ test("the shortcuts open it, Esc closes it, and '/' typed in a box stays text", 
   await filter.fill("a/b");
   await expect(filter).toHaveValue("a/b");
   await expect(palette(page)).toBeHidden();
+});
+
+test("votes, the blog, the agenda and earlier Budgets are searched too", async ({ page }) => {
+  await page.goto("/");
+  await openFromHeader(page);
+  const results = palette(page).getByRole("listbox", { name: "Resultados" });
+  await box(page).fill("irs");
+  await expect(results.getByRole("group", { name: "Votações" }).getByRole("option").first()).toContainText("Projeto de Lei n.º 394");
+  await box(page).fill("propinas");
+  await expect(results.getByRole("group", { name: "Orçamento do Estado" })).toContainText("OE 2026 · proposta n.º 40C");
+  await box(page).fill("como se faz");
+  await expect(results.getByRole("group", { name: "Blog" })).toContainText("Como se faz uma lei");
+  await box(page).fill("conselho de ministros");
+  await results
+    .getByRole("group", { name: "Agenda" })
+    .getByRole("option", { name: /Conselho de Ministros/ })
+    .click();
+  await expect(page).toHaveURL(/\/agenda#evento-conselho-ministros$/);
 });
 
 test("an exact number comes first, already chosen, and Enter goes there", async ({ page }) => {

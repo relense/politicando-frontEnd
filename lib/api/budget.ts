@@ -613,6 +613,24 @@ export async function getBudgetProposals(year: number, query: BudgetQuery = {}):
   return { items: raw.items.map(mapBudgetProposal), nextCursor: raw.nextCursor ?? null, total: raw.total ?? null };
 }
 
+/**
+ * Proposals from every Budget year (backend docs/budget-api.md, "GET /budget/proposals"): an exact number first, then the
+ * newest year. Null from an older API without it (404), so the caller can search this year's Budget instead.
+ */
+export async function searchBudgetProposals(q: string, limit = 5): Promise<BudgetProposalPage | null> {
+  try {
+    const raw = await request(
+      `/budget/proposals${searchOf({ q, limit })}`,
+      z.object({ items: z.array(z.unknown()), nextCursor: z.string().nullish(), total: z.number().nullish() }),
+      cached,
+    );
+    return { items: raw.items.map(mapBudgetProposal), nextCursor: raw.nextCursor ?? null, total: raw.total ?? null };
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return null;
+    throw error;
+  }
+}
+
 /** The proposals this account follows, for «A seguir»: newest followed first, 20 a page. Private, never cached. */
 export async function getFollowedBudgetProposals(cursor?: string | null): Promise<BudgetProposalPage> {
   const raw = await request(

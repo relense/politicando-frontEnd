@@ -205,7 +205,8 @@ export function SearchPalette({ ref }: { ref: Ref<HTMLDialogElement> }) {
 
           {!text.trim() && (
             <p className="px-2 py-2 text-sm text-muted">
-              Pessoas, partidos, sítios, propostas ao Orçamento, iniciativas, notícias, contratos e mais. Também um número, como «1843C».
+              Pessoas, partidos, propostas ao Orçamento, iniciativas, votações, notícias, o blog, a agenda, contratos e mais. Também um
+              número, como «1843C».
             </p>
           )}
 
@@ -232,7 +233,7 @@ export function SearchPalette({ ref }: { ref: Ref<HTMLDialogElement> }) {
                   </div>
                   {group.hits.map((hit, index) => (
                     <Option
-                      key={`${hit.href}|${hit.title}`}
+                      key={`${hit.href}|${hit.title}|${hit.meta ?? ""}`}
                       id={optionId(start + index)}
                       selected={active === start + index}
                       title={hit.title}

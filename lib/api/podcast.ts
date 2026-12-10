@@ -91,13 +91,17 @@ export async function getEarlierEpisodes(): Promise<PodcastEpisode[]> {
   }
 }
 
-/** The latest episodes, newest first, up to 50 (the API's most): what the site's search looks through. Throws when the API fails. */
-export async function getEpisodes(limit = 50): Promise<PodcastEpisode[]> {
-  return listEpisodes(limit, 0);
+/**
+ * Episodes newest first, up to 50 (the API's most). `q`: only those whose title has the words, across every episode
+ * (2–200 characters; backend docs/podcast-api.md). Throws when the API fails.
+ */
+export async function getEpisodes(limit = 50, q?: string): Promise<PodcastEpisode[]> {
+  return listEpisodes(limit, 0, q);
 }
 
-async function listEpisodes(limit: number, skip: number): Promise<PodcastEpisode[]> {
-  const answer = await request(`/podcast?limit=${limit}`, listSchema, { next: { revalidate: 300 } });
+async function listEpisodes(limit: number, skip: number, q?: string): Promise<PodcastEpisode[]> {
+  const query = q ? `&q=${encodeURIComponent(q)}` : "";
+  const answer = await request(`/podcast?limit=${limit}${query}`, listSchema, { next: { revalidate: 300 } });
   return answer.episodes.slice(skip).flatMap((item): PodcastEpisode[] => {
     const parsed = listedSchema.safeParse(item);
     if (!parsed.success) return [];
