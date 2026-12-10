@@ -151,9 +151,20 @@ export default function PrivacyPage() {
         <a href="https://dados.gov.pt" target="_blank" rel="noopener noreferrer">
           dados.gov.pt
         </a>
-        , que a lei obriga a serem públicos, para dar transparência à despesa pública (interesse legítimo). Alguns contratos são celebrados
-        com particulares: deles mostramos apenas o nome, dentro do contrato. Nunca mostramos o NIF de um particular, e não há página nem
-        pesquisa por pessoa. Quem se quiser opor pode escrever para <a href={`mailto:${PRIVACY_EMAIL}`}>{PRIVACY_EMAIL}</a>.
+        , que a lei obriga a serem públicos. Fazemo-lo para dar transparência à despesa pública, com base no nosso interesse legítimo e no
+        interesse do público em conhecê-la.
+      </p>
+      <p>
+        Alguns contratos são celebrados com particulares. Desses mostramos apenas o nome, tal como consta do contrato. Nunca mostramos o NIF
+        de um particular e não há página por pessoa.
+      </p>
+      <p>
+        Se o teu nome aparece num contrato e queres opor-te a que o mostremos, ou pedir a correção de um erro, escreve para{" "}
+        <a href={`mailto:${PRIVACY_EMAIL}`}>{PRIVACY_EMAIL}</a>. Respondemos no prazo de 30 dias.
+      </p>
+      <p>
+        Os dados continuam públicos no Portal BASE, que é a fonte oficial. Para os corrigir ou retirar na origem, o pedido tem de ser feito
+        à entidade pública que celebrou o contrato.
       </p>
 
       <h2>Alterações</h2>
