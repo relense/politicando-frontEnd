@@ -10,7 +10,6 @@ import type { DeputyDetail, DeputyVotesPage, GovernmentMemberDetail } from "@/li
  * gendered words; the Government's titles come gendered from the Government itself.
  */
 
-
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
 /** The posts that matter most right now, outside the chamber: the Government first, then leading a party. */
