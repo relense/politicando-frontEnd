@@ -406,9 +406,11 @@ export type PartyOverview = Party & {
   /** The latest legislativas; `coalition`: the votes are the coalition's, shared with its partners. */
   lastElection: { id: string; votes: number; validPct: number | null; mandates: number | null; coalition: boolean } | null;
   governmentMembers: number;
-  /** `href`: their deputy or Government page, when we have one. */
-  leader: { name: string; title: string | null; href: string | null } | null;
+  leader: (PartyLeader & { coLeaders: PartyLeader[] }) | null;
 };
+
+/** `href`: their deputy or Government page, when we have one. `since` ("YYYY-MM-DD") always comes with its source link. */
+export type PartyLeader = { name: string; title: string | null; href: string | null; since: string | null; sinceSource: string | null };
 
 export type PartyStanding = {
   seats: number;
