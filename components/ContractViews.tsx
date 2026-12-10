@@ -301,17 +301,17 @@ export function Ranking({
   );
 }
 
-/** "Fonte: Portal BASE / IMPIC", with when it was last imported. */
+/** "Fonte: Portal BASE (IMPIC), através do dados.gov.pt", with when it was last imported. */
 export function ContractsSource({ updatedAt, source }: { updatedAt?: string | null; source?: string | null }) {
   return (
     <p className="mt-10 border-t border-line pt-4 font-mono text-xs leading-relaxed text-muted">
       Fonte:{" "}
       {source ? (
         <a href={source} target="_blank" rel="noopener noreferrer" className="underline">
-          Portal BASE / IMPIC
+          Portal BASE (IMPIC), através do dados.gov.pt
         </a>
       ) : (
-        "Portal BASE / IMPIC"
+        "Portal BASE (IMPIC), através do dados.gov.pt"
       )}
       {updatedAt && ` · atualizado a ${formatDate(updatedAt.replace(" ", "T").replace(/\+00$/, "Z"))}`}. Valores sem IVA, tal como
       publicados pelas entidades públicas. Os textos dos contratos aparecem como foram publicados.

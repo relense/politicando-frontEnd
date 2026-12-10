@@ -1521,8 +1521,8 @@ test("each section link reads its name, then its description, apart", async ({ p
 test("privacy policy explains the public contracts and private individuals", async ({ page }) => {
   await page.goto("/privacidade");
   await expect(page.getByRole("heading", { name: "Contratos públicos" })).toBeVisible();
-  const text = ((await page.locator("p", { hasText: "portal BASE" }).textContent()) ?? "").replace(/\s+/g, " ");
-  expect(text).toContain("BASE (dados.gov.pt), que a lei obriga a serem públicos");
+  const text = ((await page.locator("p", { hasText: "Portal BASE (IMPIC)" }).textContent()) ?? "").replace(/\s+/g, " ");
+  expect(text).toContain("contratos públicos do Portal BASE (IMPIC), através do dados.gov.pt, que a lei obriga a serem públicos");
   expect(text).toContain("Nunca mostramos o NIF de um particular, e não há página nem pesquisa por pessoa.");
   expect(text).toContain("info@politicando.pt");
 });

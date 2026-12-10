@@ -147,11 +147,11 @@ export default function PrivacyPage() {
 
       <h2>Contratos públicos</h2>
       <p>
-        O Politicando republica os contratos públicos do portal BASE (
+        O Politicando republica os contratos públicos do Portal BASE (IMPIC), através do{" "}
         <a href="https://dados.gov.pt" target="_blank" rel="noopener noreferrer">
           dados.gov.pt
         </a>
-        ), que a lei obriga a serem públicos, para dar transparência à despesa pública (interesse legítimo). Alguns contratos são celebrados
+        , que a lei obriga a serem públicos, para dar transparência à despesa pública (interesse legítimo). Alguns contratos são celebrados
         com particulares: deles mostramos apenas o nome, dentro do contrato. Nunca mostramos o NIF de um particular, e não há página nem
         pesquisa por pessoa. Quem se quiser opor pode escrever para <a href={`mailto:${PRIVACY_EMAIL}`}>{PRIVACY_EMAIL}</a>.
       </p>
