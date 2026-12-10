@@ -84,17 +84,79 @@ const teamName = (field: string, name: string | null | undefined) =>
     ? HttpResponse.json({ error: { code: "invalid_request", message: `body/${field} That name is the team's` } }, { status: 400 })
     : null;
 
-/** Leaders, as the real API curates them: one in the Government, one a deputy, one with no page of ours. */
+/**
+ * Leaders, as the real API curates them: one in the Government, one a deputy, one with no page of ours, and Livre's two
+ * spokespeople. `since` comes with its source, or is null when no source gives the day.
+ */
+type MockLeader = {
+  name: string;
+  title: string;
+  deputyId: number | null;
+  governmentMemberId: string | null;
+  photoUrl: string | null;
+  since: string | null;
+  sinceSource: string | null;
+};
 const psLeader = deputies.find((deputy) => deputy.party === "ps")!;
-const leaders: Record<string, { name: string; title: string; deputyId: number | null; governmentMemberId: string | null }> = {
+const [livreFirst, livreSecond] = deputies.filter((deputy) => deputy.party === "livre") as [
+  (typeof deputies)[number],
+  (typeof deputies)[number],
+];
+const leaders: Record<string, MockLeader & { coLeaders: MockLeader[]; asOf: string }> = {
   psd: {
     name: government.primeMinister!.name!,
     title: "Presidente do PSD",
     deputyId: null,
     governmentMemberId: government.primeMinister!.id!,
+    photoUrl: null,
+    since: "2022-05-28",
+    sinceSource: "https://noticias.example/psd-elege-presidente",
+    coLeaders: [],
+    asOf: "2026-12-10",
   },
-  ps: { name: psLeader.name, title: "Secretário-geral do PS", deputyId: psLeader.id, governmentMemberId: null },
-  be: { name: "Marta Quintela", title: "Coordenadora do Bloco de Esquerda", deputyId: null, governmentMemberId: null },
+  ps: {
+    name: psLeader.name,
+    title: "Secretário-geral do PS",
+    deputyId: psLeader.id,
+    governmentMemberId: null,
+    photoUrl: null,
+    since: "2025-06-28",
+    sinceSource: "https://noticias.example/ps-elege-secretario-geral",
+    coLeaders: [],
+    asOf: "2026-12-10",
+  },
+  be: {
+    name: "Marta Quintela",
+    title: "Coordenadora do Bloco de Esquerda",
+    deputyId: null,
+    governmentMemberId: null,
+    photoUrl: null,
+    since: null,
+    sinceSource: null,
+    coLeaders: [],
+    asOf: "2026-12-10",
+  },
+  livre: {
+    name: livreFirst.name,
+    title: "Porta-voz do LIVRE",
+    deputyId: livreFirst.id,
+    governmentMemberId: null,
+    photoUrl: null,
+    since: null,
+    sinceSource: null,
+    coLeaders: [
+      {
+        name: livreSecond.name,
+        title: "Porta-voz do LIVRE",
+        deputyId: livreSecond.id,
+        governmentMemberId: null,
+        photoUrl: null,
+        since: "2026-07-12",
+        sinceSource: "https://noticias.example/livre-novo-porta-voz",
+      },
+    ],
+    asOf: "2026-12-10",
+  },
 };
 
 const answer = (result: ReturnType<typeof electionResult>) =>
