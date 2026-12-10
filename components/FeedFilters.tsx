@@ -349,7 +349,7 @@ export function FeedFilters({ parties, sources, filter, saved, q, order, view }:
         <button
           type="button"
           aria-expanded={searching}
-          aria-label={searching ? "Fechar a pesquisa" : "Procurar nas notícias"}
+          aria-label={searching ? "Fechar o filtro" : "Filtrar notícias"}
           onClick={() => setSearching(!searching)}
           className={`flex size-10 shrink-0 items-center justify-center rounded-full border sm:hidden ${searching ? "border-ink" : "border-line"}`}
         >
@@ -374,14 +374,14 @@ export function FeedFilters({ parties, sources, filter, saved, q, order, view }:
           {filter.parties.length > 0 && <input type="hidden" name="partido" value={filter.parties.join(",")} />}
           {filter.sources.length > 0 && <input type="hidden" name="fonte" value={filter.sources.join(",")} />}
           <label>
-            <span className="sr-only">Procurar nas notícias</span>
+            <span className="sr-only">Filtrar notícias</span>
             <input
               key={q}
               type="search"
               name="q"
               defaultValue={q}
               maxLength={100}
-              placeholder="Procurar nas notícias, ex.: «habitação»"
+              placeholder="Filtrar notícias…"
               className="h-10 w-full rounded-full border border-line bg-paper pl-10 pr-4 text-sm placeholder:text-muted focus:border-ink focus:outline-none"
             />
           </label>

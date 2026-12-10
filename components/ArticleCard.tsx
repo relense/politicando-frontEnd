@@ -93,10 +93,14 @@ export function ArticleCard({
         <Link prefetch={false} href={`${articlePath}#comentarios`} className={cardAction}>
           <CommentIcon />
           {/* On a phone the number alone, so the row fits; the word stays for screen readers. */}
-          <span>
-            <span className="tabular-nums">{formatNumber(article.commentsCount)}</span>{" "}
-            <span className="max-sm:sr-only">{article.commentsCount === 1 ? "comentário" : "comentários"}</span>
-          </span>
+          {article.commentsCount === 0 ? (
+            <span className="max-sm:sr-only">Comentar</span>
+          ) : (
+            <span>
+              <span className="tabular-nums">{formatNumber(article.commentsCount)}</span>{" "}
+              <span className="max-sm:sr-only">{article.commentsCount === 1 ? "comentário" : "comentários"}</span>
+            </span>
+          )}
         </Link>
         <CardShare path={articlePath} title={article.title} className={cardAction} compact />
         {article.url && (

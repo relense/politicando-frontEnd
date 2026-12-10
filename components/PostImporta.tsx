@@ -67,7 +67,13 @@ export function PostImporta({ slug, title, importa }: { slug: string; title: str
         }`}
       >
         <ImportanceDots importance={mine ? 1 : 0.35} />
-        <span>Importa</span> <span className={`tabular-nums ${mine ? "" : "text-muted"}`}>{formatNumber(count)}</span>
+        <span>Importa</span>
+        {count > 0 && (
+          <>
+            {" "}
+            <span className={`tabular-nums ${mine ? "" : "text-muted"}`}>{formatNumber(count)}</span>
+          </>
+        )}
         <span className="sr-only"> leitores dizem que «{title}» importa</span>
       </button>
       {failed && (

@@ -7,20 +7,29 @@ import { DeputyPortrait } from "@/components/DeputyProfile";
 import { Feed } from "@/components/Feed";
 import { PartyHemicycle } from "@/components/PartyHemicycle";
 import { PartyInitiatives } from "@/components/PartyInitiatives";
+import { LeaderSince, leadersOf } from "@/components/PartyLeader";
 import { PartyLogo } from "@/components/PartyLogo";
 import { PartyVoteSummary } from "@/components/PartyVoteSummary";
 import { PartyProfile } from "@/components/PartyProfile";
 import { PartyVotes } from "@/components/PartyVotes";
 import { loadFeed } from "@/lib/api/feed";
 import { NEWEST } from "@/lib/feedFilter";
-import { FEED_PAGE_SIZE, getElections, getInitiatives, getParliament, getParties, getPartyStandings } from "@/lib/api/client";
+import {
+  FEED_PAGE_SIZE,
+  getElections,
+  getInitiatives,
+  getParliament,
+  getParties,
+  getPartyOverview,
+  getPartyStandings,
+} from "@/lib/api/client";
 import { formatNumber, formatPercent } from "@/lib/format";
 import { partyLeaders } from "@/lib/parliament";
-import { getPartyVoteSummary } from "@/lib/api/partyVotes";
+import { getPartyVotes, getPartyVoteSummary } from "@/lib/api/partyVotes";
 import { findPartyByParam, partyPath } from "@/lib/parties";
 import { getPartyProfile } from "@/lib/partyProfiles";
-import type { DeputySummary, Election, Parliament, Party, PartyStanding } from "@/lib/types";
-import { breadcrumbs, clip, jsonLd, OG_BASE, partyLd } from "@/lib/seo";
+import type { DeputySummary, Election, Parliament, Party, PartyLeader, PartyStanding } from "@/lib/types";
+import { breadcrumbs, clipSentences, jsonLd, OG_BASE, partyLd } from "@/lib/seo";
 
 type Props = { params: Promise<{ name: string }>; searchParams: Promise<{ ver?: string | string[] }> };
 
@@ -43,7 +52,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const title = `${party.acronym}: ${party.name}`;
   return {
     title,
-    description: clip(getPartyProfile(party.slug)?.summary ?? `As últimas notícias sobre ${party.name}.`),
+    description: clipSentences(getPartyProfile(party.slug)?.summary ?? `As últimas notícias sobre ${party.name}.`),
     alternates: { canonical: partyPath(party.slug) },
     openGraph: { ...OG_BASE, title, url: partyPath(party.slug) },
   };
@@ -58,6 +67,8 @@ export default async function PartyPage({ params, searchParams }: Props) {
     // The party page works without Parliament or election data; those parts just aren't shown.
     getParliament().catch(() => null),
     getPartyStandings(),
+    // The leaders the API curates (the same request as the standings); without it, the posts in deputies' records.
+    getPartyOverview().catch(() => null),
     getElections("legislativas").catch((): Election[] => []),
   ]);
   // Not awaited if the party doesn't exist: keeps Node from reporting a failure nobody waited for.
@@ -73,19 +84,38 @@ export default async function PartyPage({ params, searchParams }: Props) {
   const loadNews = () => loadFeed({ party: party.slug, limit: FEED_PAGE_SIZE }, NEWEST);
   const news = !ver || ver === "noticias" ? loadNews() : null;
   news?.catch(() => {});
-  const [parliament, standings, legislativas] = await shared;
+  const [parliament, standings, overview, legislativas] = await shared;
   const seats = parliament?.groups.find((group) => group.party.slug === party.slug)?.seats ?? 0;
   // Tabs about Parliament only exist for parties with deputies.
   const tabs = seats > 0 ? TABS : TABS.filter((tab) => tab.value === "noticias");
   const tab: Tab = tabs.find((item) => item.value === ver)?.value ?? "noticias";
 
   const deputies = parliament ? sortDeputies(parliament.deputies, party.slug) : [];
-  const { leader } = partyLeaders(deputies, party.slug);
+  const curated = leadersOf(overview?.find((item) => item.slug === party.slug)?.leader ?? null);
+  const fromRecords = partyLeaders(deputies, party.slug).leader;
+  const leaders: PartyLeader[] =
+    curated.length > 0
+      ? curated
+      : fromRecords
+        ? [
+            {
+              name: fromRecords.deputy.name,
+              title: fromRecords.title,
+              href: `/deputados/${fromRecords.deputy.id}`,
+              since: null,
+              sinceSource: null,
+            },
+          ]
+        : [];
 
-  const [page, initiatives, votes] = await Promise.all([
+  const [page, initiatives, votes, votePage] = await Promise.all([
     tab === "noticias" ? (news ?? loadNews()) : null,
     seats > 0 && (tab === "noticias" || tab === "iniciativas") ? getInitiatives({ party: party.slug }).catch(() => null) : null,
     seats > 0 ? getPartyVoteSummary(party.slug) : null,
+    // The votes in the page's HTML: the first 20 on their tab, the latest 3 beside the news.
+    seats > 0 && (tab === "votacoes" || tab === "noticias")
+      ? getPartyVotes(party.slug, { page: 1, limit: tab === "votacoes" ? 20 : 3 }).catch(() => null)
+      : null,
   ]);
 
   const profile = getPartyProfile(party.slug);
@@ -155,7 +185,7 @@ export default async function PartyPage({ params, searchParams }: Props) {
             standing={standing}
             election={election}
             founded={profile?.founded ?? null}
-            leader={leader}
+            leaders={leaders}
           />
         )}
       </header>
@@ -197,7 +227,7 @@ export default async function PartyPage({ params, searchParams }: Props) {
                 </SidePanel>
                 {votes && (
                   <SidePanel title="Como votou" more={{ href: tabPath(party.slug, "votacoes"), label: "Todas" }}>
-                    <PartyVotes slug={party.slug} acronym={party.acronym} compact />
+                    <PartyVotes slug={party.slug} acronym={party.acronym} compact initialPage={votePage} />
                   </SidePanel>
                 )}
                 <SidePanel title="Iniciativas" more={{ href: tabPath(party.slug, "iniciativas"), label: "Todas" }}>
@@ -219,7 +249,7 @@ export default async function PartyPage({ params, searchParams }: Props) {
               O Parlamento regista os votos por bancada: aqui está o sentido de voto da bancada do {party.acronym} nas votações que decidem
               uma iniciativa (na generalidade e votação final global). Quando parte da bancada votou de outra forma, é assinalado.
             </p>
-            <PartyVotes slug={party.slug} acronym={party.acronym} summary={votes} />
+            <PartyVotes slug={party.slug} acronym={party.acronym} summary={votes} initialPage={votePage} />
           </section>
         )}
       </div>
@@ -248,7 +278,7 @@ function FactsCard({
   standing,
   election,
   founded,
-  leader,
+  leaders,
 }: {
   party: Party;
   parliament: Parliament | null;
@@ -256,12 +286,14 @@ function FactsCard({
   standing: PartyStanding | undefined;
   election: Election | null;
   founded: number | null;
-  leader: ReturnType<typeof partyLeaders<DeputySummary>>["leader"];
+  /** The leader, then whoever shares the post, each under its own title. */
+  leaders: PartyLeader[];
 }) {
   const voted = election && standing && standing.votes > 0;
-  const facts: { label: string; value: ReactNode }[] = [];
+  const facts: { key: string; label: ReactNode; value: ReactNode }[] = [];
   if (voted) {
     facts.push({
+      key: "election",
       label: election.name,
       value: (
         <>
@@ -271,25 +303,33 @@ function FactsCard({
       ),
     });
   }
-  if (founded) facts.push({ label: "Fundado em", value: founded });
-  if (leader) {
+  if (founded) facts.push({ key: "founded", label: "Fundado em", value: founded });
+  for (const leader of leaders) {
     facts.push({
-      label: leaderLabel(leader.title),
-      value: (
-        <Link href={`/deputados/${leader.deputy.id}`} className="hover:underline">
-          {leader.deputy.name}
+      key: `leader-${leader.name}`,
+      label: (
+        <>
+          {leader.title ? leaderLabel(leader.title) : "Líder"}
+          <LeaderSince leader={leader} />
+        </>
+      ),
+      value: leader.href ? (
+        <Link href={leader.href} className="hover:underline">
+          {leader.name}
         </Link>
+      ) : (
+        leader.name
       ),
     });
   }
-  if (voted) facts.push({ label: "Votos", value: formatNumber(standing.votes) });
+  if (voted) facts.push({ key: "votes", label: "Votos", value: formatNumber(standing.votes) });
   if (!parliament && facts.length === 0) return null;
 
   const total = parliament?.seatMap.seats.length ?? 230;
   const list = facts.length > 0 && (
     <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
       {facts.map((fact) => (
-        <div key={fact.label} className="flex min-w-0 flex-col-reverse">
+        <div key={fact.key} className="flex min-w-0 flex-col-reverse">
           <dd className="font-mono text-sm font-bold">{fact.value}</dd>
           <dt className="font-mono text-xs text-muted">{fact.label}</dt>
         </div>

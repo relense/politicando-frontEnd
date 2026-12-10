@@ -67,6 +67,13 @@ const postCommentStore = new Map<
 /** A few articles "mention" each deputy, so the deputy card has news to show. */
 const mentions = (articleId: number, deputyId: number) => (articleId + deputyId) % 9 === 0;
 
+/** Accents and case ignored, as the API's searches. */
+const fold = (text: string) =>
+  text
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+
 const fail = (status: number, code: string) => HttpResponse.json({ error: { code, message: code } }, { status });
 
 // Mirrors the real API, which rejects unknown fields.
@@ -84,17 +91,79 @@ const teamName = (field: string, name: string | null | undefined) =>
     ? HttpResponse.json({ error: { code: "invalid_request", message: `body/${field} That name is the team's` } }, { status: 400 })
     : null;
 
-/** Leaders, as the real API curates them: one in the Government, one a deputy, one with no page of ours. */
+/**
+ * Leaders, as the real API curates them: one in the Government, one a deputy, one with no page of ours, and Livre's two
+ * spokespeople. `since` comes with its source, or is null when no source gives the day.
+ */
+type MockLeader = {
+  name: string;
+  title: string;
+  deputyId: number | null;
+  governmentMemberId: string | null;
+  photoUrl: string | null;
+  since: string | null;
+  sinceSource: string | null;
+};
 const psLeader = deputies.find((deputy) => deputy.party === "ps")!;
-const leaders: Record<string, { name: string; title: string; deputyId: number | null; governmentMemberId: string | null }> = {
+const [livreFirst, livreSecond] = deputies.filter((deputy) => deputy.party === "livre") as [
+  (typeof deputies)[number],
+  (typeof deputies)[number],
+];
+const leaders: Record<string, MockLeader & { coLeaders: MockLeader[]; asOf: string }> = {
   psd: {
     name: government.primeMinister!.name!,
     title: "Presidente do PSD",
     deputyId: null,
     governmentMemberId: government.primeMinister!.id!,
+    photoUrl: null,
+    since: "2022-05-28",
+    sinceSource: "https://noticias.example/psd-elege-presidente",
+    coLeaders: [],
+    asOf: "2026-12-10",
   },
-  ps: { name: psLeader.name, title: "Secretário-geral do PS", deputyId: psLeader.id, governmentMemberId: null },
-  be: { name: "Marta Quintela", title: "Coordenadora do Bloco de Esquerda", deputyId: null, governmentMemberId: null },
+  ps: {
+    name: psLeader.name,
+    title: "Secretário-geral do PS",
+    deputyId: psLeader.id,
+    governmentMemberId: null,
+    photoUrl: null,
+    since: "2025-06-28",
+    sinceSource: "https://noticias.example/ps-elege-secretario-geral",
+    coLeaders: [],
+    asOf: "2026-12-10",
+  },
+  be: {
+    name: "Marta Quintela",
+    title: "Coordenadora do Bloco de Esquerda",
+    deputyId: null,
+    governmentMemberId: null,
+    photoUrl: null,
+    since: null,
+    sinceSource: null,
+    coLeaders: [],
+    asOf: "2026-12-10",
+  },
+  livre: {
+    name: livreFirst.name,
+    title: "Porta-voz do LIVRE",
+    deputyId: livreFirst.id,
+    governmentMemberId: null,
+    photoUrl: null,
+    since: null,
+    sinceSource: null,
+    coLeaders: [
+      {
+        name: livreSecond.name,
+        title: "Porta-voz do LIVRE",
+        deputyId: livreSecond.id,
+        governmentMemberId: null,
+        photoUrl: null,
+        since: "2026-07-12",
+        sinceSource: "https://noticias.example/livre-novo-porta-voz",
+      },
+    ],
+    asOf: "2026-12-10",
+  },
 };
 
 const answer = (result: ReturnType<typeof electionResult>) =>
@@ -152,7 +221,11 @@ export const handlers = [
   ),
   // The episodes as a list (backend docs/podcast-api.md: GET /podcast), newest first, the newest included; fictional.
   http.get(`${API}/podcast`, ({ request }) => {
-    const limit = Number(new URL(request.url).searchParams.get("limit") ?? 10);
+    const params = new URL(request.url).searchParams;
+    const limit = Number(params.get("limit") ?? 10);
+    // Search (docs/podcast-api.md): only `episodes` is filtered; `latest` stays the newest.
+    const q = params.get("q");
+    if (q !== null && q.trim().length < 2) return HttpResponse.json({ error: { code: "invalid_query" } }, { status: 400 });
     const titles = [
       "18 nov. · O Orçamento na reta final, explicado",
       "17 nov. · A semana no Parlamento começa com a saúde",
@@ -178,7 +251,7 @@ export const handlers = [
         embedUrl: "https://open.spotify.com/embed/show/6qMcWa60jvf3CqsSZtzPtT",
       },
       latest: episodes[0] ?? null,
-      episodes,
+      episodes: q ? episodes.filter((episode) => fold(episode.title).includes(fold(q.trim()))) : episodes,
     });
   }),
   http.get(`${API}/editorial`, ({ request }) => {
@@ -187,8 +260,14 @@ export const handlers = [
     const kind = params.get("kind");
     const limit = Number(params.get("limit") ?? 10);
     const page = Number(params.get("page") ?? 1);
+    // Search (docs/editorial-api.md): title, subtitle and text, 2–200 characters, accents and case ignored.
+    const q = params.get("q");
+    if (q !== null && q.trim().length < 2) return HttpResponse.json({ error: { code: "invalid_query" } }, { status: 400 });
     const matching = publicPosts().filter(
-      (post) => (featured === null || String(post.featured) === featured) && (!kind || post.kind === kind),
+      (post) =>
+        (featured === null || String(post.featured) === featured) &&
+        (!kind || post.kind === kind) &&
+        (!q || fold(`${post.title} ${post.subtitle ?? ""} ${post.body ?? ""}`).includes(fold(q.trim()))),
     );
     // The list has no body.
     const items = matching.slice((page - 1) * limit, page * limit).map((post) => ({ ...post, body: undefined, ...postCounts(post.slug) }));
@@ -419,6 +498,29 @@ export const handlers = [
     if (!detail) return fail(404, "not_found");
     const related = detail.coverage?.articles ? articles.slice(detail.id % 20, (detail.id % 20) + 3) : [];
     return HttpResponse.json({ ...detail, legislature: "XVII", articles: related });
+  }),
+  // Every plenary vote, newest first, each with its initiative (docs/parliament-api.md, "GET /votes"). A number (377 or
+  // 377/XVII) puts that initiative's votes first; otherwise words in the initiative's title.
+  http.get(`${API}/votes`, ({ request }) => {
+    const search = new URL(request.url).searchParams;
+    const q = search.get("q")?.trim() ?? "";
+    const limit = Number(search.get("limit") ?? 10);
+    const start = Number(search.get("cursor") ?? 0);
+    const number = q.match(/^(\d+)(?:\/[IVXLC]+)?$/i)?.[1] ?? null;
+    const all = initiativeDetails
+      .flatMap((detail) =>
+        (detail.votes ?? []).map((vote) => ({
+          ...vote,
+          initiative: { id: detail.id, type: detail.type, number: detail.number, title: detail.title },
+        })),
+      )
+      .filter((vote) => !q || vote.initiative.number === number || fold(vote.initiative.title).includes(fold(q)))
+      .sort(
+        (a, b) =>
+          Number(b.initiative.number === number) - Number(a.initiative.number === number) || (b.date ?? "").localeCompare(a.date ?? ""),
+      );
+    const items = all.slice(start, start + limit);
+    return HttpResponse.json({ items, nextCursor: start + limit < all.length ? String(start + limit) : null, total: all.length });
   }),
   http.get(`${API}/initiatives`, ({ request }) => {
     const search = new URL(request.url).searchParams;

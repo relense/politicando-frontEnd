@@ -66,3 +66,16 @@ export function reviewedLabel(day: string | null): string | null {
   const month = MONTHS[Number(match[2]) - 1];
   return month ? `Revisto a ${Number(match[3])} ${month} ${match[1]}` : null;
 }
+
+/** A career newest first: what's ongoing, then by start date, latest first; undated steps last, in their given order. */
+export function newestFirst<T extends { from: string | null; current: boolean }>(steps: readonly T[]): T[] {
+  return steps
+    .map((step, index) => ({ step, index }))
+    .sort((a, b) => {
+      if (a.step.current !== b.step.current) return a.step.current ? -1 : 1;
+      if (a.step.from && b.step.from && a.step.from !== b.step.from) return a.step.from < b.step.from ? 1 : -1;
+      if (Boolean(a.step.from) !== Boolean(b.step.from)) return a.step.from ? -1 : 1;
+      return a.index - b.index;
+    })
+    .map(({ step }) => step);
+}

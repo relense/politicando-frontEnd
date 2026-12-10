@@ -50,6 +50,17 @@ These were asked before and may already be done; check with the backend before b
 - **Hiding comments in admin,** without SQL.
 - **A dedicated sitemap list,** instead of walking pages of articles.
 
+## Search, one request per section (10 Dec 2026)
+
+The header's search palette (`components/SearchPalette.tsx`) asks each section of the site's search on its own
+(`GET /api/procurar` → `lib/siteSearch.ts`) as the reader types. Each reader has 300 API requests a minute
+(`docs/rate-limits.md`), so every section costs one request.
+
+- **Live, read by the frontend:** `GET /budget/proposals?q=` (every Budget year; an older API without it falls back to
+  this year's Budget), `q` on `GET /editorial`, `GET /agenda` and `GET /podcast`, and `GET /votes?q=`.
+- **Still to ask: the forum across boards.** `q` on one call for every board. Today search asks each board
+  (`GET /forums/:board/threads?q=`), one request per board.
+
 ## Asked: admin «readers» (24 Nov 2026)
 
 The frontend has built `/admin/utilizadores` (list) and `/admin/utilizadores/:id` (one reader) against mocks of

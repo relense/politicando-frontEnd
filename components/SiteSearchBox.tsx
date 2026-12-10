@@ -1,16 +1,8 @@
 import Form from "next/form";
 
-/** «Procurar no Politicando»: one search across the site, opening /procurar. `compact`: the square beside the news. */
-export function SiteSearchBox({
-  defaultValue = "",
-  compact = false,
-  autoFocus = false,
-}: {
-  defaultValue?: string;
-  compact?: boolean;
-  autoFocus?: boolean;
-}) {
-  const form = (
+/** «Procurar no Politicando» on /procurar: one search across the site. Everywhere else, the header's palette. */
+export function SiteSearchBox({ defaultValue = "", autoFocus = false }: { defaultValue?: string; autoFocus?: boolean }) {
+  return (
     <Form action="/procurar" role="search" aria-label="Procurar no Politicando" className="flex gap-2">
       <label className="min-w-0 flex-1">
         <span className="sr-only">Procurar no Politicando</span>
@@ -20,7 +12,7 @@ export function SiteSearchBox({
           defaultValue={defaultValue}
           maxLength={100}
           autoFocus={autoFocus}
-          placeholder={compact ? "Pessoas, sítios, leis…" : "Pessoas, sítios, partidos, leis, contratos…"}
+          placeholder="Pessoas, sítios, partidos, leis, contratos…"
           className="h-10 w-full rounded-full border border-line bg-paper px-4 text-sm placeholder:text-muted focus:border-ink focus:outline-none"
         />
       </label>
@@ -32,14 +24,5 @@ export function SiteSearchBox({
         Procurar
       </button>
     </Form>
-  );
-  if (!compact) return form;
-  return (
-    <section aria-labelledby="procurar-no-site" className="rounded-2xl border border-line p-4">
-      <h2 id="procurar-no-site" className="mb-2 font-mono text-[11px] font-bold uppercase tracking-widest">
-        Procurar no Politicando
-      </h2>
-      {form}
-    </section>
   );
 }

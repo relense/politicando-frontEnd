@@ -11,7 +11,7 @@ import { authorsShort, budgetBox, budgetTally, partyShort, resultsAwaited, sessi
 import { formatDate, formatLongDate, formatNumber, lisbonDay } from "@/lib/format";
 import { partyColor } from "@/lib/parliament";
 import { ProgressBar, ResultBadge, ToneBadge, VoteChips } from "./BudgetParts";
-import { latestVote, proposalPath } from "./ProposalItem";
+import { latestVote, phaseName, proposalPath } from "./ProposalItem";
 import { ProvisionalNote } from "./ProvisionalNote";
 
 export type BudgetBoxData = { year: BudgetYear; summary: BudgetSummary; latest: BudgetProposal | null };
@@ -192,6 +192,7 @@ export function BudgetBox({
             </Link>
             <p className="mb-2 font-mono text-[11px] text-muted">
               {authorsShort(latest.authors) ? `${authorsShort(latest.authors)} · ` : ""}n.º {latest.number}
+              {latestVote(latest) && phaseName(latestVote(latest)!) ? ` · votação em ${phaseName(latestVote(latest)!)!.toLowerCase()}` : ""}
             </p>
             {latestVote(latest) && <VoteChips vote={latestVote(latest)!} label={`Como votou cada partido na proposta ${latest.number}`} />}
             <Link

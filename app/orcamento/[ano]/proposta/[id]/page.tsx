@@ -7,7 +7,7 @@ import { cache } from "react";
 import { ImplementationSection } from "@/components/budget/AfterVote";
 import { ResultBadge } from "@/components/budget/BudgetParts";
 import { BudgetFollow } from "@/components/budget/BudgetFollow";
-import { AutomaticLabel, PlannedLine, ProposalVotes, ScriptLink } from "@/components/budget/ProposalItem";
+import { PlannedLine, ProposalVotes, ScriptLink } from "@/components/budget/ProposalItem";
 import { ProposalNewsList, ProposalStatements } from "@/components/budget/ProposalPress";
 import { authorsPhrase, partyFull, resultsAwaited, tidyStatus, votedLine } from "@/lib/budget";
 import { getBudgetProposal, getBudgets } from "@/lib/api/budget";
@@ -85,6 +85,7 @@ export default async function BudgetProposalPage({ params }: Props) {
         <section aria-labelledby="resumo" className="mt-4 rounded-xl bg-surface px-4 py-3">
           <h2 id="resumo" className="font-mono text-[11px] font-bold uppercase tracking-widest text-muted">
             Resumo
+            {proposal.plain.automatic && <span className="font-normal normal-case tracking-normal"> · Gerado por IA</span>}
           </h2>
           <p className="mt-1 text-base leading-snug [overflow-wrap:anywhere]">{proposal.plain.summary}</p>
         </section>
@@ -137,12 +138,11 @@ export default async function BudgetProposalPage({ params }: Props) {
             Fonte: Parlamento <span aria-hidden="true">↗</span>
           </a>
         )}
-        <AutomaticLabel proposal={proposal} />
       </p>
       <p className="mt-4 font-mono text-[11px] text-muted">
         Resultados nos termos do Parlamento. O texto da proposta está no PDF oficial
         {proposal.plain?.automatic
-          ? "; o resumo foi escrito automaticamente a partir dele."
+          ? "; o resumo foi gerado por inteligência artificial a partir dele e não foi revisto por uma pessoa."
           : proposal.plain
             ? "."
             : "; ainda não temos um resumo simples."}

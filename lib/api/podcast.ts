@@ -83,28 +83,40 @@ const listedSchema = z.object({
 /** The episodes before the newest one (the box above shows that), up to 10. Empty when there are none or the API fails. */
 export async function getEarlierEpisodes(): Promise<PodcastEpisode[]> {
   try {
-    const answer = await request("/podcast?limit=11", listSchema, { next: { revalidate: 300 } });
     // The first is the newest, whatever its shape: the box above shows it.
-    const episodes = answer.episodes.slice(1).flatMap((item): PodcastEpisode[] => {
-      const parsed = listedSchema.safeParse(item);
-      if (!parsed.success) return [];
-      // Only Spotify's own episode links: each row plays that episode.
-      const link = podcastFromUrl(parsed.data.url);
-      if (link?.kind !== "episode") return [];
-      return [
-        {
-          title: parsed.data.title.trim(),
-          publishedAt: parsed.data.publishedAt ?? null,
-          durationSeconds: parsed.data.durationSeconds ?? null,
-          imageUrl: safeHttpUrl(parsed.data.imageUrl),
-          url: link.url,
-          embedUrl: link.embedUrl,
-        },
-      ];
-    });
-    return episodes.slice(0, 10);
+    return (await listEpisodes(11, 1)).slice(0, 10);
   } catch (error) {
     if (error instanceof ApiError) return [];
     throw error;
   }
+}
+
+/**
+ * Episodes newest first, up to 50 (the API's most). `q`: only those whose title has the words, across every episode
+ * (2–200 characters; backend docs/podcast-api.md). Throws when the API fails.
+ */
+export async function getEpisodes(limit = 50, q?: string): Promise<PodcastEpisode[]> {
+  return listEpisodes(limit, 0, q);
+}
+
+async function listEpisodes(limit: number, skip: number, q?: string): Promise<PodcastEpisode[]> {
+  const query = q ? `&q=${encodeURIComponent(q)}` : "";
+  const answer = await request(`/podcast?limit=${limit}${query}`, listSchema, { next: { revalidate: 300 } });
+  return answer.episodes.slice(skip).flatMap((item): PodcastEpisode[] => {
+    const parsed = listedSchema.safeParse(item);
+    if (!parsed.success) return [];
+    // Only Spotify's own episode links: each row plays that episode.
+    const link = podcastFromUrl(parsed.data.url);
+    if (link?.kind !== "episode") return [];
+    return [
+      {
+        title: parsed.data.title.trim(),
+        publishedAt: parsed.data.publishedAt ?? null,
+        durationSeconds: parsed.data.durationSeconds ?? null,
+        imageUrl: safeHttpUrl(parsed.data.imageUrl),
+        url: link.url,
+        embedUrl: link.embedUrl,
+      },
+    ];
+  });
 }

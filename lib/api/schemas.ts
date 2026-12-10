@@ -1,5 +1,21 @@
 import { z } from "zod";
 
+/** A party's leader (see the backend's docs/parties-api.md). */
+export const leaderSchema = z.object({
+  name: z.string(),
+  title: z.string().nullish(),
+  deputyId: z.number().nullish().catch(null),
+  governmentMemberId: z.string().nullish().catch(null),
+  /** When they were elected to the post, "YYYY-MM-DD"; null when no source gives the day. */
+  since: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .nullish()
+    .catch(null),
+  /** The news report that gives `since`. */
+  sinceSource: z.string().nullish().catch(null),
+});
+
 export const partySchema = z.object({
   slug: z.string(),
   acronym: z.string(),
@@ -13,12 +29,10 @@ export const partySchema = z.object({
   /** People in office whose deputy record belongs to the party: a lower bound. */
   governmentMembers: z.number().nullish(),
   /** Curated by hand, for the parties with seats. */
-  leader: z
-    .object({
-      name: z.string(),
-      title: z.string().nullish(),
-      deputyId: z.number().nullish(),
-      governmentMemberId: z.string().nullish(),
+  leader: leaderSchema
+    .extend({
+      /** Who shares the post (Livre's two spokespeople); [] for every other party. */
+      coLeaders: z.array(z.unknown()).nullish().catch(null),
     })
     .nullish(),
 });
@@ -409,6 +423,7 @@ export const errorSchema = z.object({
 });
 
 export type ApiParty = z.infer<typeof partySchema>;
+export type ApiLeader = z.infer<typeof leaderSchema>;
 export type ApiArticle = z.infer<typeof articleSchema>;
 export type ApiComment = z.infer<typeof commentSchema>;
 export type ApiDeputySummary = z.infer<typeof deputySummarySchema>;

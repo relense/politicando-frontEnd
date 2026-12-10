@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { breadcrumbs, clip, filteredListRobots, jsonLd } from "@/lib/seo";
+import { breadcrumbs, clip, clipSentences, filteredListRobots, jsonLd } from "@/lib/seo";
 
 describe("seo helpers", () => {
   it("clips long descriptions at a word, with an ellipsis", () => {
@@ -30,5 +30,23 @@ describe("seo helpers", () => {
     expect(filteredListRobots({ filters: ["psd", "digital"] })).toEqual({ index: false, follow: true });
     expect(filteredListRobots({ filters: [null], narrowing: true })).toEqual({ index: false, follow: true });
     expect(filteredListRobots({ filters: [], search: "irs" })).toEqual({ index: false, follow: true });
+  });
+});
+
+describe("clipSentences: a description made of whole sentences", () => {
+  it("keeps the sentences that fit, never a cut one", () => {
+    const text =
+      "O PS é um partido de centro-esquerda fundado em 1973. " +
+      "Governou Portugal em vários períodos desde 1976 e tem a maior bancada da oposição. " +
+      "Terceira frase longa que já não cabe no limite de caracteres.";
+    const out = clipSentences(text);
+    expect(out).toBe(
+      "O PS é um partido de centro-esquerda fundado em 1973. Governou Portugal em vários períodos desde 1976 e tem a maior bancada da oposição.",
+    );
+    expect(out).not.toMatch(/…$/);
+  });
+
+  it("falls back to a cut at a word when the first sentence alone is too long", () => {
+    expect(clipSentences("palavra ".repeat(40).trim() + ".")).toMatch(/…$/);
   });
 });

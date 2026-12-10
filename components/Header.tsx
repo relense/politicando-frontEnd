@@ -1,12 +1,38 @@
 "use client";
 
 import Link from "next/link";
-import { useRef } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { PartyDrawer } from "./PartyDrawer";
+import { SearchPalette } from "./SearchPalette";
 import { AccountMenu } from "./account/AccountMenu";
+
+const noSubscription = () => () => {};
+const shortcutLabel = () => (/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? "⌘K" : "Ctrl K");
 
 export function Header() {
   const drawerRef = useRef<HTMLDialogElement>(null);
+  const searchRef = useRef<HTMLDialogElement>(null);
+  // "⌘K" on Apple devices, "Ctrl K" elsewhere: known only in the browser, so nothing in the server's HTML.
+  const shortcut = useSyncExternalStore(noSubscription, shortcutLabel, () => null);
+
+  useEffect(() => {
+    // ⌘K or Ctrl+K anywhere; "/" when the reader isn't typing in a box.
+    function onKey(event: KeyboardEvent) {
+      const dialog = searchRef.current;
+      if (!dialog || dialog.open) return;
+      const target = event.target as HTMLElement | null;
+      const typing = target?.closest("input, textarea, select, [contenteditable='true']");
+      const command = (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k";
+      if (command || (event.key === "/" && !typing && !event.metaKey && !event.ctrlKey && !event.altKey)) {
+        // Another dialog open (the menu, a form): leave it be.
+        if (document.querySelector("dialog[open]")) return;
+        event.preventDefault();
+        dialog.showModal();
+      }
+    }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
 
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-paper">
@@ -32,22 +58,34 @@ export function Header() {
           <Link href="/parlamento" className="hidden rounded px-2 py-1.5 font-mono text-sm font-bold hover:bg-surface sm:block lg:hidden">
             Parlamento
           </Link>
-          {/* The site's search: beside the news on wide screens, here elsewhere. */}
+          {/* The site's search, on every page: a field-like button from lg, the icon below. Without JavaScript, /procurar. */}
           <Link
             href="/procurar"
-            aria-label="Procurar no Politicando"
-            className="flex size-10 items-center justify-center rounded hover:bg-surface xl:hidden"
+            aria-haspopup="dialog"
+            aria-keyshortcuts="Control+K Meta+K /"
+            onClick={(event) => {
+              event.preventDefault();
+              searchRef.current?.showModal();
+            }}
+            className="flex size-10 items-center justify-center gap-2 rounded hover:bg-surface lg:h-9 lg:w-56 lg:justify-start lg:border lg:border-line lg:px-3 lg:text-sm lg:text-muted"
           >
-            <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5 fill-none stroke-current stroke-2">
+            <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5 shrink-0 fill-none stroke-current stroke-2 lg:size-4">
               <circle cx="11" cy="11" r="7" />
               <path d="m20 20-4-4" />
             </svg>
+            <span className="sr-only lg:not-sr-only lg:flex-1">Procurar…</span>
+            {shortcut && (
+              <kbd aria-hidden="true" className="hidden rounded border border-line px-1.5 font-mono text-[11px] lg:inline">
+                {shortcut}
+              </kbd>
+            )}
           </Link>
           {/* The account (the theme moved into its menu, and into the sections menu without one). */}
           <AccountMenu />
         </div>
       </div>
       <PartyDrawer ref={drawerRef} />
+      <SearchPalette ref={searchRef} />
     </header>
   );
 }

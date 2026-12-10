@@ -39,7 +39,7 @@ import { partyColor } from "@/lib/parliament";
 import { AfterVoteSection } from "./AfterVote";
 import { BudgetBox } from "./BudgetBox";
 import { HeadlineColumns, ProgressBar, ResultBadge, SharesBar, ToneBadge } from "./BudgetParts";
-import { ProposalMeta, proposalPath } from "./ProposalItem";
+import { ProposalMeta, proposalPath, SummaryLabel } from "./ProposalItem";
 import { FilterButton, LinkPending, LoadingNote } from "./Pending";
 import { ProposalList } from "./ProposalList";
 import { ProvisionalNote } from "./ProvisionalNote";
@@ -237,22 +237,22 @@ export function BudgetYearView({
           </div>
           <h1 className="font-serif text-3xl font-bold leading-tight sm:text-4xl">Orçamento do Estado {year.year}</h1>
           <p className="mt-2 flex flex-wrap items-center gap-2 font-mono text-xs text-muted">
-            {stage && <ToneBadge tone={stage.tone}>{stage.label}</ToneBadge>}
+            {stage && <ToneBadge tone={stage.tone}>{stage.label}</ToneBadge>}{" "}
             {final ? (
               <span>Votação final global a {formatDate(final.date)}</span>
             ) : general ? (
               <span>
                 {/^aprovad/i.test(general.result) ? "Aprovado" : "Chumbado"} na generalidade a {formatDate(general.date)}
               </span>
-            ) : null}
-            {finalSession && general && <span aria-hidden="true">·</span>}
+            ) : null}{" "}
+            {finalSession && general && <span aria-hidden="true">·</span>}{" "}
             {finalSession && (
               <span>
                 Votação final global marcada para {formatDate(finalSession.startsAt)}
                 {!finalSession.allDay && sessionTime(finalSession.startsAt) ? `, às ${sessionTime(finalSession.startsAt)}` : ""}
               </span>
-            )}
-            {bill?.legislature && !current && <span>· {bill.legislature} Legislatura</span>}
+            )}{" "}
+            {bill?.legislature && !current && <span>· {bill.legislature} Legislatura</span>}{" "}
             {current && year.syncedAt && <span>· atualizado {formatRelative(year.syncedAt, now)}</span>}
           </p>
         </header>
@@ -266,13 +266,13 @@ export function BudgetYearView({
             <HeadlineColumns vote={headline} acronymOf={acronymOf} />
             {!current && summary && (
               <p className="mt-3 flex flex-wrap gap-x-4 font-mono text-xs">
-                <span className="font-bold">{formatNumber(year.proposals)} propostas de alteração</span>
+                <span className="font-bold">{formatNumber(year.proposals)} propostas de alteração</span>{" "}
                 <span>
                   <span aria-hidden="true" style={{ color: "var(--favor)" }}>
                     ●{" "}
                   </span>
                   {formatNumber(approved)} aprovadas
-                </span>
+                </span>{" "}
                 <span>
                   <span aria-hidden="true" style={{ color: "var(--contra)" }}>
                     ●{" "}
@@ -308,7 +308,7 @@ export function BudgetYearView({
                 <span className="text-sm">
                   propostas de alteração já votadas, de <strong>{formatNumber(tally.total)}</strong>
                 </span>
-              </span>
+              </span>{" "}
               <span className="font-mono text-xs text-muted">
                 {formatNumber(tally.pending)} {resultsLate ? "com resultado por publicar" : "por votar"}
               </span>
@@ -323,19 +323,19 @@ export function BudgetYearView({
                     ●{" "}
                   </span>
                   {formatNumber(approved)} aprovadas
-                </span>
+                </span>{" "}
                 <span>
                   <span aria-hidden="true" style={{ color: "var(--contra)" }}>
                     ●{" "}
                   </span>
                   {formatNumber(rejected)} rejeitadas
-                </span>
+                </span>{" "}
                 {tally.other > 0 && (
                   <span>
                     {formatNumber(tally.other)} {tally.otherLabel}
                   </span>
                 )}
-              </span>
+              </span>{" "}
               {sessionDays(summary, now) && <span>Próximos dias de votação: {sessionDays(summary, now)}</span>}
             </p>
           </section>
@@ -376,7 +376,7 @@ export function BudgetYearView({
                   <h3 className="mt-1 font-serif text-xl font-bold leading-snug [overflow-wrap:anywhere]">{todayVoted[0]!.title}</h3>
                   {todayVoted[0]!.plain && (
                     <p className="mt-1 text-sm leading-snug [overflow-wrap:anywhere]">
-                      <span className="mr-1.5 font-mono text-[10px] font-bold uppercase tracking-widest text-muted">Resumo</span>
+                      <SummaryLabel proposal={todayVoted[0]!} />
                       {todayVoted[0]!.plain.summary}
                     </p>
                   )}
@@ -512,6 +512,10 @@ export function BudgetYearView({
                 );
               })}
             </ul>
+            <p className="mt-2 text-xs text-muted">
+              Propostas conjuntas contam para cada partido que as assina, por isso a soma é superior ao total. O mesmo nos temas: uma
+              proposta pode ter mais do que um tema.
+            </p>
             <p className="mt-2 flex gap-3 font-mono text-[11px] text-muted">
               <span>
                 <span aria-hidden="true" style={{ color: "var(--favor)" }}>
@@ -547,12 +551,12 @@ export function BudgetYearView({
               {filters.planned && <input type="hidden" name="previsto" value={filters.planned} />}
               {filters.applied && <input type="hidden" name="aplicacao" value={filters.applied} />}
               <label className="min-w-0 flex-1 basis-60">
-                <span className="sr-only">Procurar nas propostas</span>
+                <span className="sr-only">Filtrar propostas</span>
                 <input
                   type="search"
                   name="q"
                   defaultValue={filters.q ?? ""}
-                  placeholder="Procurar: IRS, IVA, artigo 9.º…"
+                  placeholder="Filtrar propostas…"
                   className="w-full rounded-full border border-line bg-paper px-4 py-2 text-sm"
                 />
               </label>
