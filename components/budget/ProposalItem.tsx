@@ -30,31 +30,35 @@ export function ProposalMeta({ proposal, today, awaited = false }: { proposal: B
   );
 }
 
-/** Beside «PDF oficial» when a model wrote the summary from it. */
-export const AutomaticLabel = ({ proposal }: { proposal: BudgetProposal }) =>
-  proposal.plain?.automatic ? <span className="self-center font-mono text-[11px] text-muted">Resumo automático</span> : null;
+/** «Resumo», and «· Gerado por IA» when a model wrote it. */
+export const SummaryLabel = ({ proposal }: { proposal: BudgetProposal }) => (
+  <span className="mr-1.5 font-mono text-[10px] font-bold uppercase tracking-widest text-muted">
+    Resumo{proposal.plain?.automatic && <span className="font-normal normal-case tracking-normal"> · Gerado por IA</span>}{" "}
+  </span>
+);
 
 /** The vote that decided it: the last one (the plenary's, when called up). */
 export const latestVote = (proposal: BudgetProposal): BudgetVote | null => proposal.votes[proposal.votes.length - 1] ?? null;
 
-/** A part's own heading, when voted in parts. */
-const partHeading = (vote: BudgetVote) =>
-  [vote.parts.join("; "), vote.phase === "plenary" ? "Plenário" : vote.phase === "committee" ? "Comissão" : null, formatDate(vote.votedOn)]
-    .filter(Boolean)
-    .join(" · ");
+/** Where a vote was taken: «Comissão» or «Plenário» (null when the source doesn't say). */
+export const phaseName = (vote: BudgetVote): string | null =>
+  vote.phase === "plenary" ? "Plenário" : vote.phase === "committee" ? "Comissão" : null;
+
+/** A vote's own heading: its parts, where it was taken and when. */
+const partHeading = (vote: BudgetVote) => [vote.parts.join("; "), phaseName(vote), formatDate(vote.votedOn)].filter(Boolean).join(" · ");
 
 /** Every vote of a proposal, each in three columns. */
 export function ProposalVotes({ proposal }: { proposal: BudgetProposal }) {
   if (proposal.votes.length === 0) return <p className="text-sm text-muted">Ainda não foi votada.</p>;
-  const split = proposal.votes.length > 1;
   return (
     <div className="flex flex-col gap-4">
       {proposal.votes.map((vote, index) => (
         <div key={index}>
-          {split && (
+          {/* Every vote says where it was taken (Comissão or Plenário), one vote or several. */}
+          {(proposal.votes.length > 1 || phaseName(vote)) && (
             <p className="mb-1 flex flex-wrap items-center gap-2 font-mono text-xs text-muted">
-              {partHeading(vote)}
-              {vote.partLabel && <span className="font-bold text-ink">{vote.partLabel}</span>}
+              {partHeading(vote)}{" "}
+              {proposal.votes.length > 1 && vote.partLabel && <span className="font-bold text-ink">{vote.partLabel}</span>}
             </p>
           )}
           {vote.result === "superseded" || vote.parties.length === 0 ? (
@@ -106,7 +110,7 @@ export function ProposalItem({ proposal, today, awaited = false }: { proposal: B
             <PlannedLine proposal={proposal} today={today} className="mt-0.5" />
             {proposal.plain && (
               <p className="mt-1 text-sm leading-snug [overflow-wrap:anywhere]">
-                <span className="mr-1.5 font-mono text-[10px] font-bold uppercase tracking-widest text-muted">Resumo</span>
+                <SummaryLabel proposal={proposal} />
                 {proposal.plain.summary}
               </p>
             )}
@@ -120,7 +124,17 @@ export function ProposalItem({ proposal, today, awaited = false }: { proposal: B
             </span>
           </div>
         </div>
-        {vote && vote.parties.length > 0 && <VoteChips vote={vote} label={`Como votou cada partido na proposta ${proposal.number}`} />}
+        {vote && vote.parties.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {phaseName(vote) && (
+              <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-muted">{phaseName(vote)}:</span>
+            )}{" "}
+            <VoteChips
+              vote={vote}
+              label={`Como votou cada partido na proposta ${proposal.number}${phaseName(vote) ? `, em ${phaseName(vote)!.toLowerCase()}` : ""}`}
+            />
+          </div>
+        )}
       </summary>
       <div className="mt-3 rounded-xl border border-line p-3">
         <p className="mb-2 font-mono text-[11px] font-bold uppercase tracking-widest text-muted">Votação</p>
@@ -144,7 +158,6 @@ export function ProposalItem({ proposal, today, awaited = false }: { proposal: B
               PDF oficial <span aria-hidden="true">↗</span>
             </a>
           )}
-          <AutomaticLabel proposal={proposal} />
         </p>
       </div>
     </details>

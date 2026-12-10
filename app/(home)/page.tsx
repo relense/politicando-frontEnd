@@ -192,7 +192,7 @@ export default async function HomePage({ searchParams }: Props) {
             order={order}
             // On smaller screens, without the column beside the news, its two boxes come between the news.
             inserts={[
-              ...(today.length > 0 ? [{ after: 3, node: <TodayInFive stories={today} headingId="hoje-em-5-feed" /> }] : []),
+              ...(today.length > 1 ? [{ after: 3, node: <TodayInFive stories={today} headingId="hoje-em-5-feed" /> }] : []),
               ...(budgetShown
                 ? [{ after: 4, node: <BudgetBox data={budgetShown} now={requestTime()} headingId="caixa-orcamento-feed" /> }]
                 : []),
@@ -217,7 +217,7 @@ export default async function HomePage({ searchParams }: Props) {
             {podcast && <PodcastBox podcast={podcast} episode={episode} />}
             {budgetShown && <BudgetBox data={budgetShown} now={requestTime()} />}
             {countsShown && <TodayCounts {...countsShown} />}
-            {today.length > 0 && <TodayInFive stories={today} />}
+            {today.length > 1 && <TodayInFive stories={today} />}
             {predictions.length > 0 && <PredictionsCard initial={predictions} />}
             {spotlight && <BlogSpotlight post={spotlight} />}
             <PowerNow data={sidebar.power} />

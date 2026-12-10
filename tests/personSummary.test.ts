@@ -61,11 +61,16 @@ describe("deputySummary", () => {
       "Professora, 46 anos.",
       "Antes desta, passou pelo Parlamento em 2 legislaturas (XV, XVI).",
       "Nesta legislatura assina 12 iniciativas, 3 aprovadas.",
-      "Em 100 votações registadas, votou 2 vezes diferente da bancada.",
+      "Votou 2 vezes diferente da bancada, nas votações com registo individual.",
     ]);
     expect(summary.title).toBe("Rita Fictícia (PS), Braga: percurso, votações e iniciativas");
     expect(summary.description.length).toBeLessThanOrEqual(160);
     expect(summary.description.startsWith(summary.sentences[0]!)).toBe(true);
+  });
+
+  it("never claims a deputy never broke ranks: most votes are assumed from the group", () => {
+    const summary = deputySummary(deputy(), null, { favor: 50, against: 30, abstention: 20, absent: 0, unknown: 0, brokeRanks: 0 }, NOW);
+    expect(summary.sentences.join(" ")).not.toMatch(/bancada/);
   });
 
   it("leads with a Government post and a party's leadership, and says the seat is suspended", () => {

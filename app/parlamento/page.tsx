@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
+import { DeputyIndex } from "@/components/DeputyIndex";
 import { ParliamentView, type Selection } from "@/components/ParliamentView";
 import { ApiError, getParliament } from "@/lib/api/client";
 import { formatDate } from "@/lib/format";
@@ -53,7 +54,10 @@ export default async function ParliamentPage({ searchParams }: Props) {
     <div data-wide>
       {parliament ? (
         // The title sits in the map's column, so the card beside it can run from the title down.
-        <ParliamentView parliament={parliament} initialSelection={selection} header={header} />
+        <>
+          <ParliamentView parliament={parliament} initialSelection={selection} header={header} />
+          <DeputyIndex parliament={parliament} />
+        </>
       ) : (
         <>
           {header}

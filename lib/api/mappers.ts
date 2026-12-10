@@ -20,6 +20,7 @@ import type {
   PresidencyStatus,
   Parliament,
   Party,
+  PartyLeader,
   PartyOverview,
   PartyStanding,
   GovernmentEndReason,
@@ -30,6 +31,7 @@ import type {
   EditorialPost,
 } from "@/lib/types";
 import { newsExcerpt } from "@/lib/format";
+import { leaderSchema, type ApiLeader } from "./schemas";
 import { sourceName } from "@/lib/sources";
 import type {
   ApiArticle,
@@ -83,6 +85,21 @@ export function mapParty(party: ApiParty): Party {
   return { slug: party.slug, acronym: party.acronym, name: party.name, website: safeHttpUrl(party.website) };
 }
 
+function mapLeader(leader: ApiLeader): PartyLeader {
+  const sinceSource = safeHttpUrl(leader.sinceSource);
+  return {
+    name: leader.name,
+    title: leader.title ?? null,
+    href: leader.deputyId
+      ? `/deputados/${leader.deputyId}`
+      : leader.governmentMemberId && /^[0-9a-f]{32}$/.test(leader.governmentMemberId)
+        ? `/governo/${leader.governmentMemberId}`
+        : null,
+    since: leader.since ?? null,
+    sinceSource,
+  };
+}
+
 export function mapPartyOverview(party: ApiParty): PartyOverview {
   const leader = party.leader;
   return {
@@ -92,13 +109,12 @@ export function mapPartyOverview(party: ApiParty): PartyOverview {
     governmentMembers: party.governmentMembers ?? 0,
     leader: leader
       ? {
-          name: leader.name,
-          title: leader.title ?? null,
-          href: leader.deputyId
-            ? `/deputados/${leader.deputyId}`
-            : leader.governmentMemberId && /^[0-9a-f]{32}$/.test(leader.governmentMemberId)
-              ? `/governo/${leader.governmentMemberId}`
-              : null,
+          ...mapLeader(leader),
+          // One co-leader we can't read is dropped; the rest still show.
+          coLeaders: (leader.coLeaders ?? []).flatMap((item) => {
+            const parsed = leaderSchema.safeParse(item);
+            return parsed.success ? [mapLeader(parsed.data)] : [];
+          }),
         }
       : null,
   };

@@ -10,6 +10,8 @@ import { useStoryCounts } from "@/lib/storyCounts";
 export function StoryCommentCount({ id, count, labelClassName }: { id: number; count: number; labelClassName?: string }) {
   const live = useStoryCounts(id);
   const shown = live?.comments ?? count;
+  // No "0 comentários": an invitation instead.
+  if (shown === 0) return <span className={labelClassName}>Comentar</span>;
   return (
     <>
       <span className="tabular-nums">{formatNumber(shown)}</span>{" "}

@@ -150,68 +150,67 @@ export default async function ArticlePage({ params }: Props) {
         // "<" is escaped so a hostile title cannot close this script tag.
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
       />
-      <div data-wide className="grid gap-10 xl:grid-cols-[minmax(0,1fr)_20rem]">
-        <div className="min-w-0">
-          {story && <MarkStoryRead id={story.id} />}
-          <ArticleDetail
-            // A story names everyone across its versions; one article alone may name fewer.
-            article={story && story.people.length > 0 ? { ...article, people: story.people } : article}
-            versions={
-              story && (
-                <>
-                  <StoryVersions story={story} current={article.id} />
-                  <StoryDevelopments story={story} current={article.id} />
-                </>
-              )
-            }
-            updated={story && <StoryUpdated story={story} current={article.id} now={requestTime()} />}
-          />
-          {story && <HowEachToldList story={story} current={article.id} />}
-          {/* On narrower screens, before the comments: in a long thread they'd be lost below it. */}
-          {story && (
-            <div className="mt-8 flex flex-col gap-4 xl:hidden">
-              <ImportaBox story={story} headingId="importa-topo" />
-              <FollowStoryBox story={story} headingId="seguir-historia-topo" />
-            </div>
-          )}
-          {comments && (
-            <CommentSection
-              target={target}
-              initialComments={comments}
-              title={story ? "Debate" : "Comentários"}
-              stances={Boolean(story && story.initiatives.length > 0)}
-              intro={
+      {/* The story's Importa and «Seguir» boxes are in the page once: on a phone between the article and the comments
+          (the main column is `contents` there, so its parts are ordered with the boxes), on a wide screen at the top of the
+          right column. */}
+      <div data-wide className="grid gap-x-10 gap-y-8 xl:grid-cols-[minmax(0,1fr)_20rem] xl:grid-rows-[auto_1fr] xl:gap-y-4">
+        <div className="contents min-w-0 xl:col-start-1 xl:row-span-2 xl:row-start-1 xl:block">
+          <div className="order-1 min-w-0">
+            {story && <MarkStoryRead id={story.id} />}
+            <ArticleDetail
+              // A story names everyone across its versions; one article alone may name fewer.
+              article={story && story.people.length > 0 ? { ...article, people: story.people } : article}
+              versions={
                 story && (
                   <>
-                    {story.sourceCount > 1 && (
-                      <p className="mb-4 rounded-xl bg-surface px-4 py-3 text-sm text-muted">
-                        Há uma só conversa por história, seja qual for o jornal por onde chegaste.
-                      </p>
-                    )}
-                    {story.debate && <DebatePair debate={story.debate} />}
+                    <StoryVersions story={story} current={article.id} />
+                    <StoryDevelopments story={story} current={article.id} />
                   </>
                 )
               }
+              updated={story && <StoryUpdated story={story} current={article.id} now={requestTime()} />}
             />
+            {story && <HowEachToldList story={story} current={article.id} />}
+          </div>
+          {comments && (
+            <div className="order-3 min-w-0">
+              <CommentSection
+                target={target}
+                initialComments={comments}
+                title={story ? "Debate" : "Comentários"}
+                stances={Boolean(story && story.initiatives.length > 0)}
+                intro={
+                  story && (
+                    <>
+                      {story.sourceCount > 1 && (
+                        <p className="mb-4 rounded-xl bg-surface px-4 py-3 text-sm text-muted">
+                          Há uma só conversa por história, seja qual for o jornal por onde chegaste.
+                        </p>
+                      )}
+                      {story.debate && <DebatePair debate={story.debate} />}
+                    </>
+                  )
+                }
+              />
+            </div>
           )}
         </div>
-        <ArticleSidebar
-          articleId={article.id}
-          parties={article.parties}
-          more={more}
-          context={context}
-          top={
-            story && (
-              <>
-                <div className="hidden flex-col gap-4 xl:flex">
-                  <ImportaBox story={story} />
-                  <FollowStoryBox story={story} />
-                </div>
-                <StoryContextBox story={story} />
-              </>
-            )
-          }
-        />
+        {/* Before the comments on a phone, where a long thread would bury them; atop the column on a wide screen. */}
+        {story && (
+          <div className="order-2 flex min-w-0 flex-col gap-4 xl:col-start-2 xl:row-start-1">
+            <ImportaBox story={story} />
+            <FollowStoryBox story={story} />
+          </div>
+        )}
+        <div className="order-4 min-w-0 xl:col-start-2 xl:row-start-2">
+          <ArticleSidebar
+            articleId={article.id}
+            parties={article.parties}
+            more={more}
+            context={context}
+            top={story && <StoryContextBox story={story} />}
+          />
+        </div>
       </div>
     </>
   );

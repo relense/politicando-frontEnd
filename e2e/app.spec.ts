@@ -202,6 +202,16 @@ test("parties page: the seated parties with their leader and seats, then the res
   await expect(first).toContainText("em coligação");
   await expect(first.getByRole("link", { name: "Henrique Valadares" })).toHaveAttribute("href", /\/governo\/0+1$/);
   await expect(seated.getByRole("listitem").filter({ hasText: "B.E." })).toContainText("Marta Quintela");
+  // Since when, on the title's line, the date linking to the report; hidden when no source gives the day.
+  await expect(first).toContainText("Presidente do PSD desde maio de 2022");
+  await expect(first.getByRole("link", { name: /^maio de 2022/ })).toHaveAttribute("href", "https://noticias.example/psd-elege-presidente");
+  await expect(seated.getByRole("listitem").filter({ hasText: "B.E." })).not.toContainText("desde");
+  // Livre's two spokespeople, each under the same title; only the second has a date.
+  const livre = seated.getByRole("listitem").filter({ hasText: "LIVRE" });
+  await expect(livre.getByRole("link", { name: "Ana Pacheco" })).toHaveAttribute("href", "/deputados/1060");
+  await expect(livre.getByRole("link", { name: "Beatriz Duarte" })).toHaveAttribute("href", "/deputados/1062");
+  await expect(livre.getByText("Porta-voz do LIVRE", { exact: true })).toHaveCount(1);
+  await expect(livre).toContainText("Porta-voz do LIVRE desde julho de 2026");
   await expect(page.getByRole("region", { name: "Sem deputados" })).toContainText("PCTP/MRPP");
   await seated.getByRole("link", { name: "PS", exact: true }).click();
   await expect(page).toHaveURL(/\/partido\/ps$/);
@@ -680,6 +690,12 @@ test("party page: Parliament card and tabs for deputies, initiatives and votes",
   await expect(card).toContainText("58");
   await expect(card).toContainText("de 230 lugares");
   await expect(card).toContainText("Legislativas 2025");
+  // The leader the API curates, with since when and the report that says so.
+  await expect(card).toContainText("Secretário-geral desde junho de 2025");
+  await expect(card.getByRole("link", { name: /^junho de 2025/ })).toHaveAttribute(
+    "href",
+    "https://noticias.example/ps-elege-secretario-geral",
+  );
 
   await page.getByRole("link", { name: "Ver os 58 deputados" }).click();
   await expect(page).toHaveURL(/\/partido\/ps\?ver=deputados$/);
@@ -708,6 +724,20 @@ test("party page: Parliament card and tabs for deputies, initiatives and votes",
   await votes.getByRole("button", { name: /^Todas/ }).click();
   await votes.getByRole("button", { name: "Carregar mais 20" }).click();
   await expect(votes.getByRole("list", { name: "Votações do PS" }).getByRole("listitem")).toHaveCount(40);
+});
+
+test("party page: a leader in the Government, and two spokespeople side by side", async ({ page }) => {
+  await page.goto("/partido/psd");
+  const psd = page.getByRole("region", { name: "PSD no Parlamento" });
+  await expect(psd.getByRole("link", { name: "Henrique Valadares" })).toHaveAttribute("href", /\/governo\/0+1$/);
+  await expect(psd).toContainText("Presidente desde maio de 2022");
+
+  await page.goto("/partido/livre");
+  const livre = page.getByRole("region", { name: "L no Parlamento" });
+  await expect(livre.getByRole("link", { name: "Ana Pacheco" })).toHaveAttribute("href", "/deputados/1060");
+  await expect(livre.getByRole("link", { name: "Beatriz Duarte" })).toHaveAttribute("href", "/deputados/1062");
+  await expect(livre).toContainText("Porta-voz desde julho de 2026");
+  await noSeriousA11yIssues(page);
 });
 
 test("party page without deputies has no Parliament tabs", async ({ page }) => {
@@ -1113,7 +1143,7 @@ test("stories: one card per news told by several outlets, Importa, Hoje em 5, ev
   const marked = Number((await importa.textContent())!.match(/\d+/)![0]);
   // Hoje em 5: the story opened gets its tick.
   const today = page.getByRole("region", { name: /^Hoje em/ }).filter({ visible: true });
-  await expect(today).toContainText("0 de 5");
+  await expect(today).toContainText("5 por ler");
   // How fresh each one is: the outlets of the last 24 hours and the latest article's age.
   await expect(today).toContainText(/\d+ jorna(l|is) · /);
   // One story at a time: the arrows and a dot per story move between them.
@@ -1149,7 +1179,7 @@ test("stories: one card per news told by several outlets, Importa, Hoje em 5, ev
   // The mark carries over, and the story's count follows it, even if the page was cached before the mark.
   const storyImporta = page.getByRole("button", { name: /^Importa/ });
   await expect(storyImporta).toHaveAttribute("aria-pressed", "true");
-  await expect(page.locator("#importa, #importa-topo").filter({ visible: true })).toHaveText(String(marked));
+  await expect(page.locator("#importa")).toHaveText(String(marked));
   // Contexto: our post that explains it, the party's votes, what's coming.
   const context = page.getByRole("region", { name: /^Contexto/ });
   await expect(context).toContainText("#OE2027");
@@ -1180,12 +1210,12 @@ test("stories: one card per news told by several outlets, Importa, Hoje em 5, ev
   await expect(page.locator("figcaption", { hasText: "A favor" })).toBeVisible();
   // The same Importa, and it can be taken back there.
   await expect(storyImporta).toHaveAttribute("aria-pressed", "true");
-  await expect(page.locator("#importa, #importa-topo").filter({ visible: true })).toHaveText(String(marked));
+  await expect(page.locator("#importa")).toHaveText(String(marked));
   const takenBack = page.waitForResponse((response) => /\/stories\/100\/vote$/.test(response.url()));
   await storyImporta.click();
   await takenBack;
   await expect(storyImporta).toHaveAttribute("aria-pressed", "false");
-  await expect(page.locator("#importa, #importa-topo").filter({ visible: true })).toHaveText(String(marked - 1));
+  await expect(page.locator("#importa")).toHaveText(marked > 1 ? String(marked - 1) : "Sê a primeira pessoa a dizer que importa");
   await page.goto("/");
   await expect(page.getByRole("region", { name: /^Hoje em/ }).filter({ visible: true })).toContainText(/[12] de 5/);
 });
@@ -1510,4 +1540,23 @@ test("an article says what kind it is, in gray under the outlet: news, opinion o
   const podcast = page.locator("main article").filter({ hasText: "Notícia de teste número 92" });
   await expect(podcast.getByText("Podcast", { exact: true })).toBeVisible();
   await noSeriousA11yIssues(page);
+});
+
+test("each section link reads its name, then its description, apart", async ({ page }) => {
+  await page.goto("/");
+  const news = page.locator("a", { hasText: "De todos os partidos" }).first();
+  expect(((await news.textContent()) ?? "").replace(/\s+/g, " ").trim()).toBe("Notícias · De todos os partidos");
+});
+
+test("privacy policy explains the public contracts and private individuals", async ({ page }) => {
+  await page.goto("/privacidade");
+  await expect(page.getByRole("heading", { name: "Contratos públicos" })).toBeVisible();
+  const section = page.locator("h2", { hasText: "Contratos públicos" }).locator("xpath=following-sibling::p[position() <= 4]");
+  const text = (await section.allTextContents()).join(" ").replace(/\s+/g, " ");
+  expect(text).toContain("contratos públicos do Portal BASE (IMPIC), através do dados.gov.pt, que a lei obriga a serem públicos.");
+  expect(text).toContain("com base no nosso interesse legítimo e no interesse do público em conhecê-la.");
+  expect(text).toContain("Nunca mostramos o NIF de um particular e não há página por pessoa.");
+  expect(text).toContain("escreve para info@politicando.pt. Respondemos no prazo de 30 dias.");
+  expect(text).toContain("o pedido tem de ser feito à entidade pública que celebrou o contrato.");
+  expect(text).not.toContain("pesquisa por pessoa");
 });

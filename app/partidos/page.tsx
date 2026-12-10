@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { LeaderSince, leadersOf } from "@/components/PartyLeader";
 import { PartyLogo } from "@/components/PartyLogo";
 import { getPartyOverview, keepsCalm } from "@/lib/api/client";
 import { formatPercent } from "@/lib/format";
@@ -110,6 +111,7 @@ function electionLine(election: PartyOverview["lastElection"]): string | null {
 
 function PartyCard({ party }: { party: PartyOverview }) {
   const election = electionLine(party.lastElection);
+  const leaders = leadersOf(party.leader);
   return (
     <article
       className="relative flex h-full flex-col rounded-2xl border border-line p-5 hover:bg-surface"
@@ -119,7 +121,7 @@ function PartyCard({ party }: { party: PartyOverview }) {
         <PartyLogo slug={party.slug} acronym={party.acronym} size={44} />
         <div className="min-w-0">
           <h3 className="font-mono text-lg font-bold leading-tight">
-            {/* The whole card opens the party; the leader's link sits above it. */}
+            {/* The whole card opens the party; the leaders' links and the date's source sit above it. */}
             <Link prefetch={false} href={partyPath(party.slug)} className="after:absolute after:inset-0">
               {party.acronym}
             </Link>
@@ -139,21 +141,29 @@ function PartyCard({ party }: { party: PartyOverview }) {
         </p>
       )}
 
-      {party.leader && (
-        <p className="mt-auto border-t border-line pt-3 text-sm">
-          <span className="block font-mono text-xs text-muted">{party.leader.title ?? "Líder"}</span>
-          {party.leader.href ? (
-            <Link
-              prefetch={false}
-              href={party.leader.href}
-              className="relative z-10 font-bold underline decoration-line underline-offset-2 hover:decoration-ink"
-            >
-              {party.leader.name}
-            </Link>
-          ) : (
-            <span className="font-bold">{party.leader.name}</span>
-          )}
-        </p>
+      {leaders.length > 0 && (
+        // Two who share the post sit side by side, each under the title; one under the other on phones.
+        <div className={`mt-auto grid gap-3 border-t border-line pt-3 text-sm ${leaders.length > 1 ? "sm:grid-cols-2" : ""}`}>
+          {leaders.map((leader) => (
+            <p key={leader.name} className="min-w-0">
+              <span className="block font-mono text-xs text-muted">
+                {leader.title ?? "Líder"}
+                <LeaderSince leader={leader} className="relative z-10" />
+              </span>
+              {leader.href ? (
+                <Link
+                  prefetch={false}
+                  href={leader.href}
+                  className="relative z-10 font-bold underline decoration-line underline-offset-2 hover:decoration-ink"
+                >
+                  {leader.name}
+                </Link>
+              ) : (
+                <span className="font-bold">{leader.name}</span>
+              )}
+            </p>
+          ))}
+        </div>
       )}
     </article>
   );

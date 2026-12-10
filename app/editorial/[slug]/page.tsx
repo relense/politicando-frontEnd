@@ -3,12 +3,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArticleActions } from "@/components/ArticleActions";
+import { AiNotice } from "@/components/AiNotice";
 import { ArticleImage } from "@/components/ArticleImage";
 import { ConsentEmbed } from "@/components/ConsentEmbed";
 import { JumpLink } from "@/components/JumpLink";
 import { PostImporta } from "@/components/PostImporta";
 import { CommentSection } from "@/components/CommentSection";
 import { ApiError, getEditorialPost } from "@/lib/api/client";
+import { aiPost } from "@/lib/ai";
 import { editorialPath, isAudio, KIND_LABELS, readingLabel } from "@/lib/editorial";
 import { commentLinkLabel, decodeParam, excerpt, formatLongDate, readsLabel } from "@/lib/format";
 import { localPost } from "@/lib/localPosts";
@@ -167,6 +169,7 @@ export default async function EditorialPostPage({ params }: Props) {
             <ArticleActions title={post.title} />
           </div>
         </div>
+        {aiPost(post) && <AiNotice variant={aiPost(post) === "audio" ? "audio" : "full"} className="mt-2" />}
         {post.kind === "opinion" && (
           <p className="mt-4 rounded-lg border border-dashed border-line px-4 py-2 text-sm text-muted">
             Texto de opinião: vincula apenas {post.authorName ? `${post.authorName}` : "quem o assina"}, não o Politicando.

@@ -1,11 +1,16 @@
 "use client";
 
 import { useInfiniteQuery } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 import Link from "next/link";
+import { Term } from "@/components/Glossary";
 import { getDeputyVotes } from "@/lib/api/client";
 import { formatDate } from "@/lib/format";
 import { initiativePath } from "@/lib/initiatives";
 import type { DeputyVote, DeputyVotesPage } from "@/lib/types";
+
+/** Why "contra a bancada" only counts the votes the record names a deputy in. */
+const GROUP_VOTE = "Quando o Parlamento não publica o voto individual, assume-se o voto da bancada.";
 
 const POSITIONS: Record<NonNullable<DeputyVote["position"]>, string> = { favor: "A favor", against: "Contra", abstention: "Abstenção" };
 
@@ -15,7 +20,7 @@ function basisLabel(vote: DeputyVote, group: string): string {
     case "named":
       return "votou diferente da bancada";
     case "group":
-      return `com a bancada do ${group}`;
+      return `voto da bancada do ${group}`;
     case "unanimous":
       return "por unanimidade";
     case "absent":
@@ -57,7 +62,14 @@ export function DeputyVotes({ deputyId, group, compact = false, initialPage = nu
         <Count value={summary.favor} label="a favor" />
         <Count value={summary.against} label="contra" />
         <Count value={summary.abstention} label="abstenções" />
-        <Count value={summary.brokeRanks} label="contra a bancada" />
+        <Count
+          value={summary.brokeRanks}
+          label={
+            <Term term="contra a bancada" explain={GROUP_VOTE}>
+              contra a bancada
+            </Term>
+          }
+        />
       </dl>
       <p className="mt-2 text-xs text-muted">
         O Parlamento regista os votos por bancada. Cada voto vem da posição da bancada do deputado, a não ser quando o registo o nomeia por
@@ -111,7 +123,7 @@ export function DeputyVotes({ deputyId, group, compact = false, initialPage = nu
   );
 }
 
-function Count({ value, label }: { value: number; label: string }) {
+function Count({ value, label }: { value: number; label: ReactNode }) {
   return (
     <div className="flex flex-col-reverse rounded-lg bg-surface px-1 py-2">
       <dt className="font-mono text-[10px] leading-tight text-muted">{label}</dt>
