@@ -547,12 +547,12 @@ export function BudgetYearView({
               {filters.planned && <input type="hidden" name="previsto" value={filters.planned} />}
               {filters.applied && <input type="hidden" name="aplicacao" value={filters.applied} />}
               <label className="min-w-0 flex-1 basis-60">
-                <span className="sr-only">Procurar nas propostas</span>
+                <span className="sr-only">Filtrar propostas</span>
                 <input
                   type="search"
                   name="q"
                   defaultValue={filters.q ?? ""}
-                  placeholder="Procurar: IRS, IVA, artigo 9.º…"
+                  placeholder="Filtrar propostas…"
                   className="w-full rounded-full border border-line bg-paper px-4 py-2 text-sm"
                 />
               </label>

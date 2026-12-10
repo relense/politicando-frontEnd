@@ -80,7 +80,7 @@ test("initiatives: search the titles and change the order, keeping the topic", a
   await expect(list.getByRole("heading").first().getByRole("link")).not.toHaveAttribute("href", newest!);
 
   const words = (first ?? "").split(/\s+/).find((word) => /^\p{L}{7,}$/u.test(word))!;
-  await page.getByRole("searchbox", { name: "Procurar iniciativas" }).fill(words);
+  await page.getByRole("searchbox", { name: "Filtrar iniciativas" }).fill(words);
   await page.getByRole("button", { name: "Procurar" }).click();
   await expect(page).toHaveURL(new RegExp(`tema=saude&ordem=antigas&q=`));
   await expect(page.getByRole("link", { name: new RegExp(`Pesquisa: «${words}»`) })).toBeVisible();

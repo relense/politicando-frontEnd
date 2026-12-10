@@ -48,7 +48,7 @@ test("State Budget: the current one, today's votes, each party, the filters and 
   expect(numbers.length).toBeGreaterThan(3);
   expect(numbers).toEqual([...numbers].sort((a, b) => a - b));
   // The search keeps the order.
-  await page.getByRole("searchbox", { name: "Procurar nas propostas" }).fill("irs");
+  await page.getByRole("searchbox", { name: "Filtrar propostas" }).fill("irs");
   await page.getByRole("button", { name: "Filtrar" }).click();
   await expect(page).toHaveURL(/q=irs.*ordem=numero|ordem=numero.*q=irs/);
   await order.getByRole("link", { name: "Última votação" }).click();
@@ -171,7 +171,7 @@ test("State Budget: a filter shows it's loading while the next list comes", asyn
     await heldSearch;
     await route.continue();
   });
-  await page.getByRole("searchbox", { name: "Procurar nas propostas" }).fill("irs");
+  await page.getByRole("searchbox", { name: "Filtrar propostas" }).fill("irs");
   await page.getByRole("button", { name: "Filtrar" }).click();
   await expect(page.getByRole("button", { name: "A filtrar…" })).toBeVisible();
   await expect(loading).toBeVisible();

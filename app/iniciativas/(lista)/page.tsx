@@ -545,8 +545,8 @@ function SearchBar({ filters }: { filters: Filters }) {
           name="q"
           defaultValue={filters.q ?? ""}
           maxLength={100}
-          placeholder="Título ou número, ex.: «rendas»"
-          aria-label="Procurar iniciativas"
+          placeholder="Filtrar iniciativas: título ou número…"
+          aria-label="Filtrar iniciativas"
           className="h-10 min-w-0 flex-1 rounded-full border border-line bg-paper px-4 text-sm"
         />
         <button type="submit" className="h-10 rounded-full border border-ink px-4 font-mono text-xs font-bold hover:bg-surface">

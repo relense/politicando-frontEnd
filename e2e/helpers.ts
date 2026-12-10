@@ -22,8 +22,8 @@ export const noSeriousA11yIssues = async (page: Page) => {
 
 /** On a phone the news search is a button that opens the box; elsewhere the box is always there. Pressed once, when the page is ready. */
 export async function openNewsSearch(page: Page) {
-  const box = page.getByRole("search").getByRole("searchbox", { name: "Procurar nas notícias" });
-  const toggle = page.getByRole("button", { name: "Procurar nas notícias" });
+  const box = page.getByRole("search").getByRole("searchbox", { name: "Filtrar notícias" });
+  const toggle = page.getByRole("button", { name: "Filtrar notícias" });
   await expect(box.or(toggle).first()).toBeVisible();
   if (await box.isVisible()) return;
   await waitForHydration(page);

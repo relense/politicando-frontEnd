@@ -67,7 +67,7 @@ export function DeputySearch({
   return (
     <div className="relative">
       <label htmlFor={`${id}-input`} className="sr-only">
-        Procurar deputado
+        Filtrar deputados
       </label>
       <input
         id={`${id}-input`}
@@ -87,7 +87,7 @@ export function DeputySearch({
         onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}
         onKeyDown={onKeyDown}
-        placeholder="Procurar deputado pelo nome"
+        placeholder="Filtrar deputados…"
         className="h-10 w-full rounded-full border border-line bg-paper px-4 text-sm placeholder:text-muted focus:border-ink focus:outline-none"
       />
       {showList && (

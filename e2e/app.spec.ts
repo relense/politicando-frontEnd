@@ -164,7 +164,7 @@ test("news from several parties and several papers, saved as the reader's own fe
   }
   // A search stays within the choice, and so does the order.
   await openNewsSearch(page);
-  await page.getByRole("searchbox", { name: "Procurar nas notícias" }).fill("número");
+  await page.getByRole("searchbox", { name: "Filtrar notícias" }).fill("número");
   await page.getByRole("button", { name: "Procurar", exact: true }).click();
   await expect(page).toHaveURL(/partido=be,il&fonte=publico\.pt,rtp\.pt&q=n%C3%BAmero$/);
   // The order: underlined tabs; a ranked order adds the period beside them.
@@ -501,7 +501,7 @@ test("deputies: the old list redirects to the hemicycle, where a search opens an
 
   // The search finds someone by name, accents or not, and opens their card.
   const name = (await bench.getByRole("listitem").nth(3).locator("span.flex-1").textContent())!;
-  const box = page.getByRole("combobox", { name: "Procurar deputado" });
+  const box = page.getByRole("combobox", { name: "Filtrar deputados" });
   await box.fill(
     name
       .normalize("NFD")

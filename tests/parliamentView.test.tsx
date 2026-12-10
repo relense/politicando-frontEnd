@@ -145,7 +145,7 @@ describe("ParliamentView", () => {
     const user = userEvent.setup();
     renderView();
     const sitting = parliament.deputies[0]!;
-    const box = screen.getByRole("combobox", { name: "Procurar deputado" });
+    const box = screen.getByRole("combobox", { name: "Filtrar deputados" });
     await user.type(
       box,
       sitting.name
@@ -162,7 +162,7 @@ describe("ParliamentView", () => {
   it("says so when no deputy has that name", async () => {
     const user = userEvent.setup();
     renderView();
-    await user.type(screen.getByRole("combobox", { name: "Procurar deputado" }), "zzzz");
+    await user.type(screen.getByRole("combobox", { name: "Filtrar deputados" }), "zzzz");
     expect(screen.getByText("Nenhum deputado com esse nome.")).toBeInTheDocument();
   });
 });
