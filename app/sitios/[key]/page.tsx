@@ -359,7 +359,7 @@ export default async function PlacePage({ params }: Props) {
 
       <p className="mt-12 border-t border-line pt-4 font-mono text-xs text-muted">
         Fontes: resultados eleitorais do Ministério da Administração Interna; deputados da Assembleia da República; contratos do Portal BASE
-        / IMPIC.
+        (IMPIC), através do dados.gov.pt.
       </p>
     </div>
   );
@@ -690,7 +690,8 @@ function ContractsBox({ place }: { place: PlaceDetail }) {
         </div>
       )}
       <p className="font-mono text-[11px] text-muted md:col-span-2">
-        Desde 2024, valores sem IVA. Um ajuste direto é legal dentro dos limites da lei. Fonte: Portal BASE / IMPIC.
+        Desde 2024, valores sem IVA. Um ajuste direto é legal dentro dos limites da lei. Fonte: Portal BASE (IMPIC), através do
+        dados.gov.pt.
       </p>
     </div>
   );

@@ -155,7 +155,8 @@ export default async function InterestsPage({ searchParams }: Props) {
       )}
 
       <p className="mt-10 border-t border-line pt-4 font-mono text-xs text-muted">
-        Fontes: declarações na Entidade para a Transparência; contratos do Portal BASE / IMPIC (desde 2024), sem IVA. Algum erro?{" "}
+        Fontes: declarações na Entidade para a Transparência; contratos do Portal BASE (IMPIC), através do dados.gov.pt (desde 2024), sem
+        IVA. Algum erro?{" "}
         <a
           href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent("Pedido de correção: interesses declarados")}`}
           className="underline"

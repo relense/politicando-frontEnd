@@ -47,7 +47,7 @@ export function PollStrip({ initiativeId, poll }: { initiativeId: number; poll: 
         <p className="text-sm font-bold leading-snug">Passa ou chumba?{poll.closesAt && <> Vai a votos {weekdayTime(poll.closesAt)}</>}</p>
         <p className="font-mono text-[11px] text-muted">
           <span className="font-bold text-[var(--contra)]">● fecha em {left}</span>
-          {poll.replyCount !== null && <> · {formatNumber(poll.replyCount)} a discutir</>}
+          {poll.replyCount ? <> · {formatNumber(poll.replyCount)} a discutir</> : null}
         </p>
       </div>
       <Link

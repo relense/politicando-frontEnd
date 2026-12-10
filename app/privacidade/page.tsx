@@ -145,6 +145,28 @@ export default function PrivacyPage() {
         fonte indicada. Quem for referido pode pedir a correção de um erro ou exercer o direito de resposta pelo mesmo endereço.
       </p>
 
+      <h2>Contratos públicos</h2>
+      <p>
+        O Politicando republica os contratos públicos do Portal BASE (IMPIC), através do{" "}
+        <a href="https://dados.gov.pt" target="_blank" rel="noopener noreferrer">
+          dados.gov.pt
+        </a>
+        , que a lei obriga a serem públicos. Fazemo-lo para dar transparência à despesa pública, com base no nosso interesse legítimo e no
+        interesse do público em conhecê-la.
+      </p>
+      <p>
+        Alguns contratos são celebrados com particulares. Desses mostramos apenas o nome, tal como consta do contrato. Nunca mostramos o NIF
+        de um particular e não há página por pessoa.
+      </p>
+      <p>
+        Se o teu nome aparece num contrato e queres opor-te a que o mostremos, ou pedir a correção de um erro, escreve para{" "}
+        <a href={`mailto:${PRIVACY_EMAIL}`}>{PRIVACY_EMAIL}</a>. Respondemos no prazo de 30 dias.
+      </p>
+      <p>
+        Os dados continuam públicos no Portal BASE, que é a fonte oficial. Para os corrigir ou retirar na origem, o pedido tem de ser feito
+        à entidade pública que celebrou o contrato.
+      </p>
+
       <h2>Alterações</h2>
       <p>Se esta política mudar, atualizamos a data no topo da página. Mudanças importantes são anunciadas no site.</p>
     </LegalPage>

@@ -99,6 +99,8 @@ export function PodcastBox({ podcast, episode, headingId = "podcast", className 
               ? "De segunda a sexta, de manhã, um resumo do dia anterior: o que se votou no Parlamento, o que decidiu o Governo e o que disseram os partidos. Para ouvir a caminho do trabalho."
               : "De segunda a sexta, o essencial de ontem."}
           </p>
+          {/* Script and voice are made with AI (the studio and a synthetic voice), and nobody reviews them before they go up. */}
+          <p className="mt-1 font-mono text-[11px] text-muted">Voz e guião gerados por IA</p>
           {wide && <div className="hidden md:block md:max-w-xs">{openLink}</div>}
         </div>
         <div className={wide ? "" : "mt-3"}>

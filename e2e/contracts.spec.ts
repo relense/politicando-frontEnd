@@ -20,7 +20,8 @@ test("contracts page: counter, procedures, rankings, search and more", async ({ 
   );
   await expect(counter).toContainText("Os ajustes diretos incluem o ajuste direto simplificado");
   const procedure = await textOf(page.getByRole("list", { name: "Procedimentos" }).getByRole("listitem").first());
-  expect(procedure).toMatch(/^.+ · [\d,]+% do dinheiro · \d{1,3}( \d{3})* contratos · [\d, ]+(mil M€|M€|€)( · .+)?$/);
+  expect(procedure).toMatch(/^.+ · [\d,]+% do dinheiro · \d{1,3}( \d{3})* contratos · [\d, ]+(mil M€|M€|€)( [^·]+)?$/);
+  expect(procedure).not.toMatch(/€ ·/);
   expect(procedure.match(/\d[\d ]* contratos/g)).toHaveLength(1);
   const ranked = await textOf(page.getByRole("tabpanel", { name: "Entidades" }).getByRole("listitem").first());
   expect(ranked).toMatch(/^\D.* · \d{1,3}( \d{3})* contratos? · [\d, ]+(mil M€|M€|€)$/);
@@ -87,7 +88,9 @@ test("a contract and the body that awarded it", async ({ page }) => {
 test("a contract page says it in plain words, its category, and similar contracts from other bodies", async ({ page }) => {
   await page.goto("/contratos/19999995");
   // In one sentence at the top: who hired whom, for what, how much and how.
-  await expect(page.locator("header p", { hasText: /^.+ contratou .+ para «.+», por .+ sem IVA, através de .+\.$/ })).toBeVisible();
+  await expect(
+    page.locator("header p", { hasText: /^.+ contratou .+ para «.+», por .+ sem IVA, (por|através de|ao abrigo de|em) .+\.$/ }),
+  ).toBeVisible();
   await expect(page.getByText(/Serviços de fornecimento de refeições para escolas/)).toBeVisible();
   await expect(page.getByText("55524000-9")).toBeVisible();
   // The plain category and the official description apart; the price and «sem IVA» apart.

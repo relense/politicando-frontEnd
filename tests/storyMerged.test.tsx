@@ -53,7 +53,7 @@ describe("a story joined from older ones (mergedFrom)", () => {
     it("counts a story opened under its old id as read", () => {
       window.localStorage.setItem("stories-read", JSON.stringify([688]));
       render(<TodayInFive stories={[story(659, [688]), story(660, [])]} />);
-      expect(screen.getByText("1 de 2")).toBeInTheDocument();
+      expect(screen.getByText("1 de 2 lidas")).toBeInTheDocument();
     });
   });
 

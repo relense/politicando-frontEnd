@@ -374,7 +374,7 @@ describe("a contract in plain words (the contract page)", () => {
 
   it("who hired whom, for what, for how much, how, and for how long", () => {
     expect(contractSentence(contract)).toBe(
-      "Município de Vale Formoso contratou Refeições Quentes do Norte, Lda para «Refeições escolares», por 6,6 milhões € sem IVA, através de ajuste direto, por 3 anos.",
+      "Município de Vale Formoso contratou Refeições Quentes do Norte, Lda para «Refeições escolares», por 6,6 milhões € sem IVA, por ajuste direto, por 3 anos.",
     );
     expect(contractSentence({ ...contract, deadlineDays: 30 })).toMatch(/, por 30 dias\.$/);
     expect(contractSentence({ ...contract, deadlineDays: 181 })).toMatch(/, por cerca de 6 meses\.$/);
@@ -382,10 +382,27 @@ describe("a contract in plain words (the contract page)", () => {
 
   it("leaves out what wasn't published, and needs both sides", () => {
     expect(contractSentence({ ...contract, price: null, deadlineDays: null })).toBe(
-      "Município de Vale Formoso contratou Refeições Quentes do Norte, Lda para «Refeições escolares», através de ajuste direto.",
+      "Município de Vale Formoso contratou Refeições Quentes do Norte, Lda para «Refeições escolares», por ajuste direto.",
     );
-    expect(contractSentence({ ...contract, deadlineDays: 0 })).toMatch(/através de ajuste direto\.$/);
+    expect(contractSentence({ ...contract, deadlineDays: 0 })).toMatch(/, por ajuste direto\.$/);
     expect(contractSentence({ ...contract, suppliers: [] })).toBeNull();
+  });
+
+  it.each([
+    ["direct_award", "Ajuste direto", "por ajuste direto"],
+    ["direct_award_simplified", "Ajuste direto simplificado", "por ajuste direto simplificado"],
+    ["prior_consultation", "Consulta prévia", "por consulta prévia"],
+    ["public_tender", "Concurso público", "através de concurso público"],
+    ["limited_tender", "Concurso limitado", "através de concurso limitado"],
+    ["framework_agreement", "Ao abrigo de acordo-quadro", "ao abrigo de um acordo-quadro"],
+    ["excluded", "Contratação excluída", "em contratação excluída"],
+    ["negotiation", "Procedimento de negociação", "através de procedimento de negociação"],
+    ["special_sectors", "Setores especiais", "através de setores especiais"],
+    ["other", "Outro procedimento", "através de outro procedimento"],
+  ])("procedure %s reads «%s» as «… %s, por 3 anos.»", (kind, label, phrase) => {
+    const sentence = contractSentence({ ...contract, procedure: { kind, label, published: null } });
+    expect(sentence).toMatch(new RegExp(`sem IVA, ${phrase}, por 3 anos\\.$`));
+    expect(sentence).not.toMatch(/através de ao abrigo/);
   });
 
   it("more than one supplier: hired in a consortium", () => {

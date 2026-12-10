@@ -31,6 +31,19 @@ export function clip(text: string, max = 155): string {
   return `${cut.slice(0, cut.lastIndexOf(" ") > max * 0.6 ? cut.lastIndexOf(" ") : cut.length).replace(/[,;:.\s]+$/, "")}…`;
 }
 
+/** A description of whole sentences, as many as fit in `max`; a cut sentence only when the first alone is too long. */
+export function clipSentences(text: string, max = 160): string {
+  const flat = text.replace(/\s+/g, " ").trim();
+  const sentences = flat.match(/[^.!?]+[.!?]+(?=\s|$)/g) ?? [flat];
+  let out = "";
+  for (const sentence of sentences.map((each) => each.trim())) {
+    const next = out ? `${out} ${sentence}` : sentence;
+    if (next.length > max) break;
+    out = next;
+  }
+  return out || clip(flat, max);
+}
+
 export const absolute = (path: string) => (/^https?:\/\//.test(path) ? path : `${SITE_URL}${path}`);
 
 /** JSON-LD for a <script> tag: "<" escaped, so text from the data can never close the tag. */
