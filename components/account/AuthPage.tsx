@@ -9,6 +9,8 @@ import { accountErrorMessage, emailProblem, logIn, register } from "@/lib/api/ac
 import { ApiError } from "@/lib/api/client";
 import { Captcha, isCaptchaConfigured, isCaptchaOff, type CaptchaHandle } from "../Captcha";
 import { GOLD, OUTLINE } from "./ui";
+import { GoogleButton } from "./GoogleButton";
+import { FEATURES } from "@/lib/features";
 import { pathOnly, track, trackWhenReady } from "@/lib/analytics";
 
 type Mode = "login" | "register";
@@ -159,8 +161,9 @@ function Why({ className = "", compact = false }: { className?: string; compact?
         <span aria-hidden="true" className="font-bold text-brand">
           i
         </span>
-        Ler é sempre livre, sem conta. A conta é um nome público e uma palavra-passe; o email é opcional e privado, e nunca pedimos o teu
-        nome verdadeiro.
+        {FEATURES.googleLogin
+          ? "Ler é sempre livre, sem conta. A conta é um nome público e uma palavra-passe, ou entras com Google (recebemos só o email). O email é privado, e nunca pedimos o teu nome verdadeiro."
+          : "Ler é sempre livre, sem conta. A conta é um nome público e uma palavra-passe; o email é opcional e privado, e nunca pedimos o teu nome verdadeiro."}
       </p>
     </div>
   );
@@ -300,9 +303,15 @@ function AuthForm({ mode, back, onCreated }: { mode: Mode; back: string; onCreat
           {register_ ? "Cria a tua conta" : "Entra na tua conta"}
         </h1>
         <p className="mt-1 text-sm text-muted">
-          {register_ ? "Grátis. Demora um minuto." : "Com o nome público e a palavra-passe da tua conta."}
+          {register_
+            ? "Grátis. Demora um minuto."
+            : FEATURES.googleLogin
+              ? "Com Google, ou com o nome público e a palavra-passe da tua conta."
+              : "Com o nome público e a palavra-passe da tua conta."}
         </p>
       </div>
+
+      <GoogleButton back={back} register={register_} />
 
       <Field
         id={`${id}-name`}

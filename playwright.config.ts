@@ -7,6 +7,8 @@ const env = {
   // Pinned (a .env.local doesn't decide it), and the same for the server and the tests: stories off unless asked,
   // e.g. NEXT_PUBLIC_FEATURE_STORIES=1 npx playwright test.
   NEXT_PUBLIC_FEATURE_STORIES: process.env.NEXT_PUBLIC_FEATURE_STORIES ?? "0",
+  // "Entrar com Google": on, as once Google is set up (e2e/googleLogin.spec.ts).
+  NEXT_PUBLIC_GOOGLE_LOGIN: "1",
   // What needs an account: none unless asked (e2e/login-required.spec.ts).
 };
 
