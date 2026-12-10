@@ -41,9 +41,10 @@ const STORED: [string, string, string][] = [
     "Só ao entrares com Google: confirma que quem volta da Google é quem começou a entrar, neste navegador. Não é lido pelas páginas (é httpOnly).",
     "10 minutos",
   ],
+  ["google-return", "Só ao entrares com Google: a página para onde voltas se tiveres de tentar outra vez.", "Até fechares o separador"],
   [
-    "google-return, google-unavailable",
-    "Só ao entrares com Google: a página para onde voltas se tiveres de tentar outra vez, e se o botão da Google está indisponível.",
+    "google-unavailable",
+    "Só ao entrares com Google: lembra que o botão da Google está indisponível, para não o mostrar.",
     "Até fechares o separador",
   ],
   [
