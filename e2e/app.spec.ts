@@ -202,6 +202,16 @@ test("parties page: the seated parties with their leader and seats, then the res
   await expect(first).toContainText("em coligação");
   await expect(first.getByRole("link", { name: "Henrique Valadares" })).toHaveAttribute("href", /\/governo\/0+1$/);
   await expect(seated.getByRole("listitem").filter({ hasText: "B.E." })).toContainText("Marta Quintela");
+  // Since when, on the title's line, the date linking to the report; hidden when no source gives the day.
+  await expect(first).toContainText("Presidente do PSD desde maio de 2022");
+  await expect(first.getByRole("link", { name: /^maio de 2022/ })).toHaveAttribute("href", "https://noticias.example/psd-elege-presidente");
+  await expect(seated.getByRole("listitem").filter({ hasText: "B.E." })).not.toContainText("desde");
+  // Livre's two spokespeople, each under the same title; only the second has a date.
+  const livre = seated.getByRole("listitem").filter({ hasText: "LIVRE" });
+  await expect(livre.getByRole("link", { name: "Ana Pacheco" })).toHaveAttribute("href", "/deputados/1060");
+  await expect(livre.getByRole("link", { name: "Beatriz Duarte" })).toHaveAttribute("href", "/deputados/1062");
+  await expect(livre.getByText("Porta-voz do LIVRE", { exact: true })).toHaveCount(1);
+  await expect(livre).toContainText("Porta-voz do LIVRE desde julho de 2026");
   await expect(page.getByRole("region", { name: "Sem deputados" })).toContainText("PCTP/MRPP");
   await seated.getByRole("link", { name: "PS", exact: true }).click();
   await expect(page).toHaveURL(/\/partido\/ps$/);
@@ -680,6 +690,12 @@ test("party page: Parliament card and tabs for deputies, initiatives and votes",
   await expect(card).toContainText("58");
   await expect(card).toContainText("de 230 lugares");
   await expect(card).toContainText("Legislativas 2025");
+  // The leader the API curates, with since when and the report that says so.
+  await expect(card).toContainText("Secretário-geral desde junho de 2025");
+  await expect(card.getByRole("link", { name: /^junho de 2025/ })).toHaveAttribute(
+    "href",
+    "https://noticias.example/ps-elege-secretario-geral",
+  );
 
   await page.getByRole("link", { name: "Ver os 58 deputados" }).click();
   await expect(page).toHaveURL(/\/partido\/ps\?ver=deputados$/);
@@ -708,6 +724,20 @@ test("party page: Parliament card and tabs for deputies, initiatives and votes",
   await votes.getByRole("button", { name: /^Todas/ }).click();
   await votes.getByRole("button", { name: "Carregar mais 20" }).click();
   await expect(votes.getByRole("list", { name: "Votações do PS" }).getByRole("listitem")).toHaveCount(40);
+});
+
+test("party page: a leader in the Government, and two spokespeople side by side", async ({ page }) => {
+  await page.goto("/partido/psd");
+  const psd = page.getByRole("region", { name: "PSD no Parlamento" });
+  await expect(psd.getByRole("link", { name: "Henrique Valadares" })).toHaveAttribute("href", /\/governo\/0+1$/);
+  await expect(psd).toContainText("Presidente desde maio de 2022");
+
+  await page.goto("/partido/livre");
+  const livre = page.getByRole("region", { name: "L no Parlamento" });
+  await expect(livre.getByRole("link", { name: "Ana Pacheco" })).toHaveAttribute("href", "/deputados/1060");
+  await expect(livre.getByRole("link", { name: "Beatriz Duarte" })).toHaveAttribute("href", "/deputados/1062");
+  await expect(livre).toContainText("Porta-voz desde julho de 2026");
+  await noSeriousA11yIssues(page);
 });
 
 test("party page without deputies has no Parliament tabs", async ({ page }) => {
