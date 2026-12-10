@@ -178,6 +178,9 @@ export function formatLongDate(value: string | null | undefined): string | null 
   return `${p.day} de ${p.month} de ${p.year}`;
 }
 
+/** "maio de 2022": a day read as its month and year. */
+export const formatMonthYear = (value: string | null | undefined) => formatLongDate(value)?.replace(/^\d+ de /, "") ?? null;
+
 const numberFormatter = new Intl.NumberFormat("pt-PT", { useGrouping: "always" });
 const percentFormatter = new Intl.NumberFormat("pt-PT", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 

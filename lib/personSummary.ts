@@ -1,6 +1,6 @@
 import type { LocalOfficial } from "@/lib/api/localOfficials";
 import type { PersonPath } from "@/lib/api/people";
-import { formatLongDate } from "@/lib/format";
+import { formatMonthYear } from "@/lib/format";
 import { ageOn, isPartyLeaderPost } from "@/lib/parliament";
 import type { DeputyDetail, DeputyVotesPage, GovernmentMemberDetail } from "@/lib/types";
 
@@ -11,7 +11,6 @@ import type { DeputyDetail, DeputyVotesPage, GovernmentMemberDetail } from "@/li
  */
 
 /** "junho de 2025" from a date. */
-const monthYear = (value: string | null | undefined) => formatLongDate(value)?.replace(/^\d+ de /, "") ?? null;
 
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
@@ -54,7 +53,7 @@ export function deputySummary(
     : suspended
       ? `tem suspenso o mandato parlamentar pelo círculo de ${deputy.constituency} (${acronym ?? "independente"})`
       : `não tem mandato ativo no Parlamento (círculo de ${deputy.constituency}, ${acronym ?? "independente"})`;
-  const since = government ? monthYear(government.from) : null;
+  const since = government ? formatMonthYear(government.from) : null;
   // After the Government post, the seat continues the same sentence: "é Ministra … e deputada do PS", one «é».
   const lead = government
     ? `${deputy.name} é ${government.title}${since ? ` desde ${since}` : ""} e ${seat.replace(/^é /, "")}.`
@@ -105,12 +104,12 @@ export function governmentMemberSummary(
   const last = current ?? member.positions[0] ?? null;
   const sentences: string[] = [];
   if (current) {
-    const since = monthYear(current.startDate);
+    const since = formatMonthYear(current.startDate);
     sentences.push(
       `${member.name} é ${current.title}${since ? ` desde ${since}` : ""}${extra.governmentName ? `, no ${extra.governmentName}` : ""}.`,
     );
   } else if (last) {
-    const until = monthYear(last.endDate);
+    const until = formatMonthYear(last.endDate);
     sentences.push(`${member.name} foi ${last.title}${until ? ` até ${until}` : ""}.`);
   }
   // How the party is known: elected on its lists, or public membership. Without either, nothing is said.
@@ -147,7 +146,7 @@ function clipSentences(sentences: string[], max = 160): string {
 
 /** A presidente da câmara: whose câmara, since when, for which list, until when. Gender isn't known, so no gendered words. */
 export function localOfficialSummary(official: LocalOfficial, partyAcronyms: string[]): PersonSummary {
-  const since = monthYear(official.term.start);
+  const since = formatMonthYear(official.term.start);
   const list = official.label ? `, pela lista ${official.label}${partyAcronyms.length > 0 ? ` (${partyAcronyms.join(", ")})` : ""}` : "";
   const sentences = [
     official.current
