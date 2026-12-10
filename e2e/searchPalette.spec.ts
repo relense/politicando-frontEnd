@@ -6,6 +6,8 @@ const palette = (page: Page) => page.getByRole("dialog", { name: "Procurar no Po
 const box = (page: Page) => palette(page).getByRole("combobox", { name: "Procurar no Politicando" });
 
 async function openFromHeader(page: Page) {
+  // The shortcut's hint is added once the page's script runs (hidden on phones): before that, the link opens /procurar.
+  await expect(page.getByRole("banner").locator("kbd")).toBeAttached();
   await page
     .getByRole("banner")
     .getByRole("link", { name: /Procurar/ })
