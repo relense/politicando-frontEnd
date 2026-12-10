@@ -41,6 +41,7 @@ const STORED: [string, string, string][] = [
     "Lembra as histórias que marcaste como “Importa”, para o botão ficar marcado. Com conta, vêm da conta.",
     "Até o apagares",
   ],
+  ["recent-searches", "As tuas últimas 5 pesquisas, para as voltares a abrir. Podes apagá-las na própria pesquisa.", "Até o apagares"],
   ["comment-likes", "Lembra os comentários de que gostaste. Com conta, vêm da conta.", "Até o apagares"],
   ["stories-read", "Lembra as histórias que já abriste, para os vistos no “Hoje em 5”. Com conta, vêm da conta.", "Até o apagares"],
   [

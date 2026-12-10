@@ -500,6 +500,8 @@ export async function getTimeline(kinds: ("election" | "president")[] = ["electi
 }
 
 export type EditorialQuery = {
+  /** Words in the title, subtitle or text (2–200 characters; backend docs/editorial-api.md). */
+  q?: string;
   featured?: boolean;
   kind?: EditorialKind;
   tag?: string;
@@ -511,8 +513,8 @@ export type EditorialQuery = {
 };
 
 /** Our own posts, newest first. */
-export async function getEditorial({ featured, kind, tag, page, limit, sort, days }: EditorialQuery = {}): Promise<EditorialPage> {
-  const query = searchOf({ featured: featured === undefined ? undefined : String(featured), kind, tag, page, limit, sort, days });
+export async function getEditorial({ q, featured, kind, tag, page, limit, sort, days }: EditorialQuery = {}): Promise<EditorialPage> {
+  const query = searchOf({ q, featured: featured === undefined ? undefined : String(featured), kind, tag, page, limit, sort, days });
   const result = await request(`/editorial${query}`, editorialPageSchema, cached);
   return { items: result.items.map(mapEditorialPost), total: result.total };
 }
