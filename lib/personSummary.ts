@@ -10,7 +10,6 @@ import type { DeputyDetail, DeputyVotesPage, GovernmentMemberDetail } from "@/li
  * gendered words; the Government's titles come gendered from the Government itself.
  */
 
-/** "junho de 2025" from a date. */
 
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
