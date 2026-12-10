@@ -1,7 +1,7 @@
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { matchesAll, searchSite } from "@/lib/siteSearch";
+import { matchesAll, SEARCH_GROUPS, searchSite } from "@/lib/siteSearch";
 import { handlers } from "@/mocks/handlers";
 
 // One search across the site (/procurar): each section the API can already search, asked together, a few hits each.
@@ -22,14 +22,74 @@ describe("matching a name", () => {
 });
 
 describe("the site's search", () => {
-  it("needs at least 3 letters", async () => {
-    expect(await searchSite("ab")).toEqual({ state: "too_short" });
+  it("needs at least 2 letters, so a party's acronym is enough", async () => {
+    expect(await searchSite("a")).toEqual({ state: "too_short" });
     expect(await searchSite("   ")).toEqual({ state: "too_short" });
+    expect(group(await searchSite("PS"), "partidos")?.hits).toContainEqual({
+      title: "Partido Socialista",
+      meta: "PS",
+      href: "/partido/ps",
+    });
+  });
+
+  it("finds Government members under Pessoas, linking to their page", async () => {
+    const people = group(await searchSite("Teresa Monforte"), "pessoas");
+    expect(people?.hits[0]).toEqual({
+      title: "Teresa Monforte",
+      meta: "Ministra das Finanças",
+      href: expect.stringMatching(/^\/governo\//),
+    });
+  });
+
+  it("finds podcast episodes by title, linking to the episode on Spotify", async () => {
+    const podcast = group(await searchSite("conselho de ministros"), "podcast");
+    expect(podcast?.hits).toEqual([
+      {
+        title: "14 nov. · O que o Governo aprovou em Conselho de Ministros",
+        meta: "Podcast",
+        href: "https://open.spotify.com/episode/0000000000TesteEpis01",
+      },
+    ]);
+  });
+
+  it("an exact Budget proposal number comes first, and only there", async () => {
+    const result = await searchSite("1260c");
+    expect(result.state === "done" && result.groups[0]?.key).toBe("exato");
+    const exact = group(result, "exato");
+    expect(exact?.hits).toHaveLength(1);
+    expect(exact?.hits[0]).toMatchObject({
+      meta: "OE 2027 · proposta n.º 1260C",
+      href: expect.stringMatching(/^\/orcamento\/2027\/proposta\//),
+    });
+    expect(group(result, "orcamento")?.hits.some((hit) => hit.href === exact?.hits[0]?.href) ?? false).toBe(false);
+  });
+
+  it("an exact initiative number comes first, with or without its type's abbreviation", async () => {
+    for (const q of ["398", "n.º 398", "PPL 398"]) {
+      const exact = group(await searchSite(q), "exato");
+      expect(exact?.hits[0]).toEqual({
+        title: expect.any(String),
+        meta: "Proposta de Lei · n.º 398",
+        href: "/iniciativas/4998",
+      });
+    }
+    // The wrong type's abbreviation finds no exact match.
+    expect(group(await searchSite("PJL 398"), "exato")).toBeUndefined();
+  });
+
+  it("words are never an exact reference", async () => {
+    expect(group(await searchSite("irs"), "exato")).toBeUndefined();
+  });
+
+  it("one section on its own, for the palette's requests", async () => {
+    const result = await searchSite("agueda", { only: "sitios" });
+    expect(result.state === "done" && result.groups.map((entry) => entry.key)).toEqual(["sitios"]);
   });
 
   it("finds a mayor under Pessoas, linking to their page", async () => {
+    // The fixtures also have a minister by that name: both are found.
     const people = group(await searchSite("Marta Quintela"), "pessoas");
-    expect(people?.hits[0]).toEqual({
+    expect(people?.hits).toContainEqual({
       title: "Marta Quintela",
       meta: "Presidente da Câmara Municipal de Águeda · PS",
       href: "/autarcas/marta-quintela",
@@ -89,7 +149,7 @@ describe("the site's search", () => {
   it("an older API without the local search still finds mayors from the places list", async () => {
     server.use(http.get("*/api/v2/local-officials/search", () => HttpResponse.json({ error: "not_found" }, { status: 404 })));
     const people = group(await searchSite("Marta Quintela"), "pessoas");
-    expect(people?.hits[0]).toMatchObject({ title: "Marta Quintela", href: "/autarcas/marta-quintela" });
+    expect(people?.hits).toContainEqual(expect.objectContaining({ title: "Marta Quintela", href: "/autarcas/marta-quintela" }));
   });
 
   it("the local search's answer is read tolerantly: a bad item is left out, a vereador links to the câmara", async () => {
@@ -132,12 +192,28 @@ describe("the site's search", () => {
     expect(budget?.more).toBe("/orcamento?q=irs#propostas");
   });
 
+  it("the sections' order: an exact reference, the Budget and Parliament, then people, news and the rest", () => {
+    expect(SEARCH_GROUPS.map((entry) => entry.key)).toEqual([
+      "exato",
+      "orcamento",
+      "iniciativas",
+      "pessoas",
+      "partidos",
+      "noticias",
+      "historias",
+      "podcast",
+      "contratos",
+      "sitios",
+      "forum",
+    ]);
+  });
+
   it("groups with nothing found are left out; the groups keep the page's order", async () => {
     const result = await searchSite("agueda");
     expect(result.state).toBe("done");
     if (result.state !== "done") return;
     expect(result.groups.every((entry) => entry.hits.length > 0)).toBe(true);
-    const order = ["pessoas", "sitios", "partidos", "noticias", "historias", "iniciativas", "orcamento", "contratos", "forum"];
+    const order: string[] = SEARCH_GROUPS.map((entry) => entry.key);
     const keys = result.groups.map((entry) => entry.key);
     expect([...keys].sort((a, b) => order.indexOf(a) - order.indexOf(b))).toEqual(keys);
   });
