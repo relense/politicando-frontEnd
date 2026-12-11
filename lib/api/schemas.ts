@@ -239,6 +239,17 @@ export const initiativePageSchema = z.object({
   stages: z.array(z.object({ key: z.string(), label: z.string(), plain: z.string().nullish(), count: z.number() })).nullish(),
 });
 
+/** One entry of a deputy's `positionDates`. */
+export const positionDateSchema = z.object({
+  title: z.string(),
+  since: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .nullish()
+    .catch(null),
+  source: z.string().nullish().catch(null),
+});
+
 export const deputyDetailSchema = deputySummarySchema.extend({
   fullName: z.string(),
   partyInfo: articlePartySchema.nullish(),
@@ -252,6 +263,15 @@ export const deputyDetailSchema = deputySummarySchema.extend({
     z.object({ name: z.string(), acronym: z.string().nullish(), membership: z.string().nullish(), role: z.string().nullish() }),
   ),
   pastLegislatures: list(z.string()),
+  /**
+   * When each current post began, with the source that gives the day: the party post from the curated leaders list,
+   * group and committee roles from Parliament's own data. Read one by one in the mapper; [] from an older API.
+   */
+  positionDates: z
+    .array(z.unknown())
+    .nullish()
+    .catch([])
+    .transform((value) => value ?? []),
   /** Official site, Wikipedia, social accounts and Wikidata: for the page and the structured data's sameAs. */
   links: list(z.object({ network: z.string(), url: z.string() })),
   initiatives: z.object({ total: z.number(), approved: z.number(), latest: list(initiativeSchema) }),
