@@ -7,7 +7,7 @@ import { useAccountGate, useReader } from "@/lib/account";
 import { markFollowed } from "@/lib/accountExtras";
 import { getInitiative } from "@/lib/api/client";
 import { createPost, getThread, posterName, VOTES_BOARD, type ForumPost, type ThreadSummary } from "@/lib/api/forums";
-import { formatTime, lisbonDay } from "@/lib/format";
+import { formatNumber, formatTime, lisbonDay } from "@/lib/format";
 import { useNow } from "@/lib/useNow";
 import { FollowButton } from "./account/FollowButton";
 import { ProposalNews } from "./RelatedArticles";
@@ -215,7 +215,9 @@ export function VotesBoardBox({ threads, open }: { threads: ThreadSummary[]; ope
               <Link href={threadPath(thread.id)} className="min-w-0 flex-1 truncate text-sm font-semibold hover:underline">
                 {thread.title.replace(/^Passa ou chumba\?\s*/, "")}
               </Link>
-              <span className="shrink-0 font-mono text-[11px] text-muted">{thread.replyCount}</span>
+              {thread.replyCount > 0 && (
+                <span className="shrink-0 font-mono text-[11px] text-muted">{formatNumber(thread.replyCount)}</span>
+              )}
             </li>
           );
         })}

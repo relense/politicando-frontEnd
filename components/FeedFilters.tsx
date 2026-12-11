@@ -448,7 +448,7 @@ export function FeedFilters({ parties, sources, filter, saved, q, order, view }:
                 <>
                   <span className={quick.length > 0 ? "sr-only" : ""}>Partidos</span>
                   {quick.length > 0 && parties.length - quick.length > 0 && (
-                    <span aria-hidden="true">+{parties.length - quick.length}</span>
+                    <span aria-hidden="true"> +{parties.length - quick.length}</span>
                   )}
                 </>
               }

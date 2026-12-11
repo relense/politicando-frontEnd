@@ -135,6 +135,18 @@ test("the party filter narrows the news in place and marks the chosen party", as
   await expect(page.getByRole("heading", { level: 1, name: "Últimas notícias" })).toBeVisible();
 });
 
+test("words stay apart: a coalition's share, and the parties button's «+N»", async ({ page, isMobile }) => {
+  await page.goto("/partido/psd");
+  expect(await page.locator("dl").filter({ hasText: "em coligação" }).first().textContent()).toMatch(/% em coligação/);
+  if (isMobile) return;
+  await page.goto("/");
+  const more = page
+    .getByRole("navigation", { name: "Filtrar notícias" })
+    .getByRole("button", { name: /^Partidos/ })
+    .last();
+  expect(await more.textContent()).toMatch(/^Partidos \+\d+/);
+});
+
 test("news from several parties and several papers, saved as the reader's own feed", async ({ page }) => {
   await page.goto("/");
   const filters = page.getByRole("navigation", { name: "Filtrar notícias" });
