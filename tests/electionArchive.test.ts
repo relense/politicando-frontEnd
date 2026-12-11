@@ -3,7 +3,8 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { getElectionResult, getElections } from "@/lib/api/client";
 import { mapElections } from "@/lib/api/mappers";
 import { electionsSchema } from "@/lib/api/schemas";
-import { bindingNote, electionSeries, isTopPlace, ORGAN_LABELS, referendumSentence, typeLabel } from "@/lib/elections";
+import { bindingNote, electionSeries, electionSource, isTopPlace, ORGAN_LABELS, referendumSentence, turnoutGroups, typeLabel } from "@/lib/elections";
+import type { ElectionType } from "@/lib/types";
 import { handlers } from "@/mocks/handlers";
 
 const server = setupServer(...handlers);
@@ -135,5 +136,37 @@ describe("the archive in the mock API", () => {
     expect(referendum.lists.map((entry) => entry.list).sort()).toEqual(["Não", "Sim"]);
     const regionais = await getElections("regionais");
     expect(regionais.every((election) => election.podium.length === 3)).toBe(true);
+  });
+});
+
+describe("where the figures come from", () => {
+  it("names the CNE's official map for the archive, and the MAI's results otherwise", () => {
+    expect(electionSource("https://www.cne.pt/sites/default/files/dl/resultados_rn_1_2007.pdf")).toEqual({
+      name: "Comissão Nacional de Eleições",
+      link: "mapa oficial",
+    });
+    expect(electionSource("https://www.eleicoes.mai.gov.pt/legislativas2025/")).toEqual({
+      name: "Ministério da Administração Interna",
+      link: "resultados oficiais",
+    });
+    expect(electionSource(null).name).toBe("Ministério da Administração Interna");
+  });
+});
+
+describe("turnout over time", () => {
+  it("keeps each region's regionais apart, and every other kind together", () => {
+    const at = (id: string, type: ElectionType) => ({ id, type });
+    const groups = turnoutGroups([
+      at("regionais-acores-2024", "regionais"),
+      at("regionais-madeira-2023", "regionais"),
+      at("regionais-acores-2020", "regionais"),
+      at("referendo-2007-ivg", "referendo"),
+      at("referendo-1998-regionalizacao", "referendo"),
+    ]);
+    expect(groups.map((group) => [group.label, group.elections.map((item) => item.id)])).toEqual([
+      ["Regionais dos Açores", ["regionais-acores-2024", "regionais-acores-2020"]],
+      ["Regionais da Madeira", ["regionais-madeira-2023"]],
+      ["Referendos", ["referendo-2007-ivg", "referendo-1998-regionalizacao"]],
+    ]);
   });
 });

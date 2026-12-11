@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Chamber } from "@/components/Chamber";
 import { getElectionResult, getElectionsMenu, getParties, keepsCalm } from "@/lib/api/client";
 import {
+  bindingNote,
   chamberOrder,
   ELECTION_TYPES,
   electionPath,
@@ -11,14 +12,16 @@ import {
   listName,
   majorityNote,
   mergeSameParties,
+  turnoutGroups,
 } from "@/lib/elections";
 import { formatLongDate, formatPercent } from "@/lib/format";
 import { majority } from "@/lib/parliament";
-import type { Election, ElectionResult, Party, UpcomingElection } from "@/lib/types";
+import type { Election, ElectionList, ElectionResult, Party, UpcomingElection } from "@/lib/types";
 
 export const metadata: Metadata = {
   title: "Eleições",
-  description: "Os resultados das eleições em Portugal: legislativas, autárquicas, presidenciais e europeias, do país à freguesia.",
+  description:
+    "Os resultados das eleições em Portugal: legislativas, autárquicas, presidenciais, europeias, regionais e referendos, do país à freguesia.",
   alternates: { canonical: "/eleicoes" },
 };
 
@@ -146,19 +149,26 @@ export default async function ElectionsPage() {
                 })}
               </div>
             </div>
+            {/* Scrolls on its own on a wide screen, with no links in it: focusable, so the keyboard can scroll it too. */}
             <aside
               aria-label="Ao lado dos resultados"
+              tabIndex={0}
               className="no-scrollbar flex flex-col gap-4 self-start xl:sticky xl:top-20 xl:max-h-[calc(100vh-6rem)] xl:overflow-y-auto xl:overflow-x-hidden xl:overscroll-contain xl:pb-2"
             >
               {upcoming.length > 0 && <Upcoming elections={upcoming} />}
-              <Turnout types={types.map(({ type, label, elections: ofType }) => ({ type, label, elections: ofType }))} />
+              <Turnout
+                types={types.flatMap(({ elections: ofType }) =>
+                  turnoutGroups(ofType).map(({ key, label, elections: grouped }) => ({ type: key, label, elections: grouped })),
+                )}
+              />
             </aside>
           </div>
         </>
       )}
 
       <p className="mt-12 border-t border-line pt-4 font-mono text-xs text-muted">
-        Fonte: Ministério da Administração Interna (eleicoes.mai.gov.pt).
+        Fonte: Ministério da Administração Interna (eleicoes.mai.gov.pt) e, para as eleições anteriores a 2011, as regionais e os
+        referendos, os mapas oficiais da Comissão Nacional de Eleições.
       </p>
     </div>
   );
@@ -371,10 +381,15 @@ function ElectionCard({ election, parties }: { election: Election; parties: Part
         : `${won} ${won === 1 ? "mandato" : "mandatos"}`
       : "";
 
+  const referendum = election.type === "referendo";
+  const binding = referendum ? bindingNote(turnout?.turnoutPct ?? null) : null;
   const content = (
     <>
       <span className="flex items-baseline justify-between gap-3 font-mono text-[11px] text-muted">
-        {formatLongDate(election.date)}
+        <span>
+          {formatLongDate(election.date)}
+          {binding && <span className="ml-2 rounded-full border border-line px-2 py-0.5 text-ink">{binding}</span>}
+        </span>
         {election.imported ? (
           <span aria-hidden="true">→</span>
         ) : (
@@ -387,20 +402,24 @@ function ElectionCard({ election, parties }: { election: Election; parties: Part
           <span className="ml-2 align-middle font-mono text-[11px] font-normal text-muted">2.ª volta</span>
         )}
       </span>
-      {winner && (
-        <>
-          <span className="mt-2 flex items-center gap-2 text-sm font-bold">
-            <span aria-hidden="true" className="size-2.5 shrink-0 rounded-sm" style={{ backgroundColor: listColor(winner) }} />
-            <span className="sr-only">Mais votado: </span>
-            <span className="min-w-0 truncate">{listName(winner, parties)}</span>
-          </span>
-          <span className="mt-2 flex items-baseline gap-2">
-            <span className="text-3xl font-bold">{formatPercent(winner.validPct)}</span>
-            {detail && <span className="font-mono text-xs text-muted">{detail}</span>}
-          </span>
-        </>
+      {election.podium.length > 0 ? (
+        <Podium podium={election.podium} parties={parties} />
+      ) : (
+        winner && (
+          <>
+            <span className="mt-2 flex items-center gap-2 text-sm font-bold">
+              <span aria-hidden="true" className="size-2.5 shrink-0 rounded-sm" style={{ backgroundColor: listColor(winner) }} />
+              <span className="sr-only">Mais votado: </span>
+              <span className="min-w-0 truncate">{listName(winner, parties)}</span>
+            </span>
+            <span className="mt-2 flex items-baseline gap-2">
+              <span className="text-3xl font-bold">{formatPercent(winner.validPct)}</span>
+              {detail && <span className="font-mono text-xs text-muted">{detail}</span>}
+            </span>
+          </>
+        )
       )}
-      {bar && (
+      {bar && election.podium.length === 0 && (
         <span aria-hidden="true" className="relative mt-3 block h-1.5 rounded-full bg-surface">
           <span
             className="block h-full rounded-full"
@@ -425,6 +444,39 @@ function ElectionCard({ election, parties }: { election: Election; parties: Part
     </Link>
   ) : (
     <div className={`${classes} border-dashed`}>{content}</div>
+  );
+}
+
+/** The top three as bars of their share of the valid votes, out of 100%, with seats where seats are won. */
+function Podium({ podium, parties }: { podium: ElectionList[]; parties: Party[] }) {
+  const said = podium
+    .map((item) => `${listName(item, parties)}, ${formatPercent(item.validPct)}${item.mandates ? `, ${item.mandates} mandatos` : ""}`)
+    .join("; ");
+  return (
+    <>
+      <span className="sr-only">Mais votados: {said}.</span>
+      <span aria-hidden="true" className="mt-3 block space-y-1.5">
+        {podium.map((item) => (
+          <span
+            key={listKey(item)}
+            title={listName(item, parties)}
+            className="grid grid-cols-[3.5rem_minmax(0,1fr)_auto] items-center gap-2 font-mono text-xs"
+          >
+            <span className="truncate font-bold">{listLabel(item, parties)}</span>
+            <span className="block h-2 overflow-hidden rounded-full bg-surface">
+              <span
+                className="block h-full rounded-full"
+                style={{ width: `${Math.min(item.validPct ?? 0, 100)}%`, backgroundColor: listColor(item) }}
+              />
+            </span>
+            <span className="text-right tabular-nums">
+              <b>{formatPercent(item.validPct)}</b>
+              {item.mandates ? <span className="text-muted"> · {item.mandates}</span> : null}
+            </span>
+          </span>
+        ))}
+      </span>
+    </>
   );
 }
 
@@ -454,7 +506,13 @@ function OlderElections({ type, label, elections, parties }: { type: string; lab
             <ul className="divide-y divide-line rounded-2xl border border-line">
               {items.map((election) => {
                 const { winner } = election;
-                const depth = election.deepestLevel ? DEPTH[election.deepestLevel] : null;
+                // Regionais have their totals in the region, not the country.
+                const depth =
+                  election.type === "regionais" && election.deepestLevel === "country"
+                    ? "só o resultado regional"
+                    : election.deepestLevel
+                      ? DEPTH[election.deepestLevel]
+                      : null;
                 const name = (
                   <>
                     <span className="font-bold">{election.name}</span>

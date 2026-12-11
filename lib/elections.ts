@@ -139,7 +139,9 @@ export function chamberOrder<T extends Pick<ElectionList, "partySlugs" | "mandat
 export function majorityNote(won: number, total: number, past = true): string {
   const needed = majority(total);
   if (won >= needed) return `${won} de ${total} mandatos · maioria absoluta`;
-  return `${won} de ${total} mandatos · ${past ? "faltaram" : "faltam"} ${needed - won} para a maioria`;
+  const short = needed - won;
+  const verb = short === 1 ? (past ? "faltou" : "falta") : past ? "faltaram" : "faltam";
+  return `${won} de ${total} mandatos · ${verb} ${short} para a maioria`;
 }
 
 /**
@@ -279,4 +281,30 @@ const pointsFormatter = new Intl.NumberFormat("pt-PT", { minimumFractionDigits: 
 /** "+2,3 pp", "−0,4 pp", "0,0 pp": a change in percentage points. */
 export function formatPoints(change: number): string {
   return `${pointsFormatter.format(change).replace("-", "−")} pp`;
+}
+
+/** Who published the figures: the CNE's official maps for the archive, else the MAI's results site. */
+export function electionSource(url: string | null): { name: string; link: string } {
+  const host = url ? (URL.canParse(url) ? new URL(url).hostname : "") : "";
+  return host === "cne.pt" || host.endsWith(".cne.pt")
+    ? { name: "Comissão Nacional de Eleições", link: "mapa oficial" }
+    : { name: "Ministério da Administração Interna", link: "resultados oficiais" };
+}
+
+const REGIONS: Record<string, string> = { "regionais-acores": "Regionais dos Açores", "regionais-madeira": "Regionais da Madeira" };
+
+/**
+ * Elections whose turnout reads as one series, in the order given: one per type, except regionais, one per region (the
+ * Açores' and Madeira's turnouts side by side would read as one falling and rising).
+ */
+export function turnoutGroups<T extends { id: string; type: ElectionType }>(
+  elections: readonly T[],
+): { key: string; label: string; elections: T[] }[] {
+  const groups = new Map<string, { key: string; label: string; elections: T[] }>();
+  for (const election of elections) {
+    const key = election.type === "regionais" ? electionSeries(election.id, election.type) : election.type;
+    const label = REGIONS[key] ?? typeLabel(election.type);
+    groups.set(key, { key, label, elections: [...(groups.get(key)?.elections ?? []), election] });
+  }
+  return [...groups.values()];
 }

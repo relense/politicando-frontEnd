@@ -221,6 +221,8 @@ describe("election wording and chamber", () => {
     );
     expect(majorityNote(120, 230)).toBe("120 de 230 mandatos · maioria absoluta");
     expect(majorityNote(77, 230)).toBe("77 de 230 mandatos · faltaram 39 para a maioria");
+    expect(majorityNote(28, 57)).toBe("28 de 57 mandatos · faltou 1 para a maioria");
+    expect(majorityNote(28, 57, false)).toBe("28 de 57 mandatos · falta 1 para a maioria");
   });
 
   it("draws a chamber of any size with every seat once", () => {
