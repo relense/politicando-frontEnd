@@ -10,18 +10,23 @@ import { MajoritySimulator } from "@/components/MajoritySimulator";
 import { ResultsTable, type ResultRow } from "@/components/ResultsTable";
 import { ApiError, getElectionResult, getElections, getParties } from "@/lib/api/client";
 import {
+  bindingNote,
   chamberOrder,
   CHILDREN_HEADING,
   compareLists,
   electionPath,
+  electionSeries,
+  electionSource,
   formatPoints,
   hasMandates,
   isPlaceKey,
+  isTopPlace,
   listColor,
   listLabel,
   listName,
   mergeSameParties,
   ORGAN_LABELS,
+  referendumSentence,
   resultSentence,
   typeLabel,
 } from "@/lib/elections";
@@ -34,12 +39,13 @@ import type { Election, ElectionList, ElectionResult, Party } from "@/lib/types"
 
 type Props = { params: Promise<{ id: string; local?: string[] }>; searchParams: Promise<{ orgao?: string | string[] }> };
 
-// "legislativas-2025", and a second round such as "presidenciais-2026-2a-volta".
-const ID = /^[a-z]+-\d{4}(?:-[0-9a-z]+)*$/;
+// "legislativas-2025", a second round such as "presidenciais-2026-2a-volta", a region's "regionais-acores-2024" and a
+// referendum's "referendo-2007-ivg".
+const ID = /^[a-z]+(?:-[a-z]+)?-\d{4}(?:-[0-9a-z]+)*$/;
 
 /** One request per render, shared by the metadata and the page. Null for an unknown election, place or body. */
 const loadResult = cache(async (id: string, place: string | undefined, organ: string | undefined): Promise<ElectionResult | null> => {
-  if (!ID.test(id) || (place && !isPlaceKey(place)) || (organ && !/^[A-Z]{2,3}$/.test(organ))) return null;
+  if (!ID.test(id) || (place && !isPlaceKey(place)) || (organ && !/^[A-Z][A-Z0-9]{1,5}$/.test(organ))) return null;
   try {
     return await getElectionResult(id, { place, organ });
   } catch (error) {
@@ -58,14 +64,18 @@ async function resolve({ params, searchParams }: Props) {
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const result = await resolve(props);
   if (!result) return { title: "Eleição não encontrada" };
-  const where = result.place.level === "global" ? "" : ` em ${result.place.name}`;
+  const top = isTopPlace(result.place, result.election.type);
+  const where = top ? "" : ` em ${result.place.name}`;
   // A body other than the main one (the Assembleia Municipal in autárquicas) is its own page, with its own results.
   const organ = result.organ === result.election.organs[0] ? null : result.organ;
   const body = organ ? ` · ${ORGAN_LABELS[organ] ?? organ}` : "";
   return {
     title: `${result.election.name}${where}${body}`,
-    description: `Resultados das ${result.election.name}${where}${body}: votos, percentagens e mandatos de cada lista, e a participação.`,
-    alternates: { canonical: electionPath(result.election.id, result.place.level === "global" ? null : result.place.key, organ) },
+    description:
+      result.election.type === "referendo"
+        ? `Resultados do ${result.election.name}${body}: votos no Sim e no Não, e a participação.`
+        : `Resultados das ${result.election.name}${where}${body}: votos, percentagens e mandatos de cada lista, e a participação.`,
+    alternates: { canonical: electionPath(result.election.id, top ? null : result.place.key, organ) },
   };
 }
 
@@ -89,12 +99,20 @@ export default async function ElectionPage(props: Props) {
   const organParam = organ === mainOrgan ? null : organ;
   const organQuery = organParam ?? undefined;
   const seats = hasMandates(organ) && turnout?.totalMandates ? turnout.totalMandates : null;
-  const isTop = place.level === "global";
+  // The country, or the region in regionais.
+  const isTop = isTopPlace(place, election.type);
+  const referendum = election.type === "referendo";
+  const binding = referendum ? bindingNote(turnout?.turnoutPct ?? null) : null;
+  const question = election.questions?.[organ] ?? null;
   const placeKey = isTop ? null : place.key;
 
   // Previous and next election of the same type, for the same place.
   const sameType = await getElections(election.type).catch((): Election[] => []);
-  const timeline = sameType.filter((item) => item.imported).sort((a, b) => a.date.localeCompare(b.date));
+  // Only the same region's regionais, and referendums on the same subject.
+  const series = electionSeries(election.id, election.type);
+  const timeline = sameType
+    .filter((item) => item.imported && electionSeries(item.id, item.type) === series)
+    .sort((a, b) => a.date.localeCompare(b.date));
   const at = timeline.findIndex((item) => item.id === election.id);
   // Places only down to the level this election has results for: no map or list of places with nothing in them.
   const deepest = sameType.find((item) => item.id === election.id)?.deepestLevel ?? null;
@@ -143,7 +161,7 @@ export default async function ElectionPage(props: Props) {
 
   // Below the top, the places inside this one, on the official map and in a list.
   const map =
-    !isTop && children.length > 0
+    !(national || foreign) && children.length > 0
       ? placeMap(
           children[0]!.level,
           children.map((child) => child.dicofre),
@@ -186,7 +204,10 @@ export default async function ElectionPage(props: Props) {
   const merged = mergeSameParties(lists);
   const chamber = seats && seats >= 10 ? chamberOrder(merged) : [];
   const winnerKey = (item: ElectionList) => `${item.list}-${item.name}`;
-  const sentence = resultSentence(lists, parties, seats, formatPercent);
+  const sentence = referendum ? referendumSentence(lists, formatPercent) : resultSentence(lists, parties, seats, formatPercent);
+  const source = electionSource(election.sourceUrl);
+  // At the top of regionais, the places inside the region (Madeira's municipalities until 2004), on a map.
+  const circles = isTop && Boolean(national || foreign);
   const share = (part: number | null) => (part !== null && turnout?.voters ? formatPercent((part / turnout.voters) * 100) : null);
 
   return (
@@ -209,7 +230,12 @@ export default async function ElectionPage(props: Props) {
             {election.date.slice(0, 4)}
           </Link>
           {breadcrumb
-            .filter((item) => item.level !== "global")
+            // Above the top (the country, or for regionais the region): not part of this election's results.
+            .filter(
+              (item) =>
+                item.level !== "global" &&
+                !(election.type === "regionais" && (item.level === "national" || isTopPlace(item, election.type))),
+            )
             .map((item) => (
               <span key={item.key} className="contents">
                 <span aria-hidden="true">›</span>
@@ -220,7 +246,10 @@ export default async function ElectionPage(props: Props) {
             ))}
         </nav>
         {(previous || next) && (
-          <nav aria-label={`Outras ${typeLabel(election.type).toLowerCase()}`} className="flex gap-2 font-mono text-xs font-bold">
+          <nav
+            aria-label={election.type === "referendo" ? "Outros referendos" : `Outras ${typeLabel(election.type).toLowerCase()}`}
+            className="flex gap-2 font-mono text-xs font-bold"
+          >
             {previous ? (
               <Link href={electionPath(previous.id, placeKey, null)} className="rounded-lg border border-line px-3 py-1.5 hover:bg-surface">
                 <span aria-hidden="true">←</span> {previous.date.slice(0, 4)}
@@ -240,9 +269,20 @@ export default async function ElectionPage(props: Props) {
           {typeLabel(election.type)} · {formatLongDate(election.date)}
           {!isTop && <> · {election.name}</>}
         </p>
-        <h1 className="text-3xl font-bold leading-tight sm:text-4xl">{isTop ? election.name : place.name}</h1>
+        <h1 className="text-3xl font-bold leading-tight sm:text-4xl">
+          {isTop ? election.name : place.name}
+          {binding && (
+            <span
+              title="Só é vinculativo quando vota mais de metade dos eleitores inscritos."
+              className="ml-3 inline-block -translate-y-1 rounded-full border-2 border-ink px-2.5 py-0.5 align-middle font-mono text-xs font-bold"
+            >
+              {binding}
+            </span>
+          )}
+        </h1>
+        {question && <p className="mt-3 max-w-2xl text-lg font-bold leading-snug">«{question}»</p>}
         {sentence && <p className="mt-2 max-w-2xl leading-relaxed text-muted">{sentence}</p>}
-        {PLACE_KEY.test(place.key) && ["district", "municipality", "parish"].includes(place.level) && (
+        {!isTop && PLACE_KEY.test(place.key) && ["district", "municipality", "parish"].includes(place.level) && (
           <Link href={placePath(place.key)} className="mt-3 inline-block font-mono text-sm text-link underline">
             Quem governa {place.name} →
           </Link>
@@ -270,6 +310,7 @@ export default async function ElectionPage(props: Props) {
           ))}
         </nav>
       )}
+      {organ === "RN2" && <p className="-mt-4 mb-6 font-mono text-xs text-muted">Esta pergunta só foi feita no continente.</p>}
 
       {turnout && (
         <dl className="mb-10 grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -280,6 +321,7 @@ export default async function ElectionPage(props: Props) {
                   <span className="block h-full rounded-full bg-ink" style={{ width: `${turnout.turnoutPct}%` }} />
                 </span>
                 <span className="mt-1.5 block">Abstenção {formatPercent(100 - turnout.turnoutPct)}</span>
+                {binding && <span className="block">Precisava de mais de 50% para ser vinculativo</span>}
                 {turnoutChange !== null && previousResult && (
                   <span className="block">
                     {formatPoints(turnoutChange)} vs {previousResult.election.date.slice(0, 4)}
@@ -316,9 +358,27 @@ export default async function ElectionPage(props: Props) {
         </Section>
       )}
 
-      <Section id="resultados" title="Resultados por lista" note={ORGAN_LABELS[organ] ?? organ}>
-        <ResultsTable rows={rows} withMandates={Boolean(seats)} compareTo={changes && previous ? previous.date.slice(0, 4) : undefined} />
-        {changes && previous && (
+      <Section
+        id="resultados"
+        title={referendum ? "Resultados" : "Resultados por lista"}
+        note={referendum ? (election.organs.length > 1 ? ORGAN_LABELS[organ] : undefined) : (ORGAN_LABELS[organ] ?? organ)}
+      >
+        <ResultsTable
+          rows={rows}
+          withMandates={Boolean(seats)}
+          compareTo={changes && previous ? previous.date.slice(0, 4) : undefined}
+          nameHeading={referendum ? "Resposta" : undefined}
+        />
+        {changes && previous && referendum && (
+          <p className="mt-2 font-mono text-[11px] text-muted">
+            Referendo anterior sobre o mesmo tema:{" "}
+            <Link href={electionPath(previous.id, placeKey, organParam)} className="underline hover:text-ink">
+              {previous.name}
+            </Link>
+            . Diferença em pontos percentuais.
+          </p>
+        )}
+        {changes && previous && !referendum && (
           <p className="mt-2 font-mono text-[11px] text-muted">
             Eleição anterior:{" "}
             <Link href={electionPath(previous.id, placeKey, organParam)} className="underline hover:text-ink">
@@ -330,7 +390,7 @@ export default async function ElectionPage(props: Props) {
         )}
       </Section>
 
-      {isTop && (national || foreign) && (
+      {circles && (
         <Section id="locais" title={tiles.some((tile) => tile.mandates) ? "Por círculo eleitoral" : "Por região"}>
           <div className="mb-5 grid gap-3 sm:grid-cols-2">
             {[national, foreign].map((child) =>
@@ -362,7 +422,7 @@ export default async function ElectionPage(props: Props) {
         </Section>
       )}
 
-      {!isTop && children.length > 0 && (
+      {!circles && children.length > 0 && (
         <Section id="locais" title={CHILDREN_HEADING[children[0]!.level]}>
           <div className={map ? "grid items-start gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]" : ""}>
             {map && (
@@ -400,13 +460,13 @@ export default async function ElectionPage(props: Props) {
       )}
 
       <p className="mt-12 border-t border-line pt-4 font-mono text-xs text-muted">
-        Fonte: Ministério da Administração Interna
+        Fonte: {source.name}
         {election.sourceUrl && (
           <>
             {" "}
             (
             <a href={election.sourceUrl} target="_blank" rel="noopener noreferrer" className="underline hover:text-ink">
-              resultados oficiais
+              {source.link}
             </a>
             )
           </>

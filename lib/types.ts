@@ -328,7 +328,7 @@ export type DeputyDetail = DeputySummary & {
   articles: Article[];
 };
 
-export type ElectionType = "legislativas" | "europeias" | "presidenciais" | "autarquicas";
+export type ElectionType = "legislativas" | "europeias" | "presidenciais" | "autarquicas" | "regionais" | "referendo";
 export type PlaceLevel = "global" | "national" | "foreign" | "district" | "municipality" | "parish";
 
 export type ElectionTurnout = {
@@ -370,6 +370,8 @@ export type ElectionSummary = {
   deepestLevel: "country" | "district" | "municipality" | "parish" | null;
   /** Presidenciais: the first or second round; null otherwise. */
   round: number | null;
+  /** Referendums: the question asked, by organ; null otherwise. */
+  questions: Record<string, string> | null;
 };
 
 /** A coming election: its date once the decree sets it (`confirmed`), else when the law says it must happen. */
@@ -384,7 +386,13 @@ export type UpcomingElection = {
   basis: string | null;
 };
 
-export type Election = ElectionSummary & { turnout: ElectionTurnout | null; winner: ElectionList | null; imported: boolean };
+export type Election = ElectionSummary & {
+  turnout: ElectionTurnout | null;
+  winner: ElectionList | null;
+  /** The top three, winner first; empty when the API doesn't send them. */
+  podium: ElectionList[];
+  imported: boolean;
+};
 
 export type ElectionResult = {
   election: ElectionSummary;
