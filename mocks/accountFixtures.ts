@@ -11,7 +11,10 @@ export const READER_COOKIE = "politicando_session";
 export type MockReader = {
   id: number;
   username: string;
-  password: string;
+  /** Null for an account made with Google that hasn't set one. */
+  password: string | null;
+  /** The linked Google account's id ("sub"). */
+  googleId?: string | null;
   createdAt: string;
   saved: { articles: number[]; stories: number[]; editorial: number[]; comments: number[]; threads: number[]; replies: number[] };
   follows: { stories: number[]; threads: number[]; budgetProposals: number[] };
@@ -70,6 +73,8 @@ const publicReader = ({
   emailConfirmed = false,
   remindAfter = 0,
   newsletter = "none",
+  password,
+  googleId = null,
 }: MockReader) => ({
   id,
   username,
@@ -78,7 +83,34 @@ const publicReader = ({
   emailConfirmed,
   askForEmail: !emailConfirmed && remindAfter <= Date.now(),
   newsletter,
+  hasPassword: password !== null,
+  google: googleId !== null,
 });
+
+/*
+ * "Entrar com Google" (accounts-api.md). /start answers Google's real address (tests catch it in the browser and come
+ * back to /conta/google themselves) and sets the ten-minute politicando_google cookie the callback checks. The code
+ * says which Google account it is: "g-<anything>" a Google account with a confirmed email (the same one again logs into
+ * the same account), "sem-email" one without, "banida" an account the team banned. `POST /__mock/google` switches
+ * Google off (503 google_unavailable) or on.
+ */
+export const google = { available: true };
+const GOOGLE_COOKIE = "politicando_google";
+const googleStates = new Map<string, string | null>();
+const usedCodes = new Set<string>();
+const cookieValue = (request: Request, name: string) =>
+  request.headers
+    .get("cookie")
+    ?.split(";")
+    .map((part) => part.trim().split("="))
+    .find(([key]) => key === name)?.[1];
+const RESERVED = /^(admin|politicando|moderador)/i;
+const usernameProblem = (username: string, except: number) =>
+  !/^[A-Za-z0-9_]{3,20}$/.test(username)
+    ? fail(400, "validation_failed", "body/username: Invalid")
+    : RESERVED.test(username) || readers.some((reader) => reader.id !== except && reader.username.toLowerCase() === username.toLowerCase())
+      ? fail(409, "username_taken", "That username is taken")
+      : null;
 
 /*
  * The emails the API would send, kept for tests: GET /__mock/last-email?to=… gives the newest link's token. Tokens
@@ -158,6 +190,74 @@ const withReader =
   };
 
 export const accountHandlers = [
+  http.post(`${API}/__mock/google`, async ({ request }) => {
+    const body = (await request.json().catch(() => ({}))) as { available?: boolean };
+    google.available = body.available !== false;
+    return HttpResponse.json(google);
+  }),
+  http.post(`${API}/auth/google/start`, async ({ request }) => {
+    if (!google.available) return fail(503, "google_unavailable", "Google sign-in is not available");
+    const body = (await request.json().catch(() => ({}))) as { returnTo?: unknown };
+    const state = `estado-${Math.random().toString(36).slice(2)}`;
+    googleStates.set(state, typeof body.returnTo === "string" && /^\/(?![/\\])/.test(body.returnTo) ? body.returnTo : null);
+    const url = `https://accounts.google.com/o/oauth2/v2/auth?client_id=mock&response_type=code&scope=openid%20email&state=${state}`;
+    return HttpResponse.json(
+      { url },
+      { headers: { "Set-Cookie": `${GOOGLE_COOKIE}=${state}; Path=/api/v2/auth/google; HttpOnly; SameSite=Lax; Max-Age=600` } },
+    );
+  }),
+  http.post(`${API}/auth/google/callback`, async ({ request }) => {
+    if (!google.available) return fail(503, "google_unavailable", "Google sign-in is not available");
+    const body = (await request.json().catch(() => ({}))) as { code?: unknown; state?: unknown };
+    const code = typeof body.code === "string" ? body.code : "";
+    const state = typeof body.state === "string" ? body.state : "";
+    // Expired, reloaded (each code works once) or started in another browser.
+    if (!code || !googleStates.has(state) || cookieValue(request, GOOGLE_COOKIE) !== state || usedCodes.has(code))
+      return fail(400, "google_failed", "Google sign-in failed");
+    usedCodes.add(code);
+    const returnTo = googleStates.get(state) ?? null;
+    googleStates.delete(state);
+    if (code.startsWith("sem-email")) return fail(400, "google_email_unverified", "The Google account has no verified email");
+    if (code.startsWith("banida")) return fail(403, "account_banned", "This account is banned");
+    const googleId = code.replace(/-\d+$/, "");
+    let reader = readers.find((item) => item.googleId === googleId);
+    const created = !reader;
+    if (!reader) {
+      let username: string;
+      do username = `leitor_${Math.floor(100000 + Math.random() * 900000)}`;
+      while (readers.some((item) => item.username === username));
+      reader = {
+        id: nextId++,
+        username,
+        password: null,
+        googleId,
+        createdAt: new Date().toISOString(),
+        saved: { articles: [], stories: [], editorial: [], comments: [], threads: [], replies: [] },
+        follows: { stories: [], threads: [], budgetProposals: [] },
+        hidden: [],
+        muted: { sources: [], parties: [] },
+        read: [],
+        email: `${googleId}@exemplo.pt`,
+        emailConfirmed: true,
+        newsletter: "none",
+      };
+      readers.push(reader);
+    }
+    const answer = signIn(reader);
+    const user = ((await answer.json()) as { user: unknown }).user;
+    return HttpResponse.json({ user, created, returnTo }, { headers: answer.headers });
+  }),
+  http.patch(
+    `${API}/me/username`,
+    withReader(async (reader, request) => {
+      const body = (await request.json().catch(() => ({}))) as { username?: unknown };
+      const username = typeof body.username === "string" ? body.username : "";
+      const problem = usernameProblem(username, reader.id);
+      if (problem) return problem;
+      reader.username = username;
+      return HttpResponse.json(publicReader(reader));
+    }),
+  ),
   http.post(`${API}/__mock/login-required`, async ({ request }) => {
     const body = (await request.json().catch(() => ({}))) as { on?: boolean };
     gate.loginRequired = Boolean(body.on);
@@ -375,7 +475,8 @@ export const accountHandlers = [
     `${API}/me/password`,
     withReader(async (reader, request) => {
       const body = (await request.json().catch(() => ({}))) as { current?: string; new?: string };
-      if (body.current !== reader.password) return fail(401, "invalid_credentials", "Wrong password");
+      // Without a password (made with Google), this sets the first one: no current needed.
+      if (reader.password !== null && body.current !== reader.password) return fail(401, "invalid_credentials", "Wrong password");
       if (!body.new || body.new.length < 8) return fail(400, "validation_failed", "body/new: Too small");
       reader.password = body.new;
       return noContent();
@@ -414,8 +515,12 @@ export const accountHandlers = [
   http.delete(
     `${API}/me`,
     withReader(async (reader, request) => {
-      const body = (await request.json().catch(() => ({}))) as { password?: string };
-      if (body.password !== reader.password) return fail(401, "invalid_credentials", "Wrong password");
+      const body = (await request.json().catch(() => ({}))) as { password?: string; username?: string };
+      // Without a password, the reader types the username to confirm (ignoring case).
+      if (reader.password === null) {
+        if (body.username?.toLowerCase() !== reader.username.toLowerCase())
+          return fail(400, "confirmation_mismatch", "The username does not match");
+      } else if (body.password !== reader.password) return fail(401, "invalid_credentials", "Wrong password");
       readers.splice(readers.indexOf(reader), 1);
       for (const [token, id] of sessions) if (id === reader.id) sessions.delete(token);
       return noContent({ "Set-Cookie": cookie("", 0) });
