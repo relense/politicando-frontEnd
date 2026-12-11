@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mapUrl, nextEventOf, placeLabel, summaryParts, toIcs, type AgendaItem } from "@/lib/agenda";
+import { focusEventOf, mapUrl, nextEventOf, placeLabel, summaryParts, toIcs, type AgendaItem } from "@/lib/agenda";
 import { setupServer } from "msw/node";
 import { afterAll, beforeAll } from "vitest";
 import { getAgenda, getNextEvent, mapAgendaItem } from "@/lib/api/agenda";
@@ -144,5 +144,33 @@ describe("nextEventOf: the front page's «Próximo evento»", () => {
     ];
     expect(nextEventOf(items, noon)?.id).toBe("pick");
     expect(nextEventOf(items.slice(0, 3), noon)?.id).toBe("next");
+  });
+});
+
+describe("focusEventOf: where /agenda opens", () => {
+  const at = (id: string, start: string, extra: Partial<AgendaItem> = {}): AgendaItem => ({ ...base, id, start, end: null, ...extra });
+  const evening = Date.parse("2026-12-11T20:32:00Z");
+  it("is the latest event that already started, so 09:00 and 10:00 stay above it (11 Dec at 20:32)", () => {
+    const items = [
+      at("hearing", "2026-12-11T09:00:00+00:00"),
+      at("plenary", "2026-12-11T10:00:00+00:00"),
+      at("late", "2026-12-11T21:00:00+00:00"),
+    ];
+    expect(focusEventOf(items, evening)).toBe("plenary");
+    expect(focusEventOf(items, Date.parse("2026-12-11T10:40:00Z"))).toBe("plenary");
+  });
+  it("is none before anything started, or when the latest started is already first on the page", () => {
+    const items = [at("hearing", "2026-12-11T09:00:00+00:00"), at("plenary", "2026-12-11T10:00:00+00:00")];
+    expect(focusEventOf(items, Date.parse("2026-12-11T08:00:00Z"))).toBeNull();
+    expect(focusEventOf(items, Date.parse("2026-12-11T09:30:00Z"))).toBeNull();
+  });
+  it("skips all-day and cancelled events", () => {
+    const items = [
+      at("day", "2026-12-11", { allDay: true }),
+      at("hearing", "2026-12-11T09:00:00+00:00"),
+      at("cancelled", "2026-12-11T10:00:00+00:00", { status: "cancelled" }),
+      at("late", "2026-12-11T21:00:00+00:00"),
+    ];
+    expect(focusEventOf(items, evening)).toBe("hearing");
   });
 });

@@ -1,4 +1,5 @@
 import type { ApiElectionResultInput, ApiElectionsInput } from "@/lib/api/schemas";
+import { SYNCED_AT } from "./syncedAt";
 
 /**
  * Fictional results for the mock API: made-up numbers on a small, real-shaped tree of places (country, the
@@ -349,8 +350,16 @@ export function partiesWithResults<T extends { slug: string; acronym: string }>(
               mandates: own.reduce((sum, item) => sum + (item.mandates ?? 0), 0),
               lists: own.map((item) => item.list),
               coalition: own.some((item) => (item.partySlugs ?? []).length > 1),
+              byList: own.map((item) => ({
+                list: item.list,
+                votes: item.votes,
+                validPct: item.validPct ?? null,
+                mandates: item.mandates ?? null,
+                parties: item.partySlugs ?? [],
+              })),
             }
           : null,
+      asOf: SYNCED_AT,
     };
   });
   const byName = (a: T, b: T) => a.acronym.localeCompare(b.acronym, "pt");

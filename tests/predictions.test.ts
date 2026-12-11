@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { tallyText, timeLeft, topicInsight } from "@/components/Predictions";
-import { predictionSchema } from "@/lib/api/engagement";
+import { MIN_FOR_PERCENT, minimumOf, tallyText, timeLeft, topicInsight } from "@/components/Predictions";
+import { myPredictionsSchema, openPredictionsSchema, predictionSchema } from "@/lib/api/engagement";
 
 const NOW = Date.parse("2026-11-18T12:00:00Z");
 
@@ -51,6 +51,24 @@ describe("predictionSchema", () => {
   it("accepts an older answer without the new fields", () => {
     const parsed = predictionSchema.parse({ id: 1, title: "T", myPick: null, split: null });
     expect(parsed).toMatchObject({ state: "open", count: null, plain: null, topics: [], opensAt: null, threadId: null });
+  });
+});
+
+describe("minForPercent: the server's fewest picks before percentages", () => {
+  const raw = { id: 1, title: "T", myPick: null, split: null };
+  it("is read from the item, or from the open list onto each item", () => {
+    expect(predictionSchema.parse({ ...raw, minForPercent: 5 }).minForPercent).toBe(5);
+    expect(openPredictionsSchema.parse({ minForPercent: 5, items: [raw] })[0]!.minForPercent).toBe(5);
+    expect(
+      myPredictionsSchema.parse({ record: { hits: 0, misses: 0, pending: 0, streak: 0 }, minForPercent: 5, items: [] }).minForPercent,
+    ).toBe(5);
+  });
+
+  it("falls back to the site's own minimum when an older API doesn't send it", () => {
+    expect(openPredictionsSchema.parse({ items: [raw] })[0]!.minForPercent).toBeNull();
+    expect(predictionSchema.parse({ ...raw, minForPercent: "x" }).minForPercent).toBeNull();
+    expect(minimumOf(null)).toBe(MIN_FOR_PERCENT);
+    expect(minimumOf(5)).toBe(5);
   });
 });
 

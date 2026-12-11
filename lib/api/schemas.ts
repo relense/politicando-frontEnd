@@ -16,6 +16,18 @@ export const leaderSchema = z.object({
   sinceSource: z.string().nullish().catch(null),
 });
 
+/** When the data was last synced from Parliament (ISO time); null before the first sync or from an older API. */
+export const asOfSchema = z.string().nullish().catch(null);
+
+/** One list a party ran in at the latest legislativas, and who ran in it (`lastElection.byList`). */
+export const partyElectionListSchema = z.object({
+  list: z.string(),
+  votes: z.number(),
+  validPct: z.number().nullish().catch(null),
+  mandates: z.number().nullish().catch(null),
+  parties: z.array(z.string()).catch([]),
+});
+
 export const partySchema = z.object({
   slug: z.string(),
   acronym: z.string(),
@@ -24,8 +36,18 @@ export const partySchema = z.object({
   /** Seats now and the latest legislativas; only in the list of parties. */
   assemblySeats: z.number().nullish(),
   lastElection: z
-    .object({ id: z.string(), votes: z.number(), validPct: z.number().nullable(), mandates: z.number().nullable(), coalition: z.boolean() })
+    .object({
+      id: z.string(),
+      votes: z.number(),
+      validPct: z.number().nullable(),
+      mandates: z.number().nullable(),
+      coalition: z.boolean(),
+      /** Each list's own result; read one by one in the mapper; [] from an older API. */
+      byList: z.array(z.unknown()).nullish().catch(null),
+    })
     .nullish(),
+  /** Seats and votes as of the last parliament sync. */
+  asOf: asOfSchema,
   /** People in office whose deputy record belongs to the party: a lower bound. */
   governmentMembers: z.number().nullish(),
   /** Curated by hand, for the parties with seats. */
@@ -44,6 +66,8 @@ const personMentionSchema = z.object({
   kind: z.enum(["deputy", "government", "president", "local"]),
   id: z.union([z.string(), z.number()]).transform(String),
   name: z.string(),
+  /** Where the name was found; null for links made by hand or before the API said. */
+  matchedOn: z.enum(["title", "excerpt"]).nullish().catch(null),
 });
 /** Each mention on its own: one we can't read is dropped, the rest still link. */
 export const peopleSchema = z
@@ -276,6 +300,7 @@ export const deputyDetailSchema = deputySummarySchema.extend({
   links: list(z.object({ network: z.string(), url: z.string() })),
   initiatives: z.object({ total: z.number(), approved: z.number(), latest: list(initiativeSchema) }),
   articles: list(articleSchema),
+  asOf: asOfSchema,
 });
 
 const voteBasisSchema = z.enum(["named", "group", "unanimous", "absent", "unknown"]);
@@ -288,7 +313,12 @@ export const deputyVotesPageSchema = z.object({
     absent: z.number(),
     unknown: z.number(),
     brokeRanks: z.number(),
+    // Votes with an individual record, positions taken from the group, and the recorded ones that differ from the group.
+    votesRecorded: z.number().nullish().catch(null),
+    votesInferred: z.number().nullish().catch(null),
+    againstCaucus: z.number().nullish().catch(null),
   }),
+  asOf: asOfSchema,
   items: z.array(
     z.object({
       initiative: z.object({ id: z.number(), type: z.string(), number: z.string().nullish(), title: z.string(), status: statusSchema }),

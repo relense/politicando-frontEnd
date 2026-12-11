@@ -46,7 +46,12 @@ describe("clipSentences: a description made of whole sentences", () => {
     expect(out).not.toMatch(/…$/);
   });
 
-  it("falls back to a cut at a word when the first sentence alone is too long", () => {
-    expect(clipSentences("palavra ".repeat(40).trim() + ".")).toMatch(/…$/);
+  it("keeps the first sentence whole when it alone is too long, never cut with «…»", () => {
+    const long = "palavra ".repeat(40).trim() + ".";
+    expect(clipSentences(`${long} Segunda frase.`)).toBe(long);
+  });
+
+  it("cuts at a word only when the text has no sentence end at all", () => {
+    expect(clipSentences("palavra ".repeat(40).trim())).toMatch(/…$/);
   });
 });

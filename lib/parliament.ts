@@ -1,4 +1,4 @@
-import type { InitiativeStatus } from "./types";
+import type { InitiativeStatus, PersonMention } from "./types";
 
 /** Seat colours. Each seat's party is also named on hover, in the card and in the list, so colour is never the only cue. */
 export const PARTY_COLORS: Record<string, string> = {
@@ -64,4 +64,11 @@ export function partyLeaders<T extends { partySlug: string | null; positions: st
     leader: leader ? { deputy: leader, title: leader.positions.find((position) => LEADER.test(position))! } : null,
     benchLeader,
   };
+}
+
+/** A deputy's news, those that name them in the headline first; otherwise in the API's order (newest first). */
+export function headlineMentionsFirst<T extends { people?: PersonMention[] }>(articles: T[], deputyId: number): T[] {
+  const inTitle = (article: T) =>
+    article.people?.some((person) => person.kind === "deputy" && person.id === String(deputyId) && person.matchedOn === "title") ?? false;
+  return [...articles.filter(inTitle), ...articles.filter((article) => !inTitle(article))];
 }

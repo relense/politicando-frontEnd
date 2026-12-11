@@ -31,7 +31,7 @@ import type {
   EditorialPost,
 } from "@/lib/types";
 import { newsExcerpt } from "@/lib/format";
-import { leaderSchema, positionDateSchema, type ApiLeader } from "./schemas";
+import { leaderSchema, partyElectionListSchema, positionDateSchema, type ApiLeader } from "./schemas";
 import { sourceName } from "@/lib/sources";
 import type {
   ApiArticle,
@@ -126,7 +126,18 @@ export function mapPartyStanding(party: ApiParty): PartyStanding | null {
   const seats = party.assemblySeats ?? 0;
   const election = party.lastElection;
   if (seats === 0 && !election) return null;
-  return { seats, votes: election?.votes ?? 0, validPct: election?.validPct ?? 0, coalition: election?.coalition ?? false };
+  return {
+    seats,
+    votes: election?.votes ?? 0,
+    validPct: election?.validPct ?? 0,
+    coalition: election?.coalition ?? false,
+    // One list we can't read is dropped; the rest still show.
+    lists: (election?.byList ?? []).flatMap((item) => {
+      const parsed = partyElectionListSchema.safeParse(item);
+      return parsed.success ? [{ ...parsed.data, validPct: parsed.data.validPct ?? null, mandates: parsed.data.mandates ?? null }] : [];
+    }),
+    asOf: party.asOf ?? null,
+  };
 }
 
 const ARTICLE_KINDS: Record<ArticleKind, string> = { news: "Notícia", opinion: "Opinião", podcast: "Podcast", newsletter: "Newsletter" };
@@ -353,12 +364,21 @@ export function mapDeputyDetail(deputy: ApiDeputyDetail): DeputyDetail {
     }),
     initiatives: { ...deputy.initiatives, latest: deputy.initiatives.latest.map(mapInitiative) },
     articles: deputy.articles.map(mapArticle),
+    asOf: deputy.asOf ?? null,
   };
 }
 
 export function mapDeputyVotes(page: ApiDeputyVotesPage): DeputyVotesPage {
+  const { votesRecorded, votesInferred, againstCaucus, ...counts } = page.summary;
   return {
-    summary: page.summary,
+    asOf: page.asOf ?? null,
+    summary: {
+      ...counts,
+      caucus:
+        votesRecorded != null && votesInferred != null && againstCaucus != null
+          ? { recorded: votesRecorded, inferred: votesInferred, against: againstCaucus }
+          : null,
+    },
     votes: page.items.map((item) => ({
       initiative: { ...item.initiative, number: item.initiative.number ?? null, title: plainText(item.initiative.title) },
       vote: { ...item.vote, date: item.vote.date ?? null, phase: item.vote.phase ?? null },
