@@ -31,7 +31,7 @@ import type {
   EditorialPost,
 } from "@/lib/types";
 import { newsExcerpt } from "@/lib/format";
-import { leaderSchema, type ApiLeader } from "./schemas";
+import { leaderSchema, positionDateSchema, type ApiLeader } from "./schemas";
 import { sourceName } from "@/lib/sources";
 import type {
   ApiArticle,
@@ -341,6 +341,12 @@ export function mapDeputyDetail(deputy: ApiDeputyDetail): DeputyDetail {
       role: committee.role ?? null,
     })),
     pastLegislatures: deputy.pastLegislatures,
+    // A date is never shown without its source: one without a web link, or that isn't a day, is dropped.
+    positionDates: deputy.positionDates.flatMap((item) => {
+      const parsed = positionDateSchema.safeParse(item);
+      const source = parsed.success ? safeHttpUrl(parsed.data.source) : null;
+      return parsed.success && parsed.data.since && source ? [{ title: parsed.data.title, since: parsed.data.since, source }] : [];
+    }),
     links: deputy.links.flatMap((link) => {
       const url = safeHttpUrl(link.url);
       return url ? [{ network: link.network, url }] : [];

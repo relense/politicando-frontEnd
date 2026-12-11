@@ -181,6 +181,26 @@ export function formatLongDate(value: string | null | undefined): string | null 
 /** "maio de 2022": a day read as its month and year. */
 export const formatMonthYear = (value: string | null | undefined) => formatLongDate(value)?.replace(/^\d+ de /, "") ?? null;
 
+/**
+ * How long a post has been held, from its first day ("YYYY-MM-DD") to `today`: "4 meses", "1 ano e 3 meses",
+ * "menos de um mês". Whole months, rounded down, so it's never overstated. Null for a missing, broken or future date.
+ */
+export function formatTenure(since: string | null | undefined, today: Date): string | null {
+  const match = since ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(since) : null;
+  if (!match) return null;
+  const [year, month, day] = match.slice(1).map(Number) as [number, number, number];
+  let months = (today.getUTCFullYear() - year) * 12 + (today.getUTCMonth() + 1 - month);
+  if (today.getUTCDate() < day) months--;
+  if (months < 0 || (months === 0 && Date.UTC(year, month - 1, day) > today.getTime())) return null;
+  if (months === 0) return "menos de um mês";
+  const years = Math.floor(months / 12);
+  const rest = months % 12;
+  const yearsText = years === 1 ? "1 ano" : `${years} anos`;
+  const monthsText = rest === 1 ? "1 mês" : `${rest} meses`;
+  if (years === 0) return monthsText;
+  return rest === 0 ? yearsText : `${yearsText} e ${monthsText}`;
+}
+
 const numberFormatter = new Intl.NumberFormat("pt-PT", { useGrouping: "always" });
 const percentFormatter = new Intl.NumberFormat("pt-PT", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 

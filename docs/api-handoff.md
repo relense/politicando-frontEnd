@@ -50,6 +50,30 @@ These were asked before and may already be done; check with the backend before b
 - **Hiding comments in admin,** without SQL.
 - **A dedicated sitemap list,** instead of walking pages of articles.
 
+## Asked: when each deputy's post began (11 Dec 2026)
+
+The deputy page's «Cargo» says since when the post is held, linked to the source that gives the day, and for how long:
+"Porta-voz do LIVRE desde julho de 2026 (4 meses)". The frontend reads it already (`positionDates` in
+`lib/api/schemas.ts`, `components/PostSince.tsx`); until the API sends it, nothing shows.
+
+On `GET /deputies/:id`, next to `positions`, one entry per current post:
+
+```json
+"positionDates": [
+  { "title": "Porta-voz do LIVRE", "since": "2026-07-12", "source": "https://www.dnoticias.pt/2026/7/12/498735-…" },
+  { "title": "Líder do grupo parlamentar", "since": "2025-06-03", "source": "https://app.parlamento.pt/…/OrgaoComposicaoXVII_json.txt" },
+  { "title": "Vice-Presidente da Comissão de Ambiente e Energia", "since": null, "source": null }
+]
+```
+
+- `title`: exactly as in `positions`, so the page can match them.
+- The party post (Porta-voz, Presidente, Secretário-Geral…): the curated leaders list's `since` as `since` and its
+  `sinceSource` as `source` (`src/parties/leaders.ts`), co-leaders included.
+- Group, Mesa and committee posts: `carDtInicio` of the open `depCargo` entry in the "Composição dos Órgãos" file, with
+  that file (or the deputy's Parliament page) as `source`.
+- `since: null` (and no `source`) when no source gives the day, as for Isabel Mendes Lopes today: the page then shows
+  the post alone. A date is never sent without its source.
+
 ## Search, one request per section (10 Dec 2026)
 
 The header's search palette (`components/SearchPalette.tsx`) asks each section of the site's search on its own

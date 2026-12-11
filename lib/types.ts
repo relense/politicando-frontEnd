@@ -321,6 +321,8 @@ export type DeputyDetail = DeputySummary & {
   roles: { title: string; current: boolean }[];
   committees: { name: string; acronym: string | null; membership: string | null; role: string | null }[];
   pastLegislatures: string[];
+  /** When a current post began ("YYYY-MM-DD"), only with the source that gives it. */
+  positionDates: { title: string; since: string; source: string }[];
   links: { network: string; url: string }[];
   initiatives: { total: number; approved: number; latest: Initiative[] };
   articles: Article[];

@@ -122,3 +122,19 @@ for (const path of [
     await noSeriousA11yIssues(page);
   });
 }
+
+test("a deputy's post says since when, linked to its source, and for how long; without a sourced date, just the post", async ({ page }) => {
+  // Mock deputies (mocks/parliamentFixtures.ts): 1066 leads the PCP group since 2025-06-03; 1067 is a vice-president, undated.
+  await page.goto("/deputados/1066");
+  const post = page.getByRole("definition").filter({ hasText: "Líder do grupo parlamentar desde" });
+  await expect(post).toHaveText(
+    /^Líder do grupo parlamentar desde junho de 2025 \(abre noutra janela\) \((\d+ anos?( e \d+ m(ês|eses))?|\d+ m(ês|eses))\)$/,
+  );
+  await expect(post.getByRole("link", { name: /junho de 2025/ })).toHaveAttribute("href", "https://www.example.org/parlamento/cargos/1066");
+  await noSeriousA11yIssues(page);
+
+  await page.goto("/deputados/1067");
+  await expect(page.getByRole("definition").filter({ hasText: "Vice-presidente do grupo parlamentar" }).first()).toHaveText(
+    "Vice-presidente do grupo parlamentar",
+  );
+});
