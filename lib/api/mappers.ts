@@ -110,10 +110,11 @@ export function mapPartyOverview(party: ApiParty): PartyOverview {
     leader: leader
       ? {
           ...mapLeader(leader),
-          // One co-leader we can't read is dropped; the rest still show.
+          // One co-leader we can't read is dropped; the rest still show. They share the post, so they share its title
+          // (parties-api.md): an API that leaves it out gets the leader's.
           coLeaders: (leader.coLeaders ?? []).flatMap((item) => {
             const parsed = leaderSchema.safeParse(item);
-            return parsed.success ? [mapLeader(parsed.data)] : [];
+            return parsed.success ? [mapLeader({ ...parsed.data, title: parsed.data.title ?? leader.title })] : [];
           }),
         }
       : null,
