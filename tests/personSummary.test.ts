@@ -25,6 +25,7 @@ const deputy = (over: Partial<DeputyDetail> = {}): DeputyDetail => ({
   roles: [],
   committees: [],
   pastLegislatures: ["XV", "XVI"],
+  positionDates: [],
   links: [],
   gender: null,
   initiatives: { total: 12, approved: 3, latest: [] },
