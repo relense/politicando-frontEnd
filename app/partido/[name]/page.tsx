@@ -298,6 +298,7 @@ function FactsCard({
       value: (
         <>
           {formatPercent(standing.validPct)}
+          {standing.coalition && " "}
           {standing.coalition && <span className="block font-normal text-xs text-muted">em coligação</span>}
         </>
       ),
