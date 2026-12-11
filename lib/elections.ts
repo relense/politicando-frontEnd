@@ -7,7 +7,11 @@ export const ELECTION_TYPES: { type: ElectionType; label: string; about: string 
   { type: "autarquicas", label: "Autárquicas", about: "Elegem as câmaras, as assembleias municipais e as juntas de freguesia." },
   { type: "presidenciais", label: "Presidenciais", about: "Elegem o Presidente da República, por cinco anos." },
   { type: "europeias", label: "Europeias", about: "Elegem os deputados portugueses ao Parlamento Europeu." },
+  { type: "regionais", label: "Regionais", about: "Elegem as assembleias legislativas dos Açores e da Madeira." },
+  { type: "referendo", label: "Referendos", about: "Perguntam aos eleitores sim ou não sobre uma questão nacional." },
 ];
+
+export const isElectionType = (value: string): value is ElectionType => ELECTION_TYPES.some((item) => item.type === value);
 
 export const typeLabel = (type: ElectionType) => ELECTION_TYPES.find((item) => item.type === type)?.label ?? type;
 
@@ -20,6 +24,10 @@ export const ORGAN_LABELS: Record<string, string> = {
   CM: "Câmara Municipal",
   AM: "Assembleia Municipal",
   AF: "Assembleia de Freguesia",
+  ALRAA: "Assembleia Legislativa dos Açores",
+  ALRAM: "Assembleia Legislativa da Madeira",
+  RN: "Pergunta geral",
+  RN2: "Pergunta sobre a região",
 };
 
 /** The heading over the places inside a place, by their level. */
@@ -47,7 +55,33 @@ export const linkOrgan = (organ: string | null): string | null => (organ === "AM
 export const isPlaceKey = (key: string) => /^(?:(?:GLOBAL|LOCAL|FOREIGN)-\d{6}|AUTARQUICAS\d{4}-\d+)$/.test(key);
 
 /** Whether the lists win seats here: shown as seats instead of only percentages. */
-export const hasMandates = (organ: string) => ["AR", "PE", "EUR", "AM", "AF", "CM"].includes(organ);
+export const hasMandates = (organ: string) => ["AR", "PE", "EUR", "AM", "AF", "CM", "ALRAA", "ALRAM"].includes(organ);
+
+/** The regions' places, where regionais have their totals (LOCAL-400000 Açores, LOCAL-300000 Madeira). */
+const REGION_TOPS = ["LOCAL-400000", "LOCAL-300000"];
+
+/** Whether a place is where an election's totals are: the country, or the region in regionais. */
+export const isTopPlace = (place: { key: string; level: string }, type: ElectionType) =>
+  place.level === "global" || (type === "regionais" && REGION_TOPS.includes(place.key));
+
+/**
+ * The elections a result is compared with (previous and next): the same type, but in regionais only the same region's,
+ * and in referendums only those on the same subject ("referendo-1998-ivg" and "referendo-2007-ivg").
+ */
+export function electionSeries(id: string, type: ElectionType): string {
+  if (type !== "regionais" && type !== "referendo") return type;
+  return id.replace(/-\d{4}(?=-|$)/, "");
+}
+
+/** A referendum is binding only when more than half of the registered voters vote (Constituição, artigo 115.º). */
+export const bindingNote = (turnoutPct: number | null): string | null =>
+  turnoutPct !== null && turnoutPct <= 50 ? "Não vinculativo" : null;
+
+/** "Ganhou o Sim, com 59,3% dos votos válidos." */
+export function referendumSentence(answers: readonly ElectionList[], percent: (value: number | null) => string | null): string | null {
+  const first = answers[0];
+  return first ? `Ganhou o ${first.name}, com ${percent(first.validPct)} dos votos válidos.` : null;
+}
 
 const SMALL_WORDS = new Set(["a", "o", "e", "da", "de", "do", "das", "dos", "para", "pelo", "pela", "com", "em", "por"]);
 

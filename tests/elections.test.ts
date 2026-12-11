@@ -47,7 +47,7 @@ const party = (slug: string, acronym: string, name = acronym): Party => ({ slug,
 
 describe("elections API", () => {
   it("lists elections and filters by type", async () => {
-    expect((await getElections()).length).toBe(15);
+    expect((await getElections()).length).toBe(22);
     const legislativas = await getElections("legislativas");
     expect(legislativas.every((election) => election.type === "legislativas")).toBe(true);
     expect(legislativas.find((election) => !election.imported)?.id).toBe("legislativas-2019");
@@ -77,7 +77,7 @@ describe("elections API", () => {
       organ: "AR",
       place: { key: "GLOBAL-990000", name: "Total", level: "global" },
     });
-    expect(mapElectionResult(raw).election.sourceUrl).toBeNull();
+    expect(mapElectionResult(raw)!.election.sourceUrl).toBeNull();
   });
 
   it("builds addresses, leaving the main body out", () => {

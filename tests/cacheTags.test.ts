@@ -20,12 +20,30 @@ describe("what each cached request is tagged with, for the backend's ping (POST 
     expect(tagsFor("/predictions/open?limit=6")).toEqual(["predictions"]);
     expect(tagsFor("/budget/2027/proposals?limit=20")).toEqual(["budget"]);
   });
+  it("elections: the menu and every result, dropped when a deploy changes the archive", () => {
+    for (const path of [
+      "/elections",
+      "/elections?type=regionais",
+      "/elections/referendo-2007-ivg",
+      "/elections/regionais-madeira-2000/places/LOCAL-310300",
+    ])
+      expect(tagsFor(path)).toEqual(["elections"]);
+  });
   it("nothing for the rest", () => {
-    expect(tagsFor("/elections")).toEqual([]);
     expect(tagsFor("/me")).toEqual([]);
   });
-  it("names the eight the backend sends (docs/revalidate.md)", () => {
-    expect([...CACHE_TAGS].sort()).toEqual(["agenda", "blog", "budget", "government", "news", "parliament", "podcast", "predictions"]);
+  it("names the nine the backend sends (docs/revalidate.md)", () => {
+    expect([...CACHE_TAGS].sort()).toEqual([
+      "agenda",
+      "blog",
+      "budget",
+      "elections",
+      "government",
+      "news",
+      "parliament",
+      "podcast",
+      "predictions",
+    ]);
   });
 });
 
