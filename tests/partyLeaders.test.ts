@@ -36,6 +36,13 @@ describe("party leaders", () => {
     });
   });
 
+  it("gives a co-leader the leader's title when the API leaves it out (they share the post)", () => {
+    const overview = mapPartyOverview(
+      party({ name: "Ana Fictícia", title: "Porta-voz do LIVRE", coLeaders: [{ name: "Rui Inventado", deputyId: 13 }] }),
+    );
+    expect(overview.leader?.coLeaders).toMatchObject([{ name: "Rui Inventado", title: "Porta-voz do LIVRE" }]);
+  });
+
   it("drops a source that isn't a web link, and a date that isn't a day", () => {
     const overview = mapPartyOverview(
       party({ name: "Ana Fictícia", title: "Presidente", since: "maio 2022", sinceSource: "javascript:alert(1)", coLeaders: "x" }),
