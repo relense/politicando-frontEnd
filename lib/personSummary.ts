@@ -1,6 +1,6 @@
 import type { LocalOfficial } from "@/lib/api/localOfficials";
 import type { PersonPath } from "@/lib/api/people";
-import { formatMonthYear } from "@/lib/format";
+import { formatMonthYear, formatNumber } from "@/lib/format";
 import { ageOn, isPartyLeaderPost } from "@/lib/parliament";
 import type { DeputyDetail, DeputyVotesPage, GovernmentMemberDetail } from "@/lib/types";
 
@@ -70,11 +70,9 @@ export function deputySummary(
   );
   const { total, approved } = deputy.initiatives;
   if (total > 0) sentences.push(`Nesta legislatura assina ${plural(total, "iniciativa", "iniciativas")}, ${approved} aprovadas.`);
-  // Most votes are recorded by group, and a deputy's vote is assumed from it, so "never against the group" can't be known:
-  // only the times the record names the deputy are counted, and none says nothing.
-  if (votes && votes.brokeRanks > 0) {
-    sentences.push(`Votou ${plural(votes.brokeRanks, "vez", "vezes")} diferente da bancada, nas votações com registo individual.`);
-  }
+  // Most votes are recorded by group and a deputy's vote is assumed from it, so only the individual records are counted,
+  // and with none of them nothing is said.
+  if (votes?.caucus && votes.caucus.recorded > 0) sentences.push(`Votou ${caucusText(votes.caucus)}.`);
 
   const known = government?.title ?? leader ?? deputy.role ?? null;
   const party = acronym ? ` (${acronym})` : "";
@@ -160,4 +158,9 @@ export function localOfficialSummary(official: LocalOfficial, partyAcronyms: str
     description: clipSentences(sentences),
     sentences,
   };
+}
+
+/** "contra a bancada em 7 de 9 votos com registo individual": never a share of all votes. */
+export function caucusText(caucus: { recorded: number; against: number }): string {
+  return `contra a bancada em ${formatNumber(caucus.against)} de ${formatNumber(caucus.recorded)} ${caucus.recorded === 1 ? "voto" : "votos"} com registo individual`;
 }

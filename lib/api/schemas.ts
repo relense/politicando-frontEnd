@@ -288,6 +288,10 @@ export const deputyVotesPageSchema = z.object({
     absent: z.number(),
     unknown: z.number(),
     brokeRanks: z.number(),
+    // Votes with an individual record, positions taken from the group, and the recorded ones that differ from the group.
+    votesRecorded: z.number().nullish().catch(null),
+    votesInferred: z.number().nullish().catch(null),
+    againstCaucus: z.number().nullish().catch(null),
   }),
   items: z.array(
     z.object({

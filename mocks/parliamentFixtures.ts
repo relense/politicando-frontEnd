@@ -447,6 +447,10 @@ export function deputyVotes(id: number) {
       absent: count((item) => item.basis === "absent"),
       unknown: count((item) => item.basis === "unknown"),
       brokeRanks: count((item) => item.basis === "named"),
+      // A named deputy voted apart from the group, so here every individual record goes against it.
+      votesRecorded: count((item) => item.basis === "named"),
+      votesInferred: count((item) => item.basis === "group" || item.basis === "unanimous"),
+      againstCaucus: count((item) => item.basis === "named"),
     },
     items,
   };

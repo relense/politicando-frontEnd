@@ -357,8 +357,15 @@ export function mapDeputyDetail(deputy: ApiDeputyDetail): DeputyDetail {
 }
 
 export function mapDeputyVotes(page: ApiDeputyVotesPage): DeputyVotesPage {
+  const { votesRecorded, votesInferred, againstCaucus, ...counts } = page.summary;
   return {
-    summary: page.summary,
+    summary: {
+      ...counts,
+      caucus:
+        votesRecorded != null && votesInferred != null && againstCaucus != null
+          ? { recorded: votesRecorded, inferred: votesInferred, against: againstCaucus }
+          : null,
+    },
     votes: page.items.map((item) => ({
       initiative: { ...item.initiative, number: item.initiative.number ?? null, title: plainText(item.initiative.title) },
       vote: { ...item.vote, date: item.vote.date ?? null, phase: item.vote.phase ?? null },

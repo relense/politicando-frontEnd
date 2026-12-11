@@ -53,25 +53,27 @@ const path = (currentRoles: Partial<PersonPath["currentRoles"][number]>[]): Pers
   }) as PersonPath;
 
 const NOW = new Date("2026-11-17T12:00:00Z");
+const VOTES = { favor: 50, against: 30, abstention: 20, absent: 0, unknown: 0, brokeRanks: 2 };
 
 describe("deputySummary", () => {
   it("says where they sit, who they are and how they vote, without gendered words", () => {
-    const summary = deputySummary(deputy(), null, { favor: 50, against: 30, abstention: 20, absent: 0, unknown: 0, brokeRanks: 2 }, NOW);
+    const summary = deputySummary(deputy(), null, { ...VOTES, caucus: { recorded: 9, inferred: 2317, against: 7 } }, NOW);
     expect(summary.sentences).toEqual([
       "Rita Fictícia representa o círculo de Braga na Assembleia da República, pelo PS.",
       "Professora, 46 anos.",
       "Antes desta, passou pelo Parlamento em 2 legislaturas (XV, XVI).",
       "Nesta legislatura assina 12 iniciativas, 3 aprovadas.",
-      "Votou 2 vezes diferente da bancada, nas votações com registo individual.",
+      "Votou contra a bancada em 7 de 9 votos com registo individual.",
     ]);
     expect(summary.title).toBe("Rita Fictícia (PS), Braga: percurso, votações e iniciativas");
     expect(summary.description.length).toBeLessThanOrEqual(160);
     expect(summary.description.startsWith(summary.sentences[0]!)).toBe(true);
   });
 
-  it("never claims a deputy never broke ranks: most votes are assumed from the group", () => {
-    const summary = deputySummary(deputy(), null, { favor: 50, against: 30, abstention: 20, absent: 0, unknown: 0, brokeRanks: 0 }, NOW);
+  it("says nothing about voting against the group when no vote has an individual record, or the API doesn't say", () => {
+    const summary = deputySummary(deputy(), null, { ...VOTES, caucus: { recorded: 0, inferred: 2326, against: 0 } }, NOW);
     expect(summary.sentences.join(" ")).not.toMatch(/bancada/);
+    expect(deputySummary(deputy(), null, { ...VOTES, caucus: null }, NOW).sentences.join(" ")).not.toMatch(/bancada/);
   });
 
   it("leads with a Government post and a party's leadership, and says the seat is suspended", () => {

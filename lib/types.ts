@@ -246,7 +246,16 @@ export type DeputyVote = {
 };
 
 export type DeputyVotesPage = {
-  summary: { favor: number; against: number; abstention: number; absent: number; unknown: number; brokeRanks: number };
+  summary: {
+    favor: number;
+    against: number;
+    abstention: number;
+    absent: number;
+    unknown: number;
+    brokeRanks: number;
+    /** «Contra a bancada» counted over the votes with an individual record only; null when the API doesn't send it. */
+    caucus: { recorded: number; inferred: number; against: number } | null;
+  };
   votes: DeputyVote[];
   nextCursor: string | null;
 };
