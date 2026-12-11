@@ -103,9 +103,9 @@ describe("party standings and order", () => {
   it("orders by seats, then votes, keeping the rest alphabetical; by name changes nothing", () => {
     const parties = [party("a", "A"), party("b", "B"), party("c", "C"), party("d", "D")];
     const standings = {
-      b: { seats: 10, votes: 100, validPct: 1, coalition: false },
-      c: { seats: 10, votes: 200, validPct: 2, coalition: false },
-      d: { seats: 0, votes: 50, validPct: 0.5, coalition: false },
+      b: { seats: 10, votes: 100, validPct: 1, coalition: false, lists: [], asOf: null },
+      c: { seats: 10, votes: 200, validPct: 2, coalition: false, lists: [], asOf: null },
+      d: { seats: 0, votes: 50, validPct: 0.5, coalition: false, lists: [], asOf: null },
     };
     expect(sortParties(parties, standings, "votes").map((item) => item.slug)).toEqual(["c", "b", "d", "a"]);
     expect(sortParties(parties, standings, "name").map((item) => item.slug)).toEqual(["a", "b", "c", "d"]);

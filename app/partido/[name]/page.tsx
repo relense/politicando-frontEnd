@@ -5,6 +5,7 @@ import { connection } from "next/server";
 import type { ReactNode } from "react";
 import { DeputyPortrait } from "@/components/DeputyProfile";
 import { Feed } from "@/components/Feed";
+import { AsOf } from "@/components/AsOf";
 import { PartyHemicycle } from "@/components/PartyHemicycle";
 import { PartyInitiatives } from "@/components/PartyInitiatives";
 import { LeaderSince, leadersOf } from "@/components/PartyLeader";
@@ -26,7 +27,7 @@ import {
 import { formatNumber, formatPercent } from "@/lib/format";
 import { partyLeaders } from "@/lib/parliament";
 import { getPartyVotes, getPartyVoteSummary } from "@/lib/api/partyVotes";
-import { findPartyByParam, partyPath } from "@/lib/parties";
+import { electionListsLabel, findPartyByParam, partyPath } from "@/lib/parties";
 import { getPartyProfile } from "@/lib/partyProfiles";
 import type { DeputySummary, Election, Parliament, Party, PartyLeader, PartyStanding } from "@/lib/types";
 import { breadcrumbs, clipSentences, jsonLd, OG_BASE, partyLd } from "@/lib/seo";
@@ -290,7 +291,7 @@ function FactsCard({
   leaders: PartyLeader[];
 }) {
   const voted = election && standing && standing.votes > 0;
-  const facts: { key: string; label: ReactNode; value: ReactNode }[] = [];
+  const facts: { key: string; label: ReactNode; value: ReactNode; wide?: boolean }[] = [];
   if (voted) {
     facts.push({
       key: "election",
@@ -323,14 +324,28 @@ function FactsCard({
       ),
     });
   }
-  if (voted) facts.push({ key: "votes", label: "Votos", value: formatNumber(standing.votes) });
+  if (voted)
+    facts.push({
+      key: "votes",
+      label: "Votos",
+      // A coalition's votes are its lists' together: say which lists, as "AD (PPD/PSD.CDS-PP + lista dos Açores): 2 008 437 votos".
+      value:
+        standing.coalition && standing.lists.length > 0 ? (
+          <>
+            <span className="font-normal">{electionListsLabel(standing.lists)}:</span> {formatNumber(standing.votes)} votos
+          </>
+        ) : (
+          formatNumber(standing.votes)
+        ),
+      wide: standing.coalition && standing.lists.length > 0,
+    });
   if (!parliament && facts.length === 0) return null;
 
   const total = parliament?.seatMap.seats.length ?? 230;
   const list = facts.length > 0 && (
     <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
       {facts.map((fact) => (
-        <div key={fact.key} className="flex min-w-0 flex-col-reverse">
+        <div key={fact.key} className={`flex min-w-0 flex-col-reverse ${fact.wide ? "col-span-2" : ""}`}>
           <dd className="font-mono text-sm font-bold">{fact.value}</dd>
           <dt className="font-mono text-xs text-muted">{fact.label}</dt>
         </div>
@@ -367,6 +382,7 @@ function FactsCard({
       ) : (
         list
       )}
+      <AsOf value={standing?.asOf ?? null} className="mt-4" />
     </section>
   );
 }

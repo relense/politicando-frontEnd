@@ -3,6 +3,7 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { AsOf } from "@/components/AsOf";
 import { getDeputyVotes } from "@/lib/api/client";
 import { formatDate } from "@/lib/format";
 import { initiativePath } from "@/lib/initiatives";
@@ -68,6 +69,7 @@ export function DeputyVotes({ deputyId, group, compact = false, initialPage = nu
         O Parlamento regista os votos por bancada. Cada voto vem da posição da bancada do deputado, a não ser quando o registo o nomeia por
         ter votado de outra forma.
       </p>
+      <AsOf value={data.pages[0]!.asOf} className="mt-1" />
 
       {votes.length === 0 ? (
         <p className="mt-3 text-sm text-muted">Sem votações registadas.</p>

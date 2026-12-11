@@ -147,6 +147,20 @@ test("words stay apart: a coalition's share, and the parties button's «+N»", a
   expect(await more.textContent()).toMatch(/^Partidos \+\d+/);
 });
 
+test("figures say when they were synced; a coalition's votes name its lists; a deputy's birth date is beside the age", async ({ page }) => {
+  await page.goto("/partido/psd");
+  const card = page.getByRole("region", { name: "PSD no Parlamento" });
+  await expect(card).toContainText("Dados atualizados a 09/12/2026");
+  await expect(card).toContainText(/PPD\/PSD\.CDS-PP: [\d\s\u00a0]+ votos/);
+  const voting = page.getByRole("region", { name: "Como vota no Parlamento" });
+  await expect(voting).toContainText("ambos a abster-se");
+  await expect(voting).toContainText("Dados atualizados a 09/12/2026");
+
+  await page.goto("/deputados/1066");
+  await expect(page.getByText(/^\d+ anos \(nasceu a \d+ de \p{L}+ de \d{4}\)$/u)).toBeVisible();
+  await expect(page.getByText("Dados atualizados a 09/12/2026").first()).toBeVisible();
+});
+
 test("news from several parties and several papers, saved as the reader's own feed", async ({ page }) => {
   await page.goto("/");
   const filters = page.getByRole("navigation", { name: "Filtrar notícias" });

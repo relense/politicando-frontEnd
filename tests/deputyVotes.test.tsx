@@ -8,6 +8,7 @@ const page = (caucus: DeputyVotesPage["summary"]["caucus"]): DeputyVotesPage => 
   summary: { favor: 1449, against: 292, abstention: 568, absent: 0, unknown: 30, brokeRanks: 7, caucus },
   votes: [],
   nextCursor: null,
+  asOf: null,
 });
 
 const show = (initial: DeputyVotesPage) =>

@@ -34,6 +34,16 @@ export function formatDate(value: string | null | undefined): string | null {
   return `${p.day}-${p.month}-${p.year}`;
 }
 
+/** "09/12/2026": a sync time read in Lisbon, a plain "YYYY-MM-DD" day as itself. */
+export function formatSlashDate(value: string | null | undefined): string | null {
+  const day = value?.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (day) return `${day[3]}/${day[2]}/${day[1]}`;
+  const date = parse(value);
+  if (!date) return null;
+  const p = parts(date);
+  return `${p.day}/${p.month}/${p.year}`;
+}
+
 /** "há 5 min", "há 3 h", "há 2 dias"; a plain date after a week. */
 export function formatRelative(value: string | null | undefined, now: number): string | null {
   const date = parse(value);

@@ -1,5 +1,6 @@
 import type { ApiDeputyDetailInput, ApiInitiativeDetailInput, ApiInitiativeInput, ApiParliamentInput } from "@/lib/api/schemas";
 import seatMap from "./seatMap.json";
+import { SYNCED_AT } from "./syncedAt";
 
 /**
  * Mock Parliament in the shape of the real API (see the backend's docs/parliament-api.md). The seat map is the
@@ -404,6 +405,7 @@ export function deputyDetail(id: number, articles: ApiDeputyDetailInput["article
       latest: authored.slice(0, 10),
     },
     articles,
+    asOf: SYNCED_AT,
   };
 }
 
@@ -452,6 +454,7 @@ export function deputyVotes(id: number) {
       votesInferred: count((item) => item.basis === "group" || item.basis === "unanimous"),
       againstCaucus: count((item) => item.basis === "named"),
     },
+    asOf: SYNCED_AT,
     items,
   };
 }
