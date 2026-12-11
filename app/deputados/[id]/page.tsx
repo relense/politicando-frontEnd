@@ -1,6 +1,6 @@
-import { PostSince } from "@/components/PostSince";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { PostSince } from "@/components/PostSince";
 import { ScrollToTop } from "@/components/ScrollToTop";
 import { isLegislatureId, legislaturePath } from "@/lib/api/legislatures";
 import { notFound } from "next/navigation";

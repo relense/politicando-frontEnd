@@ -67,8 +67,8 @@ On `GET /deputies/:id`, next to `positions`, one entry per current post:
 ```
 
 - `title`: exactly as in `positions`, so the page can match them.
-- The party post (Porta-voz, Presidente, Secretário-Geral…): `since` and `sinceSource` from the curated leaders list
-  (`src/parties/leaders.ts`), co-leaders included.
+- The party post (Porta-voz, Presidente, Secretário-Geral…): the curated leaders list's `since` as `since` and its
+  `sinceSource` as `source` (`src/parties/leaders.ts`), co-leaders included.
 - Group, Mesa and committee posts: `carDtInicio` of the open `depCargo` entry in the "Composição dos Órgãos" file, with
   that file (or the deputy's Parliament page) as `source`.
 - `since: null` (and no `source`) when no source gives the day, as for Isabel Mendes Lopes today: the page then shows

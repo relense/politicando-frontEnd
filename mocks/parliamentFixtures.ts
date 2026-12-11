@@ -388,7 +388,7 @@ export function deputyDetail(id: number, articles: ApiDeputyDetailInput["article
     roles: [],
     committees: [{ name: "Comissão de Orçamento, Finanças e Administração Pública", acronym: "COFAP", membership: "Efetivo", role: null }],
     pastLegislatures: id % 3 ? ["XVI"] : [],
-    // When each post began (people-api.md): the group leader's from Parliament's data; the vice-president's day isn't
+    // When each post began (asked of the API in docs/api-handoff.md): the group leader's from Parliament's data; the vice-president's day isn't
     // known, so it has no date. Fictional people: the source points nowhere real.
     positionDates: deputy.positions.map((title) =>
       title === "Líder do grupo parlamentar"
