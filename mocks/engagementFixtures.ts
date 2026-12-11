@@ -220,11 +220,11 @@ const DECIDED = {
   voteResult: "Rejeitado",
 };
 addVoteThread(DECIDED.threadId, { id: DECIDED.id, title: DECIDED.title });
-// The first has plenty of picks; the second only a few (no percentages yet).
+// The first has plenty of picks; the second only one, so it stays under the minimum (5) after each test project picks.
 const crowd = new Map<number, { pass: number; fail: number }>(
   OPEN.map((item, index) => [
     item.id,
-    index === 0 ? { pass: 1179, fail: 663 } : index === 1 ? { pass: 2, fail: 1 } : { pass: 14 - index, fail: 9 + index },
+    index === 0 ? { pass: 1179, fail: 663 } : index === 1 ? { pass: 1, fail: 0 } : { pass: 14 - index, fail: 9 + index },
   ]),
 );
 /** The server's PREDICTION_SPLIT_MIN default (backend docs/engagement-api.md), sent as minForPercent. */
