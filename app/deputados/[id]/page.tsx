@@ -1,3 +1,4 @@
+import { PostSince } from "@/components/PostSince";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ScrollToTop } from "@/components/ScrollToTop";
@@ -226,7 +227,12 @@ export default async function DeputyPage({ params }: Props) {
                 )}
               </Fact>
               <Fact label="Círculo">{deputy.constituency}</Fact>
-              {role && <Fact label="Cargo">{role}</Fact>}
+              {role && (
+                <Fact label="Cargo">
+                  {role}
+                  <PostSince dated={deputy.positionDates.find((item) => item.title === role)} today={new Date()} />
+                </Fact>
+              )}
               {deputy.seat !== null && (
                 <Fact label="Lugar no hemiciclo">
                   {deputy.seat}
