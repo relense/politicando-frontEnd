@@ -2,19 +2,28 @@
 
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
-import { readerPrefs, toggleIn, updateReaderPrefs, useReaderPrefs, type ReaderPrefs } from "@/lib/readerPrefs";
+import { toggleIn, updateReaderPrefs, useReaderPrefs } from "@/lib/readerPrefs";
 import { ReportButton } from "./forum/ReportButton";
 import { useAccountGate } from "@/lib/account";
 import { track } from "@/lib/analytics";
 
 type MenuArticle = { id: number; title: string; source: string; sourceDomain: string; parties: { slug: string; acronym: string }[] };
 
-/** What each "hide" changed and how to say it, so the feed can offer to undo it (kept for this visit only). */
-export const undoable = new Map<number, { before: ReaderPrefs; message: string }>();
+/**
+ * Each "hide" and how to say and undo it, so the feed can offer to (kept for this visit only). Undoing takes back that
+ * one change, never what the reader did since.
+ */
+export const undoable = new Map<number, { message: string; undo: () => void }>();
 
-function change(id: number, message: string, edit: (prefs: ReaderPrefs) => ReaderPrefs) {
-  undoable.set(id, { before: readerPrefs(), message });
-  updateReaderPrefs(edit);
+export function hideArticle(id: number) {
+  undoable.set(id, {
+    message: "Notícia escondida",
+    undo: () => {
+      undoable.delete(id);
+      updateReaderPrefs((current) => ({ ...current, hidden: current.hidden.filter((other) => other !== id) }));
+    },
+  });
+  updateReaderPrefs((current) => ({ ...current, hidden: [...current.hidden, id] }));
 }
 
 /**
@@ -52,9 +61,11 @@ export function ArticleMenu({ article, why }: { article: MenuArticle; why: strin
   }, [open]);
 
   const item = "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm hover:bg-surface";
-  const close = () => {
+  /** Closed by a choice: focus goes back to the "…", never lost to the page's top (`keepFocus` when the card goes). */
+  const close = (keepFocus = true) => {
     setOpen(false);
     setExplaining(false);
+    if (keepFocus) button.current?.focus();
   };
 
   return (
@@ -84,7 +95,6 @@ export function ArticleMenu({ article, why }: { article: MenuArticle; why: strin
         >
           <button
             type="button"
-            aria-pressed={saved}
             className={item}
             onClick={(event) => {
               // The note points at the "…", as the menu closes.
@@ -103,8 +113,9 @@ export function ArticleMenu({ article, why }: { article: MenuArticle; why: strin
             type="button"
             className={item}
             onClick={() => {
-              change(article.id, "Notícia escondida", (current) => ({ ...current, hidden: [...current.hidden, article.id] }));
-              close();
+              hideArticle(article.id);
+              // The card gives way to the line that undoes it, which takes the focus.
+              close(false);
             }}
           >
             <Icon d="M3 3l14 14M8.5 5.2A7.6 7.6 0 0 1 10 5c5 0 8 5 8 5a14 14 0 0 1-2.4 2.9M5.4 6.6C3.3 8 2 10 2 10s3 5 8 5c1.2 0 2.3-.3 3.3-.7" />
@@ -127,7 +138,7 @@ export function ArticleMenu({ article, why }: { article: MenuArticle; why: strin
             Denunciar
           </button>
           {prefs.saved.length > 0 && (
-            <Link href="/guardadas" className={`${item} border-t border-line font-mono text-xs font-bold`} onClick={close}>
+            <Link href="/guardadas" className={`${item} border-t border-line font-mono text-xs font-bold`} onClick={() => close(false)}>
               Ver as guardadas ({prefs.saved.length})
             </Link>
           )}

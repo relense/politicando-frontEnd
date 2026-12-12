@@ -77,7 +77,9 @@ const subscribe = (listener: () => void) => {
 
 /** A card deep in the feed: at most once a week, and never again once dismissed, so it never reads as an advert. */
 export function FollowCard({ headingId = "segue-o-politicando" }: { headingId?: string }) {
-  const hidden = useSyncExternalStore(subscribe, dismissed, () => false);
+  // Hidden on the server and before hydration, then shown if this reader should see it: it may appear late, but the
+  // feed never jumps for the many who dismissed it or saw it this week.
+  const hidden = useSyncExternalStore(subscribe, dismissed, () => true);
   if (hidden) return null;
   return (
     <section

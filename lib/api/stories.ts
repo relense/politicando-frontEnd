@@ -1,4 +1,4 @@
-import { decode } from "he";
+import { decodeEntities as decode } from "#decode-entities";
 import { z } from "zod";
 import type { Article, ArticleKind, PersonMention } from "@/lib/types";
 import { formatRelative, lisbonDay, lisbonDayFrom, newsExcerpt } from "@/lib/format";

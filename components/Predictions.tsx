@@ -171,7 +171,8 @@ export function PollCard({ item, large = false, showThread = true }: { item: Pre
 
   const corner =
     state === "open" && left ? (
-      <span className={`${pill} bg-[color-mix(in_srgb,var(--contra)_16%,transparent)] text-[var(--contra)]`}>
+      // The minute may have turned since the server drew it: the text may differ, harmlessly.
+      <span suppressHydrationWarning className={`${pill} bg-[color-mix(in_srgb,var(--contra)_16%,transparent)] text-[var(--contra)]`}>
         <span aria-hidden="true">●</span>
         <span className="sr-only">Fecha em </span>
         {left}

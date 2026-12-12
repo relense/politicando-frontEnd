@@ -1,4 +1,4 @@
-import { decode } from "he";
+import { decodeEntities as decode } from "#decode-entities";
 import { isElectionType } from "@/lib/elections";
 import type {
   Article,

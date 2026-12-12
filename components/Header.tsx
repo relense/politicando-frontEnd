@@ -61,6 +61,7 @@ export function Header() {
           {/* The site's search, on every page: a field-like button from lg, the icon below. Without JavaScript, /procurar. */}
           <Link
             href="/procurar"
+            data-no-progress
             aria-haspopup="dialog"
             aria-keyshortcuts="Control+K Meta+K /"
             onClick={(event) => {

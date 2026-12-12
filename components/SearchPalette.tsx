@@ -95,6 +95,12 @@ export function SearchPalette({ ref }: { ref: Ref<HTMLDialogElement> }) {
       setChoice({ q, index: (active + step + options.length) % options.length });
     } else if (event.key === "Enter") {
       event.preventDefault();
+      // Typed faster than the results follow (they wait DEBOUNCE_MS): the words as typed now, never the older ones.
+      const typed = searchQuery(text);
+      if (typed !== q) {
+        if (typed) go(`/procurar?q=${encodeURIComponent(typed)}`);
+        return;
+      }
       const chosen = options[active];
       if (chosen) go(chosen.href);
       else if (everything) go(everything);

@@ -1,4 +1,4 @@
-import { decode } from "he";
+import { decodeEntities as decode } from "#decode-entities";
 import { z } from "zod";
 import type { Vote } from "@/lib/types";
 import { ApiError, cached, request, searchOf } from "./client";

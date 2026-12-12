@@ -327,6 +327,61 @@ export function MayorMap({
     }
   }
 
+  // The handlers as of the latest render, for the shapes drawn once below.
+  const handlers = useRef({ press, onShapeKey });
+  useEffect(() => {
+    handlers.current = { press, onShapeKey };
+  });
+
+  // The shapes, drawn again only when what they show changes: not on every frame of a zoom or a drag.
+  const paths = useMemo(
+    () =>
+      (party
+        ? [...shapes].sort((a, b) => Number(byCode.get(a.code)?.group === party) - Number(byCode.get(b.code)?.group === party))
+        : shapes
+      ).map((shape) => {
+        const place = byCode.get(shape.code);
+        if (!place) return null;
+        const dim = party !== null && place.group !== party;
+        const lit = party !== null && !dim;
+        const active = place.key === selected;
+        const text = place.mayor
+          ? `${place.name}: ${place.mayor}, ${place.listLabel ?? "independente"}`
+          : place.listLabel
+            ? `${place.name}: ${place.listLabel}`
+            : place.name;
+        return (
+          <path
+            key={shape.code}
+            ref={(element) => {
+              if (element) pathRefs.current.set(shape.code, element);
+              else pathRefs.current.delete(shape.code);
+            }}
+            d={shape.d}
+            role="button"
+            tabIndex={0}
+            aria-label={text}
+            aria-pressed={active}
+            fill={place.color ?? "var(--line)"}
+            fillOpacity={dim ? 0.07 : active || lit || hovered === shape.code ? 1 : 0.88}
+            className={`cursor-pointer outline-none transition-[fill-opacity] focus-visible:stroke-ink focus-visible:[stroke-width:3] ${
+              active || lit ? "stroke-ink" : "stroke-paper"
+            }`}
+            strokeWidth={active ? 2.5 : lit ? 1.6 : 0.8}
+            vectorEffect="non-scaling-stroke"
+            strokeLinejoin="round"
+            onClick={() => handlers.current.press(place)}
+            onKeyDown={(event) => handlers.current.onShapeKey(event, place)}
+            onPointerEnter={() => setHovered(shape.code)}
+            onPointerLeave={() => setHovered((now) => (now === shape.code ? null : now))}
+          >
+            <title>{text}</title>
+          </path>
+        );
+      }),
+    [shapes, byCode, party, selected, hovered],
+  );
+
   // The islands, from the drawing's inset frames (the Azores first, then Madeira).
   const islands = [
     { name: "Açores", frame: map.insets[0], prefix: "4" },
@@ -422,49 +477,7 @@ export function MayorMap({
                 onDoubleClick={(event) => zoomBy(2, toMap(event.clientX, event.clientY))}
               >
                 {/* A lit party's shapes are drawn last, so their outline is never hidden under a neighbour's. */}
-                {(party
-                  ? [...shapes].sort((a, b) => Number(byCode.get(a.code)?.group === party) - Number(byCode.get(b.code)?.group === party))
-                  : shapes
-                ).map((shape) => {
-                  const place = byCode.get(shape.code);
-                  if (!place) return null;
-                  const dim = party !== null && place.group !== party;
-                  const lit = party !== null && !dim;
-                  const active = place.key === selected;
-                  const text = place.mayor
-                    ? `${place.name}: ${place.mayor}, ${place.listLabel ?? "independente"}`
-                    : place.listLabel
-                      ? `${place.name}: ${place.listLabel}`
-                      : place.name;
-                  return (
-                    <path
-                      key={shape.code}
-                      ref={(element) => {
-                        if (element) pathRefs.current.set(shape.code, element);
-                        else pathRefs.current.delete(shape.code);
-                      }}
-                      d={shape.d}
-                      role="button"
-                      tabIndex={0}
-                      aria-label={text}
-                      aria-pressed={active}
-                      fill={place.color ?? "var(--line)"}
-                      fillOpacity={dim ? 0.07 : active || lit || hovered === shape.code ? 1 : 0.88}
-                      className={`cursor-pointer outline-none transition-[fill-opacity] focus-visible:stroke-ink focus-visible:[stroke-width:3] ${
-                        active || lit ? "stroke-ink" : "stroke-paper"
-                      }`}
-                      strokeWidth={active ? 2.5 : lit ? 1.6 : 0.8}
-                      vectorEffect="non-scaling-stroke"
-                      strokeLinejoin="round"
-                      onClick={() => press(place)}
-                      onKeyDown={(event) => onShapeKey(event, place)}
-                      onPointerEnter={() => setHovered(shape.code)}
-                      onPointerLeave={() => setHovered((now) => (now === shape.code ? null : now))}
-                    >
-                      <title>{text}</title>
-                    </path>
-                  );
-                })}
+                {paths}
               </svg>
 
               {/* The islands, one press away. */}

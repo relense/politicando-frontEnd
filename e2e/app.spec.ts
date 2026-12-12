@@ -1315,7 +1315,7 @@ test("news menu: save, hide with undo, why, and report", async ({ page }) => {
   await menu().click();
   await card.getByRole("button", { name: "Guardar", exact: true }).click();
   await menu().click();
-  await expect(card.getByRole("button", { name: "Tirar das guardadas" })).toHaveAttribute("aria-pressed", "true");
+  await expect(card.getByRole("button", { name: "Tirar das guardadas" })).toBeVisible();
   await card.getByRole("button", { name: "Porque vejo isto?" }).click();
   await expect(card.getByText(/Aparece porque está entre as notícias mais recentes/)).toBeVisible();
   await page.keyboard.press("Escape");
