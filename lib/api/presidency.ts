@@ -2,13 +2,7 @@ import { z } from "zod";
 import type { Article, Initiative, InitiativeTopic } from "@/lib/types";
 import { cached, hourly, request } from "./client";
 import { mapArticle, mapInitiative, safeHttpUrl } from "./mappers";
-import { articleSchema, initiativeSchema } from "./schemas";
-
-const many = <T extends z.ZodType>(item: T) =>
-  z
-    .array(item)
-    .nullish()
-    .transform((value) => value ?? []);
+import { articleSchema, initiativeSchema, list } from "./schemas";
 
 export const presidencySchema = z.object({
   president: z.object({
@@ -16,7 +10,7 @@ export const presidencySchema = z.object({
     name: z.string(),
     fullName: z.string().nullish(),
     termStart: z.string(),
-    bio: many(z.string()),
+    bio: list(z.string()),
     photoUrl: z.string().nullish(),
     url: z.string().nullish(),
     birthDate: z.string().nullish(),
@@ -36,12 +30,12 @@ export const presidencySchema = z.object({
         pending: z.number().nullish(),
       })
       .nullish(),
-    latestVetoes: many(initiativeSchema),
-    latestPromulgated: many(initiativeSchema),
-    pendingNow: many(initiativeSchema),
+    latestVetoes: list(initiativeSchema),
+    latestPromulgated: list(initiativeSchema),
+    pendingNow: list(initiativeSchema),
   }),
-  articles: many(articleSchema),
-  former: many(z.object({ id: z.string(), name: z.string(), termStart: z.string(), termEnd: z.string().nullish() })),
+  articles: list(articleSchema),
+  former: list(z.object({ id: z.string(), name: z.string(), termStart: z.string(), termEnd: z.string().nullish() })),
 });
 
 export type ApiPresidencyInput = z.input<typeof presidencySchema>;

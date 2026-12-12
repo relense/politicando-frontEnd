@@ -4,16 +4,8 @@ import Link from "next/link";
 import { connection } from "next/server";
 import type { ReactNode } from "react";
 import { CandidateLists, DhondtTable, FeaturedPaths, Replacements, SeatsByCircle } from "@/components/BecomeDeputy";
-import {
-  getBecomeDeputy,
-  getCandidates,
-  getDhondt,
-  getFeaturedPeople,
-  type Candidates,
-  type Dhondt,
-  type Explainer,
-  type FeaturedPerson,
-} from "@/lib/api/becomeDeputy";
+import { getBecomeDeputy, getCandidates, getDhondt, type Candidates, type Dhondt, type Explainer } from "@/lib/api/becomeDeputy";
+import { getFeaturedPeople, type FeaturedPerson } from "@/lib/api/people";
 import { ApiError, getParties } from "@/lib/api/client";
 import { formatLongDate } from "@/lib/format";
 import type { Party } from "@/lib/types";

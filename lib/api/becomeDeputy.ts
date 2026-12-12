@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { tidyName } from "@/lib/elections";
-import { cached, hourly, request, searchOf } from "./client";
+import { hourly, request, searchOf } from "./client";
 import { safeHttpUrl } from "./mappers";
+import type { FeaturedPerson } from "./people";
 
 /** "How to become a deputy": the rules, how seats are shared out in a círculo, and the real lists. */
 
@@ -58,23 +59,9 @@ const candidatesSchema = z.object({
   ),
 });
 
-const featuredSchema = z.object({
-  items: z.array(
-    z.object({
-      kind: z.enum(["president", "government", "deputy"]),
-      id: z.string(),
-      name: z.string(),
-      role: z.string(),
-      photoUrl: z.string().nullable(),
-      party: z.object({ slug: z.string(), acronym: z.string() }).nullable(),
-    }),
-  ),
-});
-
 export type ApiExplainerInput = z.input<typeof explainerSchema>;
 export type ApiDhondtInput = z.input<typeof dhondtSchema>;
 export type ApiCandidatesInput = z.input<typeof candidatesSchema>;
-export type ApiFeaturedInput = z.input<typeof featuredSchema>;
 
 export type ExplainerSource = { label: string; url: string | null };
 export type ExplainerSection = { id: string; title: string; body: string[]; sources: ExplainerSource[] };
@@ -89,7 +76,6 @@ export type DhondtList = Dhondt["lists"][number];
 export type Candidate = z.infer<typeof candidateSchema>;
 export type CandidateList = z.infer<typeof candidatesSchema>["lists"][number];
 export type Candidates = { place: { key: string; name: string }; circles: { key: string; name: string }[]; lists: CandidateList[] };
-export type FeaturedPerson = z.infer<typeof featuredSchema>["items"][number];
 
 export async function getBecomeDeputy(): Promise<Explainer> {
   const data = await request("/explainers/become-deputy", explainerSchema, hourly);
@@ -116,12 +102,6 @@ export async function getCandidates(election: string, place: string): Promise<Ca
     circles: data.circles.map(({ key, name }) => ({ key, name })).sort((a, b) => a.name.localeCompare(b.name, "pt")),
     lists: data.lists.map((item) => ({ ...item, name: tidyName(item.name) })),
   };
-}
-
-/** Who to show first: the President, the Prime Minister, the President of the Assembleia and party leaders. */
-export async function getFeaturedPeople(): Promise<FeaturedPerson[]> {
-  const data = await request("/people/featured", featuredSchema, cached);
-  return data.items.map((item) => ({ ...item, photoUrl: safeHttpUrl(item.photoUrl) }));
 }
 
 /** Where a featured person's page is on our site, if we have one. */

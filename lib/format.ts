@@ -199,9 +199,11 @@ export function formatTenure(since: string | null | undefined, today: Date): str
   const match = since ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(since) : null;
   if (!match) return null;
   const [year, month, day] = match.slice(1).map(Number) as [number, number, number];
-  let months = (today.getUTCFullYear() - year) * 12 + (today.getUTCMonth() + 1 - month);
-  if (today.getUTCDate() < day) months--;
-  if (months < 0 || (months === 0 && Date.UTC(year, month - 1, day) > today.getTime())) return null;
+  // Lisbon's date, not the server's.
+  const [nowYear, nowMonth, nowDay] = lisbonDayFrom(today.getTime(), 0).split("-").map(Number) as [number, number, number];
+  let months = (nowYear - year) * 12 + (nowMonth - month);
+  if (nowDay < day) months--;
+  if (months < 0 || (months === 0 && Date.UTC(year, month - 1, day) > Date.UTC(nowYear, nowMonth - 1, nowDay))) return null;
   if (months === 0) return "menos de um mês";
   const years = Math.floor(months / 12);
   const rest = months % 12;

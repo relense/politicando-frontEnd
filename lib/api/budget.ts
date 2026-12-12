@@ -22,8 +22,6 @@ export const BUDGET_RESULTS = [
   "unclear",
 ] as const;
 export type BudgetResult = (typeof BUDGET_RESULTS)[number];
-/** Everything still waiting for a vote, the plenary's included. */
-export const STILL_TO_VOTE: BudgetResult[] = ["pending", "sent_to_plenary"];
 
 export const BUDGET_CHOICES = ["favor", "against", "abstention", "absent"] as const;
 export type BudgetChoice = (typeof BUDGET_CHOICES)[number];
@@ -392,8 +390,15 @@ function mapImplementation(input: unknown, result: BudgetResult): BudgetImplemen
   return { status, date, note: note?.trim() || null, sourceName, sourceUrl: safeHttpUrl(sourceUrl ?? null) };
 }
 
+/** A list's proposals: one the site can't read is left out, never failing the rest. */
+const proposalsOf = (items: unknown[]): BudgetProposal[] =>
+  items.flatMap((item) => (budgetProposalSchema.safeParse(item).success ? [mapBudgetProposal(item)] : []));
+
 export function mapBudgetProposal(input: unknown): BudgetProposal {
-  const raw = budgetProposalSchema.parse(input);
+  const parsed = budgetProposalSchema.safeParse(input);
+  // An ApiError like any other bad answer, so callers' error handling sees it.
+  if (!parsed.success) throw new ApiError(`Unexpected budget proposal: ${parsed.error.message}`);
+  const raw = parsed.data;
   const result = oneOf(BUDGET_RESULTS, raw.result) ?? "unclear";
   return {
     id: raw.id,
@@ -610,7 +615,7 @@ export async function getBudgetProposals(year: number, query: BudgetQuery = {}):
     z.object({ items: z.array(z.unknown()), nextCursor: z.string().nullish(), total: z.number().nullish() }),
     cached,
   );
-  return { items: raw.items.map(mapBudgetProposal), nextCursor: raw.nextCursor ?? null, total: raw.total ?? null };
+  return { items: proposalsOf(raw.items), nextCursor: raw.nextCursor ?? null, total: raw.total ?? null };
 }
 
 /**
@@ -624,7 +629,7 @@ export async function searchBudgetProposals(q: string, limit = 5): Promise<Budge
       z.object({ items: z.array(z.unknown()), nextCursor: z.string().nullish(), total: z.number().nullish() }),
       cached,
     );
-    return { items: raw.items.map(mapBudgetProposal), nextCursor: raw.nextCursor ?? null, total: raw.total ?? null };
+    return { items: proposalsOf(raw.items), nextCursor: raw.nextCursor ?? null, total: raw.total ?? null };
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) return null;
     throw error;
@@ -638,7 +643,7 @@ export async function getFollowedBudgetProposals(cursor?: string | null): Promis
     z.object({ items: z.array(z.unknown()), nextCursor: z.string().nullish() }),
     { cache: "no-store" },
   );
-  return { items: raw.items.map(mapBudgetProposal), nextCursor: raw.nextCursor ?? null, total: null };
+  return { items: proposalsOf(raw.items), nextCursor: raw.nextCursor ?? null, total: null };
 }
 
 export function getBudgetProposal(year: number, id: number): Promise<BudgetProposal | null> {

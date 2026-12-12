@@ -295,7 +295,7 @@ function FactsCard({
   /** The leader, then whoever shares the post, each under its own title. */
   leaders: PartyLeader[];
 }) {
-  const voted = election && standing && standing.votes > 0;
+  const voted = election && standing && standing.votes > 0 && (standing.validPct !== null || standing.coalition);
   const facts: { key: string; label: ReactNode; value: ReactNode; wide?: boolean }[] = [];
   if (voted) {
     facts.push({

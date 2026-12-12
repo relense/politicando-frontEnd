@@ -107,7 +107,15 @@ export function mapPartyOverview(party: ApiParty): PartyOverview {
   return {
     ...mapParty(party),
     seats: party.assemblySeats ?? 0,
-    lastElection: party.lastElection ?? null,
+    lastElection: party.lastElection
+      ? {
+          id: party.lastElection.id,
+          votes: party.lastElection.votes,
+          validPct: party.lastElection.validPct ?? null,
+          mandates: party.lastElection.mandates ?? null,
+          coalition: party.lastElection.coalition,
+        }
+      : null,
     governmentMembers: party.governmentMembers ?? 0,
     leader: leader
       ? {
@@ -131,7 +139,8 @@ export function mapPartyStanding(party: ApiParty): PartyStanding | null {
   return {
     seats,
     votes: election?.votes ?? 0,
-    validPct: election?.validPct ?? 0,
+    // Unknown stays unknown: never shown as 0%.
+    validPct: election?.validPct ?? null,
     coalition: election?.coalition ?? false,
     // One list we can't read is dropped; the rest still show.
     lists: (election?.byList ?? []).flatMap((item) => {

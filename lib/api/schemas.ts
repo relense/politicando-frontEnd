@@ -32,16 +32,16 @@ export const partySchema = z.object({
   slug: z.string(),
   acronym: z.string(),
   name: z.string(),
-  website: z.string().nullable(),
+  website: z.string().nullish(),
   /** Seats now and the latest legislativas; only in the list of parties. */
   assemblySeats: z.number().nullish(),
   lastElection: z
     .object({
       id: z.string(),
       votes: z.number(),
-      validPct: z.number().nullable(),
-      mandates: z.number().nullable(),
-      coalition: z.boolean(),
+      validPct: z.number().nullish().catch(null),
+      mandates: z.number().nullish().catch(null),
+      coalition: z.boolean().catch(false),
       /** Each list's own result; read one by one in the mapper; [] from an older API. */
       byList: z.array(z.unknown()).nullish().catch(null),
     })
@@ -124,10 +124,21 @@ export const commentSchema = z.object({
 });
 
 const statusSchema = z.enum(["approved", "in_progress", "rejected", "withdrawn"]);
-// Optional extras default to empty, so a missing detail never takes the whole page down.
-const list = <T extends z.ZodType>(item: T) =>
+/** A list whose items are read one by one: one the site can't read (a new status, say) is left out, not the whole page. */
+export const readable = <T extends z.ZodType>(item: T) =>
+  // Typed as the item's input for whoever builds one (the mocks); any array is read.
   z
-    .array(item)
+    .custom<z.input<T>[]>((value) => Array.isArray(value))
+    .transform((items): z.output<T>[] =>
+      items.flatMap((entry) => {
+        const parsed = item.safeParse(entry);
+        return parsed.success ? [parsed.data] : [];
+      }),
+    );
+
+// Optional extras default to empty, so a missing detail never takes the whole page down.
+export const list = <T extends z.ZodType>(item: T) =>
+  readable(item)
     .nullish()
     .transform((value) => value ?? []);
 
@@ -256,7 +267,7 @@ export const initiativeDetailSchema = initiativeSchema.extend({
 });
 
 export const initiativePageSchema = z.object({
-  items: z.array(initiativeSchema),
+  items: readable(initiativeSchema),
   nextCursor: z.string().nullable(),
   /** How many match the filters, when the API counts them. */
   total: z.number().nullish(),
@@ -319,7 +330,7 @@ export const deputyVotesPageSchema = z.object({
     againstCaucus: z.number().nullish().catch(null),
   }),
   asOf: asOfSchema,
-  items: z.array(
+  items: readable(
     z.object({
       initiative: z.object({ id: z.number(), type: z.string(), number: z.string().nullish(), title: z.string(), status: statusSchema }),
       vote: z.object({ id: z.string(), date: z.string().nullish(), phase: z.string().nullish(), result: z.string() }),
@@ -492,7 +503,6 @@ export type ApiInitiativeInput = z.input<typeof initiativeSchema>;
 export type ApiInitiativeDetailInput = z.input<typeof initiativeDetailSchema>;
 export type ApiDeputyDetailInput = z.input<typeof deputyDetailSchema>;
 export type ApiDeputyVotesPage = z.infer<typeof deputyVotesPageSchema>;
-export type ApiDeputyVotesPageInput = z.input<typeof deputyVotesPageSchema>;
 export type ApiGovernment = z.infer<typeof governmentSchema>;
 export type ApiGovernmentInput = z.input<typeof governmentSchema>;
 export type ApiGovernmentMember = z.infer<typeof governmentMemberSchema>;
@@ -554,7 +564,7 @@ export const editorialPostSchema = z.object({
   tags: z.array(z.string()).nullish(),
   featured: z.boolean().nullish(),
   publishedAt: z.string(),
-  readingMinutes: z.number().int().positive().nullish(),
+  readingMinutes: z.number().int().positive().nullish().catch(null),
   /** Reads since publication. */
   views: z.number().nullish(),
   /** Reads over the asked period, only with `sort=popular` (which is ordered by it). */
@@ -570,6 +580,5 @@ export const editorialPageSchema = z.object({ items: z.array(editorialPostSchema
 export const editorialDetailSchema = editorialPostSchema.extend({ body: z.string() });
 
 export type ApiEditorialPost = z.infer<typeof editorialPostSchema>;
-export type ApiEditorialPageInput = z.input<typeof editorialPageSchema>;
 export type ApiEditorialDetail = z.infer<typeof editorialDetailSchema>;
 export type ApiEditorialDetailInput = z.input<typeof editorialDetailSchema>;

@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { Initiative } from "@/lib/types";
 import { cached, request } from "./client";
 import { mapInitiative } from "./mappers";
-import { asOfSchema, initiativeSchema } from "./schemas";
+import { asOfSchema, initiativeSchema, readable } from "./schemas";
 
 /** How a party's group voted in this legislature: totals and how often it voted with each other party. */
 const optionalCount = z.number().nullish().catch(null);
@@ -126,7 +126,7 @@ export type PartyVote = {
 };
 
 const listSchema = z.object({
-  items: z.array(
+  items: readable(
     z.object({
       initiative: initiativeSchema,
       vote: z.object({
@@ -144,8 +144,6 @@ const listSchema = z.object({
   total: z.number(),
 });
 
-export type ApiPartyVoteListInput = z.input<typeof listSchema>;
-
 /** One page of the party's votes, newest first; the API pages by number and says how many match. */
 export type PartyVotesPage = { votes: PartyVote[]; total: number; page: number; pages: number };
 
@@ -155,7 +153,8 @@ export async function getPartyVotes(
 ): Promise<PartyVotesPage> {
   const query = new URLSearchParams({ page: String(page), limit: String(limit) });
   if (filter) query.set("position", filter);
-  const raw = await request(`/parties/${encodeURIComponent(slug)}/votes?${query}`, listSchema);
+  // The same for everyone: kept like the summary (the browser ignores `next`).
+  const raw = await request(`/parties/${encodeURIComponent(slug)}/votes?${query}`, listSchema, cached);
   return {
     votes: raw.items.map((item) => ({
       initiative: mapInitiative(item.initiative),

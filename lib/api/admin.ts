@@ -189,7 +189,6 @@ const ideaDecisionSchema = z.object({
   expectedOn: z.string().nullable(),
   duplicateOf: z.object({ id: z.number(), title: z.string() }).nullable().catch(null),
 });
-export type IdeaDecision = z.infer<typeof ideaDecisionSchema>;
 
 export const setIdeaStatus = (id: number, body: IdeaStatusBody) =>
   call(`/forum/threads/${id}/status`, ideaDecisionSchema, { method: "PUT", body });
@@ -457,9 +456,6 @@ export const savePost = (id: number, input: PostInput) => call(`/editorial/${id}
 export type PostAction = "publish" | "unpublish" | "feature" | "unfeature";
 export const changePost = (id: number, action: PostAction) => call(`/editorial/${id}/${action}`, adminPostSchema, { method: "POST" });
 export const deletePost = (id: number) => call(`/editorial/${id}`, null, { method: "DELETE" });
-
-/** Who may change a post: its author, or any moderator. */
-export const canEditPost = (me: Me, post: Pick<AdminPostSummary, "authorId">) => canModerate(me) || post.authorId === me.id;
 
 /** The API's error codes, in words for the team. */
 export function adminErrorMessage(error: unknown): string {

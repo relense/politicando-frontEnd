@@ -20,17 +20,6 @@ const nullableText = z.string().nullable().catch(null);
 
 // ── Inbox ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-export const NOTIFICATION_KINDS = [
-  "comment_reply",
-  "forum_reply",
-  "thread_update",
-  "story_update",
-  "prediction_result",
-  "idea_status",
-  "feedback_reply",
-  "budget_vote",
-] as const;
-
 export const notificationSchema = z.object({
   id: z.number(),
   kind: z.string(),
@@ -204,8 +193,6 @@ export const predictionSchema = z.object({
   minForPercent: minForPercentSchema,
 });
 export type Prediction = z.infer<typeof predictionSchema>;
-/** The initiative page's box is the same thing. */
-export type InitiativePrediction = Prediction;
 
 /** The open list sends the minimum once, beside the items: each item carries it here. */
 export const openPredictionsSchema = z

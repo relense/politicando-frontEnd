@@ -444,7 +444,7 @@ export type PartyLeader = { name: string; title: string | null; href: string | n
 export type PartyStanding = {
   seats: number;
   votes: number;
-  validPct: number;
+  validPct: number | null;
   /** Ran in a coalition: the votes are the coalition's, shared with its partners, never to be added up. */
   coalition: boolean;
   /** Each list it ran in at those legislativas; [] when the API doesn't say. */

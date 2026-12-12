@@ -20,9 +20,3 @@ export function seatPhoto(deputy: Pick<DeputySummary, "id" | "photoUrl">): strin
 
 /** The Government portal's photo store, the only remote source the image optimiser accepts (next.config.ts). */
 export const PORTAL_PHOTO = /^https:\/\/edge\.sitecorecloud\.io\/centrodeges65c9-cegere0de-prod6279-8af9\/media\//;
-
-/** A Government member's photo at `width` px (2x on dense screens): the portal's resized and cached, anything else as given. */
-export function governmentPhoto(url: string | null, width: number): string | null {
-  if (!url) return null;
-  return PORTAL_PHOTO.test(url) ? getImageProps({ src: url, alt: "", width, height: width }).props.src : url;
-}

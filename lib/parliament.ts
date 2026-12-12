@@ -1,3 +1,4 @@
+import { lisbonDayFrom } from "./format";
 import type { InitiativeStatus, PersonMention } from "./types";
 
 /** Seat colours. Each seat's party is also named on hover, in the card and in the list, so colour is never the only cue. */
@@ -44,8 +45,10 @@ export function ageOn(birthDate: string | null, now: Date): number | null {
   const match = birthDate?.match(/^(\d{4})-(\d{2})-(\d{2})/);
   if (!match) return null;
   const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
-  const hadBirthday = now.getMonth() + 1 > month || (now.getMonth() + 1 === month && now.getDate() >= day);
-  return now.getFullYear() - year - (hadBirthday ? 0 : 1);
+  // Lisbon's date, so the server and the browser agree whatever their clock zone.
+  const [nowYear, nowMonth, nowDay] = lisbonDayFrom(now.getTime(), 0).split("-").map(Number) as [number, number, number];
+  const hadBirthday = nowMonth > month || (nowMonth === month && nowDay >= day);
+  return nowYear - year - (hadBirthday ? 0 : 1);
 }
 
 const LEADER = /^(Presidente|Secretári[oa]-Geral|Porta-voz|Coordenador[a]?)\b(?!.*(Assembleia|Comiss|Grupo))/;
