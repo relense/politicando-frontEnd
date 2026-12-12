@@ -236,3 +236,18 @@ export function nextEventOf(items: AgendaItem[], now: number): AgendaItem | null
   });
   return coming.find((item) => item.featured) ?? coming[0] ?? null;
 }
+
+/**
+ * Where /agenda opens: the latest timed event that already started (it may still be running: the Parliament rarely
+ * says when things end), with the earlier ones above it. Null when nothing started yet, or when that event is first
+ * on the page anyway.
+ */
+export function focusEventOf(items: AgendaItem[], now: number): string | null {
+  let latest: number | null = null;
+  items.forEach((item, index) => {
+    if (item.allDay || item.status === "cancelled") return;
+    const start = Date.parse(item.start);
+    if (Number.isFinite(start) && start <= now) latest = index;
+  });
+  return latest === null || latest === 0 ? null : items[latest]!.id;
+}

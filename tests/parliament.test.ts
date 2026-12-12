@@ -170,6 +170,17 @@ describe("Government and votes", () => {
     expect(favor + against + abstention + absent + unknown).toBe(page.votes.length);
   });
 
+  it("reads the votes with an individual record and how many of them went against the group; null from an older API", () => {
+    const raw = { ...deputyVotes(parliament.deputies[0]!.id)!, nextCursor: null };
+    const page = mapDeputyVotes(
+      deputyVotesPageSchema.parse({ ...raw, summary: { ...raw.summary, votesRecorded: 9, votesInferred: 2317, againstCaucus: 7 } }),
+    );
+    expect(page.summary.caucus).toEqual({ recorded: 9, inferred: 2317, against: 7 });
+    const older: Record<string, unknown> = { ...raw.summary };
+    for (const key of ["votesRecorded", "votesInferred", "againstCaucus"]) delete older[key];
+    expect(mapDeputyVotes(deputyVotesPageSchema.parse({ ...raw, summary: older })).summary.caucus).toBeNull();
+  });
+
   it("reads coverage and absent groups on initiatives", () => {
     const detail = mapInitiativeDetail(initiativeDetailSchema.parse({ ...initiativeDetails[0]!, articles: [] }));
     expect(detail.coverage.articles).toBe(3);

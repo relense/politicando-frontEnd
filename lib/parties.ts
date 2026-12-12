@@ -68,3 +68,15 @@ const FEMININE = /^(Alternativa|Iniciativa|Nova|Aliança|Coligação|Frente|Esqu
 
 /** "do" or "da" before a party's name. */
 export const ofParty = (name: string) => (FEMININE.test(name.trim()) ? "da" : "do");
+
+/**
+ * How a party's lists at the latest legislativas are named next to their votes. The AD ran under two names in 2025, with
+ * PPM in the Açores, worded as the owner decided; any other lists by their own names.
+ */
+const LIST_LABELS: Record<string, string> = {
+  "PPD/PSD.CDS-PP + PPD/PSD.CDS-PP.PPM": "AD (PPD/PSD.CDS-PP + lista dos Açores)",
+};
+export function electionListsLabel(lists: { list: string }[]): string {
+  const names = lists.map((item) => item.list).join(" + ");
+  return LIST_LABELS[names] ?? names;
+}

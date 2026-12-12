@@ -201,6 +201,14 @@ test("a private individual has no page, not even by typing the NIF", async ({ pa
   await expect(page.getByText("Rui Exemplo Fictício")).toHaveCount(0);
 });
 
+test("a company's page stays calm when the API is too busy to answer", async ({ page }) => {
+  const response = await page.goto("/contratos/entidade/500000099");
+  expect(response?.status()).toBe(200);
+  await expect(page.getByText("Tenta daqui a pouco.")).toBeVisible();
+  await expect(page.getByText("Não foi possível carregar esta página")).toHaveCount(0);
+  await noSeriousA11yIssues(page);
+});
+
 test("a «?» explains a term, with a tap on a phone", async ({ page, isMobile }) => {
   const press = (locator: Locator) => (isMobile ? locator.tap() : locator.click());
   await page.goto("/contratos/entidade/600000001");

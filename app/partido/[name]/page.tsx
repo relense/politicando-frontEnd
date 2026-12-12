@@ -5,6 +5,7 @@ import { connection } from "next/server";
 import type { ReactNode } from "react";
 import { DeputyPortrait } from "@/components/DeputyProfile";
 import { Feed } from "@/components/Feed";
+import { AsOf } from "@/components/AsOf";
 import { PartyHemicycle } from "@/components/PartyHemicycle";
 import { PartyInitiatives } from "@/components/PartyInitiatives";
 import { LeaderSince, leadersOf } from "@/components/PartyLeader";
@@ -26,7 +27,7 @@ import {
 import { formatNumber, formatPercent } from "@/lib/format";
 import { partyLeaders } from "@/lib/parliament";
 import { getPartyVotes, getPartyVoteSummary } from "@/lib/api/partyVotes";
-import { findPartyByParam, partyPath } from "@/lib/parties";
+import { electionListsLabel, findPartyByParam, partyPath } from "@/lib/parties";
 import { getPartyProfile } from "@/lib/partyProfiles";
 import type { DeputySummary, Election, Parliament, Party, PartyLeader, PartyStanding } from "@/lib/types";
 import { breadcrumbs, clipSentences, jsonLd, OG_BASE, partyLd } from "@/lib/seo";
@@ -41,13 +42,15 @@ const TABS = [
 ] as const;
 type Tab = (typeof TABS)[number]["value"];
 
+/** The party behind the address; `parties` null when the API can't list them right now (not the same as unknown). */
 async function resolveParty(param: string) {
-  const parties = await getParties();
-  return { parties, party: findPartyByParam(parties, param) };
+  const parties = await getParties().catch(() => null);
+  return { parties, party: parties ? findPartyByParam(parties, param) : null };
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { party } = await resolveParty((await params).name);
+  const { parties, party } = await resolveParty((await params).name);
+  if (!parties) return { title: "Partidos" };
   if (!party) return { title: "Partido não encontrado" };
   const title = `${party.acronym}: ${party.name}`;
   return {
@@ -74,16 +77,24 @@ export default async function PartyPage({ params, searchParams }: Props) {
   // Not awaited if the party doesn't exist: keeps Node from reporting a failure nobody waited for.
   shared.catch(() => {});
   const [{ name }, { ver }] = await Promise.all([params, searchParams]);
-  const { party } = await resolveParty(name);
+  const { parties, party } = await resolveParty(name);
+  // The API down: a calm page, not «não encontrado» nor an error (this page is drawn per request, never kept).
+  if (!parties) {
+    return (
+      <p className="rounded-2xl border border-dashed border-line p-8 text-center text-muted">
+        Esta página ainda não está disponível. Volta em breve.
+      </p>
+    );
+  }
   if (!party) notFound();
   // Old links such as /partido/l keep working and move to the current address.
   if (name !== party.slug) permanentRedirect(`${partyPath(party.slug)}${typeof ver === "string" ? `?ver=${encodeURIComponent(ver)}` : ""}`);
 
   // The news tab (the usual one) doesn't depend on the seats, so its news start loading now too. The same feed as the
   // front page (stories with Importa when they're on), only this party's.
-  const loadNews = () => loadFeed({ party: party.slug, limit: FEED_PAGE_SIZE }, NEWEST);
+  // Null when the news can't be loaded right now: the tab says so calmly.
+  const loadNews = () => loadFeed({ party: party.slug, limit: FEED_PAGE_SIZE }, NEWEST).catch(() => null);
   const news = !ver || ver === "noticias" ? loadNews() : null;
-  news?.catch(() => {});
   const [parliament, standings, overview, legislativas] = await shared;
   const seats = parliament?.groups.find((group) => group.party.slug === party.slug)?.seats ?? 0;
   // Tabs about Parliament only exist for parties with deputies.
@@ -111,7 +122,7 @@ export default async function PartyPage({ params, searchParams }: Props) {
   const [page, initiatives, votes, votePage] = await Promise.all([
     tab === "noticias" ? (news ?? loadNews()) : null,
     seats > 0 && (tab === "noticias" || tab === "iniciativas") ? getInitiatives({ party: party.slug }).catch(() => null) : null,
-    seats > 0 ? getPartyVoteSummary(party.slug) : null,
+    seats > 0 ? getPartyVoteSummary(party.slug).catch(() => null) : null,
     // The votes in the page's HTML: the first 20 on their tab, the latest 3 beside the news.
     seats > 0 && (tab === "votacoes" || tab === "noticias")
       ? getPartyVotes(party.slug, { page: 1, limit: tab === "votacoes" ? 20 : 3 }).catch(() => null)
@@ -144,6 +155,11 @@ export default async function PartyPage({ params, searchParams }: Props) {
           ]),
         }}
       />
+      <nav aria-label="Caminho" className="mb-4 flex flex-wrap items-center gap-2 font-mono text-xs text-muted">
+        <Link href="/partidos" className="hover:text-ink hover:underline">
+          ← Partidos
+        </Link>
+      </nav>
       <header className="grid items-start gap-8 @4xl:grid-cols-[minmax(0,1fr)_21rem]">
         <div className="min-w-0">
           <div className="flex items-center gap-5">
@@ -215,6 +231,11 @@ export default async function PartyPage({ params, searchParams }: Props) {
       )}
 
       <div className={tabs.length > 1 ? "mt-8" : "mt-10"}>
+        {tab === "noticias" && !page && (
+          <p className="rounded-2xl border border-dashed border-line p-8 text-center text-muted">
+            As notícias estarão disponíveis em breve.
+          </p>
+        )}
         {tab === "noticias" && page && (
           <div className="grid items-start gap-8 @4xl:grid-cols-[minmax(0,1fr)_17rem]">
             <section aria-label={`Notícias sobre o ${party.acronym}`} className="min-w-0">
@@ -289,8 +310,8 @@ function FactsCard({
   /** The leader, then whoever shares the post, each under its own title. */
   leaders: PartyLeader[];
 }) {
-  const voted = election && standing && standing.votes > 0;
-  const facts: { key: string; label: ReactNode; value: ReactNode }[] = [];
+  const voted = election && standing && standing.votes > 0 && (standing.validPct !== null || standing.coalition);
+  const facts: { key: string; label: ReactNode; value: ReactNode; wide?: boolean }[] = [];
   if (voted) {
     facts.push({
       key: "election",
@@ -298,6 +319,7 @@ function FactsCard({
       value: (
         <>
           {formatPercent(standing.validPct)}
+          {standing.coalition && " "}
           {standing.coalition && <span className="block font-normal text-xs text-muted">em coligação</span>}
         </>
       ),
@@ -322,14 +344,28 @@ function FactsCard({
       ),
     });
   }
-  if (voted) facts.push({ key: "votes", label: "Votos", value: formatNumber(standing.votes) });
+  if (voted)
+    facts.push({
+      key: "votes",
+      label: "Votos",
+      // A coalition's votes are its lists' together: say which lists, as "AD (PPD/PSD.CDS-PP + lista dos Açores): 2 008 437 votos".
+      value:
+        standing.coalition && standing.lists.length > 0 ? (
+          <>
+            <span className="font-normal">{electionListsLabel(standing.lists)}:</span> {formatNumber(standing.votes)} votos
+          </>
+        ) : (
+          formatNumber(standing.votes)
+        ),
+      wide: standing.coalition && standing.lists.length > 0,
+    });
   if (!parliament && facts.length === 0) return null;
 
   const total = parliament?.seatMap.seats.length ?? 230;
   const list = facts.length > 0 && (
     <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
       {facts.map((fact) => (
-        <div key={fact.key} className="flex min-w-0 flex-col-reverse">
+        <div key={fact.key} className={`flex min-w-0 flex-col-reverse ${fact.wide ? "col-span-2" : ""}`}>
           <dd className="font-mono text-sm font-bold">{fact.value}</dd>
           <dt className="font-mono text-xs text-muted">{fact.label}</dt>
         </div>
@@ -366,6 +402,7 @@ function FactsCard({
       ) : (
         list
       )}
+      <AsOf value={standing?.asOf ?? null} className="mt-4" />
     </section>
   );
 }

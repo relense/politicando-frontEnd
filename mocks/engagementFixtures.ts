@@ -220,13 +220,15 @@ const DECIDED = {
   voteResult: "Rejeitado",
 };
 addVoteThread(DECIDED.threadId, { id: DECIDED.id, title: DECIDED.title });
-// The first has plenty of picks; the second only a few (no percentages yet).
+// The first has plenty of picks; the second only one, so it stays under the minimum (5) after each test project picks.
 const crowd = new Map<number, { pass: number; fail: number }>(
   OPEN.map((item, index) => [
     item.id,
-    index === 0 ? { pass: 1179, fail: 663 } : index === 1 ? { pass: 2, fail: 1 } : { pass: 14 - index, fail: 9 + index },
+    index === 0 ? { pass: 1179, fail: 663 } : index === 1 ? { pass: 1, fail: 0 } : { pass: 14 - index, fail: 9 + index },
   ]),
 );
+/** The server's PREDICTION_SPLIT_MIN default (backend docs/engagement-api.md), sent as minForPercent. */
+const MIN_FOR_PERCENT = 5;
 const countOf = (id: number) => {
   const split = crowd.get(id);
   return split ? split.pass + split.fail : 0;
@@ -314,7 +316,10 @@ export const engagementHandlers = [
       return { ...item, count: countOf(item.id), myPick: pick, split: pick ? crowd.get(item.id) : null };
     });
     // Open first; the week's upcoming ones only when asked.
-    return HttpResponse.json({ items: [...open, ...(query.get("upcoming") === "true" ? UPCOMING : [])].slice(0, limit) });
+    return HttpResponse.json({
+      minForPercent: MIN_FOR_PERCENT,
+      items: [...open, ...(query.get("upcoming") === "true" ? UPCOMING : [])].slice(0, limit),
+    });
   }),
   // One initiative's (proposed: GET /predictions/:initiativeId): the open ones, and one already decided.
   http.get(`${API}/predictions/:id`, ({ request, params }) => {
@@ -331,8 +336,9 @@ export const engagementHandlers = [
         voteDate: open.phaseDate,
         voteResult: null,
         outcome: null,
+        minForPercent: MIN_FOR_PERCENT,
       });
-    if (id === DECIDED.id) return HttpResponse.json({ ...DECIDED, myPick: null, outcome: null });
+    if (id === DECIDED.id) return HttpResponse.json({ ...DECIDED, myPick: null, outcome: null, minForPercent: MIN_FOR_PERCENT });
     // Scheduled, more than 7 days out: no thread yet.
     if (id === initiatives[5]!.id)
       return HttpResponse.json({
@@ -355,6 +361,7 @@ export const engagementHandlers = [
         voteDate: "2099-12-01",
         voteResult: null,
         outcome: null,
+        minForPercent: MIN_FOR_PERCENT,
       });
     return fail(404, "not_found");
   }),
@@ -424,6 +431,7 @@ export const engagementHandlers = [
       const hits = settled.filter((item) => item.outcome === "hit").length;
       return HttpResponse.json({
         record: { hits, misses: settled.length - hits, pending: pending.length, streak: 1 },
+        minForPercent: MIN_FOR_PERCENT,
         items: [...pending, ...settled],
       });
     }),

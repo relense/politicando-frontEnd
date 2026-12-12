@@ -7,11 +7,11 @@ import {
   type CandidateList,
   type Candidates,
   type Dhondt,
-  type FeaturedPerson,
 } from "@/lib/api/becomeDeputy";
 import { listColor, listLabel } from "@/lib/elections";
 import { formatNumber } from "@/lib/format";
 import type { Party } from "@/lib/types";
+import type { FeaturedPerson } from "@/lib/api/people";
 
 /** The 230 seats, círculo by círculo, as bars: Lisboa elects about fifty, the smallest two or three. */
 export function SeatsByCircle({ circles, current }: { circles: { key: string; name: string; seats: number }[]; current: string }) {

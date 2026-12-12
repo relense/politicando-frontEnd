@@ -90,7 +90,9 @@ describe("ParliamentView", () => {
     card = screen.getByRole("region", { name: ps.name });
     await within(card).findByText(/assinadas/);
     await user.click(within(card).getByRole("tab", { name: "Votações" }));
-    expect(await within(card).findByText("contra a bancada")).toBeInTheDocument();
+    expect(await within(card).findByText("abstenções")).toBeInTheDocument();
+    // No vote of this deputy has an individual record, so nothing about voting against the group.
+    expect(within(card).queryByText(/contra a bancada/i)).not.toBeInTheDocument();
     expect(within(card).getAllByText(/com a bancada do PS|por unanimidade|bancada/).length).toBeGreaterThan(0);
     await user.click(within(card).getByRole("tab", { name: "Percurso" }));
     expect(within(card).getByText("Comissão de Orçamento, Finanças e Administração Pública")).toBeInTheDocument();

@@ -287,7 +287,13 @@ function useLoadedPhotos(photos: readonly [string, string][]): ReadonlyMap<strin
   useEffect(() => {
     let cancelled = false;
     let next = 0;
+    let frame = 0;
     const done = new Map<string, string>();
+    // Photos that arrive in the same frame show together: one redraw of the seats per frame, not one per photo.
+    const show = () => {
+      frame = 0;
+      if (!cancelled) setLoaded(new Map(done));
+    };
     const start = () => {
       if (cancelled || next >= photos.length) return;
       const [seat, url] = photos[next++]!;
@@ -295,7 +301,7 @@ function useLoadedPhotos(photos: readonly [string, string][]): ReadonlyMap<strin
       image.onload = () => {
         if (cancelled) return;
         done.set(seat, url);
-        setLoaded(new Map(done));
+        frame ||= requestAnimationFrame(show);
         start();
       };
       image.onerror = start;
@@ -304,6 +310,7 @@ function useLoadedPhotos(photos: readonly [string, string][]): ReadonlyMap<strin
     for (let i = 0; i < PARALLEL_PHOTOS; i++) start();
     return () => {
       cancelled = true;
+      cancelAnimationFrame(frame);
     };
   }, [photos]);
 

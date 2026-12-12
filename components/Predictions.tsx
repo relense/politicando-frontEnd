@@ -31,8 +31,12 @@ import { standingShort } from "@/lib/api/account";
  * public points: each reader's record is theirs alone.
  */
 
-/** Below this many picks, percentages mislead ("100% passa · 1 previsão"): the count only. */
+/**
+ * Below this many picks, percentages mislead ("100% passa · 1 previsão"): the count only. The server sends its own
+ * (`minForPercent`); this is only for an older API that doesn't.
+ */
 export const MIN_FOR_PERCENT = 20;
+export const minimumOf = (fromApi: number | null) => fromApi ?? MIN_FOR_PERCENT;
 
 const percent = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 100) : 0);
 const pickWord = (pick: Pick) => (pick === "pass" ? "Passa" : "Chumba");
@@ -138,7 +142,8 @@ export function PollCard({ item, large = false, showThread = true }: { item: Pre
   const pick = choose.isPending ? (choose.variables ?? null) : item.myPick;
   const askedToLogIn = choose.error instanceof ApiError && choose.error.code === "login_required";
   const count = countOf(item);
-  const enough = count >= MIN_FOR_PERCENT;
+  const minimum = minimumOf(item.minForPercent);
+  const enough = count >= minimum;
   const left = timeLeft(item.closesAt, now);
   const canPick = state === "open";
   const title = item.plain?.title ?? item.title;
@@ -166,7 +171,8 @@ export function PollCard({ item, large = false, showThread = true }: { item: Pre
 
   const corner =
     state === "open" && left ? (
-      <span className={`${pill} bg-[color-mix(in_srgb,var(--contra)_16%,transparent)] text-[var(--contra)]`}>
+      // The minute may have turned since the server drew it: the text may differ, harmlessly.
+      <span suppressHydrationWarning className={`${pill} bg-[color-mix(in_srgb,var(--contra)_16%,transparent)] text-[var(--contra)]`}>
         <span aria-hidden="true">●</span>
         <span className="sr-only">Fecha em </span>
         {left}
@@ -215,7 +221,8 @@ export function PollCard({ item, large = false, showThread = true }: { item: Pre
     );
   };
 
-  const showSplit = item.split && enough && (pick || state === "closed" || state === "decided");
+  // Once decided, the final split whatever the count.
+  const showSplit = item.split && (state === "decided" || (enough && (pick || state === "closed")));
 
   return (
     <div className={`rounded-2xl border ${tone} ${large ? "p-4 sm:p-5" : "p-3.5"}`}>
@@ -253,7 +260,7 @@ export function PollCard({ item, large = false, showThread = true }: { item: Pre
       {showSplit && <SplitBar split={item.split!} count={count} />}
       {pick && canPick && !enough && (
         <p className="mt-3 rounded-lg bg-surface px-3 py-2 font-mono text-[11px] text-muted">
-          Ainda há poucas previsões ({formatNumber(count)}). Mostramos as percentagens a partir de {MIN_FOR_PERCENT}.
+          Ainda há poucas previsões ({formatNumber(count)}). Mostramos as percentagens a partir de {minimum}.
         </p>
       )}
       <p className="mt-2 text-[12px] leading-snug">
@@ -517,7 +524,10 @@ export function PredictionsPage({ initial, threads = [] }: { initial: Prediction
             <li>Podes mudar a previsão enquanto está aberta.</li>
             <li>Conta a votação que vem, muitas vezes a da generalidade, não a final.</li>
             <li>Sem rankings nem pontos públicos.</li>
-            <li>O que os outros previram só aparece depois de escolheres, e só a partir de {MIN_FOR_PERCENT} previsões.</li>
+            <li>
+              O que os outros previram só aparece depois de escolheres, e só a partir de {minimumOf(items[0]?.minForPercent ?? null)}{" "}
+              previsões.
+            </li>
           </ul>
         </section>
       </aside>
@@ -679,7 +689,9 @@ export function MyPredictionsList() {
                     ? ` · ${OUTCOME[item.outcome]}${item.voteResult ? `: ${item.voteResult.toLowerCase()}` : ""}${item.voteDate ? ` a ${formatLongDate(item.voteDate)}` : ""}`
                     : " · à espera da votação"}
                 </p>
-                {item.split && item.split.pass + item.split.fail >= MIN_FOR_PERCENT && <SplitBar split={item.split} />}
+                {item.split && (item.outcome || item.split.pass + item.split.fail >= minimumOf(mine.data.minForPercent)) && (
+                  <SplitBar split={item.split} />
+                )}
               </li>
             ))}
           </ul>

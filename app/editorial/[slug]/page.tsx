@@ -19,6 +19,7 @@ import { clip, OG_BASE, pageTitle } from "@/lib/seo";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
 import { postComments, type EditorialDetail } from "@/lib/types";
 import { SaveButton } from "@/components/account/SaveButton";
+import { BreadcrumbLd } from "@/components/BreadcrumbLd";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -111,6 +112,12 @@ export default async function EditorialPostPage({ params }: Props) {
     <article data-wide>
       <CountRead path={`/editorial/${encodeURIComponent(post.slug)}/view`} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(post) }} />
+      <BreadcrumbLd
+        items={[
+          { name: "Blog", path: "/editorial" },
+          { name: post.title, path: editorialPath(post.slug) },
+        ]}
+      />
       <nav aria-label="Caminho" className="mb-3 flex flex-wrap items-center gap-2 font-mono text-xs text-muted">
         <Link href="/editorial" className="hover:text-ink hover:underline">
           Blog

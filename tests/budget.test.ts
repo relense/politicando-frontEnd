@@ -1,8 +1,10 @@
+import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getBudgetProposal, getBudgetProposals, getBudgets, getBudgetSummary } from "@/lib/api/budget";
 import { tagsFor } from "@/lib/api/cacheTags";
-import { handlers } from "@/mocks/handlers";
+import { API, handlers } from "@/mocks/handlers";
+import { ApiError } from "@/lib/api/client";
 
 const server = setupServer(...handlers);
 beforeAll(() => server.listen());
@@ -158,3 +160,21 @@ async function fetchRaw() {
   const response = await fetch("http://localhost/api/v2/budget/2027/proposals/28302");
   return response.json();
 }
+
+describe("a malformed proposal from the API", () => {
+  it("is left out of a list, the others still shown", async () => {
+    const good = await fetchRaw();
+    server.use(
+      http.get(`${API}/budget/2027/proposals`, () =>
+        HttpResponse.json({ items: [good, { id: "not a proposal" }], nextCursor: null, total: 2 }),
+      ),
+    );
+    const page = await getBudgetProposals(2027);
+    expect(page.items.map((item) => item.id)).toEqual([good.id]);
+  });
+
+  it("alone is an API error, not a crash of another kind", async () => {
+    server.use(http.get(`${API}/budget/2027/proposals/1`, () => HttpResponse.json({ id: "not a proposal" })));
+    await expect(getBudgetProposal(2027, 1)).rejects.toBeInstanceOf(ApiError);
+  });
+});

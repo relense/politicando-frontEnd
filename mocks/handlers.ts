@@ -489,7 +489,14 @@ export const handlers = [
   }),
   http.get(`${API}/deputies/:id`, ({ params }) => {
     const id = Number(params.id);
-    const detail = deputyDetail(id, articles.filter((article) => mentions(article.id, id)).slice(0, 10));
+    const about = articles.filter((article) => mentions(article.id, id)).slice(0, 10);
+    // Where the name was found (articles-api.md `matchedOn`): every third one in the headline.
+    const name = deputies.find((deputy) => deputy.id === id)?.name ?? "";
+    const withPeople = about.map((article, index) => ({
+      ...article,
+      people: [{ kind: "deputy" as const, id: String(id), name, matchedOn: index % 3 === 2 ? ("title" as const) : ("excerpt" as const) }],
+    }));
+    const detail = deputyDetail(id, withPeople);
     return detail ? HttpResponse.json(detail) : fail(404, "not_found");
   }),
   http.get(`${API}/initiatives/:id`, ({ params }) => {

@@ -7,7 +7,11 @@ export const ELECTION_TYPES: { type: ElectionType; label: string; about: string 
   { type: "autarquicas", label: "Autárquicas", about: "Elegem as câmaras, as assembleias municipais e as juntas de freguesia." },
   { type: "presidenciais", label: "Presidenciais", about: "Elegem o Presidente da República, por cinco anos." },
   { type: "europeias", label: "Europeias", about: "Elegem os deputados portugueses ao Parlamento Europeu." },
+  { type: "regionais", label: "Regionais", about: "Elegem as assembleias legislativas dos Açores e da Madeira." },
+  { type: "referendo", label: "Referendos", about: "Perguntam aos eleitores sim ou não sobre uma questão nacional." },
 ];
+
+export const isElectionType = (value: string): value is ElectionType => ELECTION_TYPES.some((item) => item.type === value);
 
 export const typeLabel = (type: ElectionType) => ELECTION_TYPES.find((item) => item.type === type)?.label ?? type;
 
@@ -20,6 +24,10 @@ export const ORGAN_LABELS: Record<string, string> = {
   CM: "Câmara Municipal",
   AM: "Assembleia Municipal",
   AF: "Assembleia de Freguesia",
+  ALRAA: "Assembleia Legislativa dos Açores",
+  ALRAM: "Assembleia Legislativa da Madeira",
+  RN: "Pergunta geral",
+  RN2: "Pergunta sobre a região",
 };
 
 /** The heading over the places inside a place, by their level. */
@@ -47,7 +55,33 @@ export const linkOrgan = (organ: string | null): string | null => (organ === "AM
 export const isPlaceKey = (key: string) => /^(?:(?:GLOBAL|LOCAL|FOREIGN)-\d{6}|AUTARQUICAS\d{4}-\d+)$/.test(key);
 
 /** Whether the lists win seats here: shown as seats instead of only percentages. */
-export const hasMandates = (organ: string) => ["AR", "PE", "EUR", "AM", "AF", "CM"].includes(organ);
+export const hasMandates = (organ: string) => ["AR", "PE", "EUR", "AM", "AF", "CM", "ALRAA", "ALRAM"].includes(organ);
+
+/** The regions' places, where regionais have their totals (LOCAL-400000 Açores, LOCAL-300000 Madeira). */
+const REGION_TOPS = ["LOCAL-400000", "LOCAL-300000"];
+
+/** Whether a place is where an election's totals are: the country, or the region in regionais. */
+export const isTopPlace = (place: { key: string; level: string }, type: ElectionType) =>
+  place.level === "global" || (type === "regionais" && REGION_TOPS.includes(place.key));
+
+/**
+ * The elections a result is compared with (previous and next): the same type, but in regionais only the same region's,
+ * and in referendums only those on the same subject ("referendo-1998-ivg" and "referendo-2007-ivg").
+ */
+export function electionSeries(id: string, type: ElectionType): string {
+  if (type !== "regionais" && type !== "referendo") return type;
+  return id.replace(/-\d{4}(?=-|$)/, "");
+}
+
+/** A referendum is binding only when more than half of the registered voters vote (Constituição, artigo 115.º). */
+export const bindingNote = (turnoutPct: number | null): string | null =>
+  turnoutPct !== null && turnoutPct <= 50 ? "Não vinculativo" : null;
+
+/** "Ganhou o Sim, com 59,3% dos votos válidos." */
+export function referendumSentence(answers: readonly ElectionList[], percent: (value: number | null) => string | null): string | null {
+  const first = answers[0];
+  return first ? `Ganhou o ${first.name}, com ${percent(first.validPct)} dos votos válidos.` : null;
+}
 
 const SMALL_WORDS = new Set(["a", "o", "e", "da", "de", "do", "das", "dos", "para", "pelo", "pela", "com", "em", "por"]);
 
@@ -105,7 +139,9 @@ export function chamberOrder<T extends Pick<ElectionList, "partySlugs" | "mandat
 export function majorityNote(won: number, total: number, past = true): string {
   const needed = majority(total);
   if (won >= needed) return `${won} de ${total} mandatos · maioria absoluta`;
-  return `${won} de ${total} mandatos · ${past ? "faltaram" : "faltam"} ${needed - won} para a maioria`;
+  const short = needed - won;
+  const verb = short === 1 ? (past ? "faltou" : "falta") : past ? "faltaram" : "faltam";
+  return `${won} de ${total} mandatos · ${verb} ${short} para a maioria`;
 }
 
 /**
@@ -245,4 +281,30 @@ const pointsFormatter = new Intl.NumberFormat("pt-PT", { minimumFractionDigits: 
 /** "+2,3 pp", "−0,4 pp", "0,0 pp": a change in percentage points. */
 export function formatPoints(change: number): string {
   return `${pointsFormatter.format(change).replace("-", "−")} pp`;
+}
+
+/** Who published the figures: the CNE's official maps for the archive, else the MAI's results site. */
+export function electionSource(url: string | null): { name: string; link: string } {
+  const host = url ? (URL.canParse(url) ? new URL(url).hostname : "") : "";
+  return host === "cne.pt" || host.endsWith(".cne.pt")
+    ? { name: "Comissão Nacional de Eleições", link: "mapa oficial" }
+    : { name: "Ministério da Administração Interna", link: "resultados oficiais" };
+}
+
+const REGIONS: Record<string, string> = { "regionais-acores": "Regionais dos Açores", "regionais-madeira": "Regionais da Madeira" };
+
+/**
+ * Elections whose turnout reads as one series, in the order given: one per type, except regionais, one per region (the
+ * Açores' and Madeira's turnouts side by side would read as one falling and rising).
+ */
+export function turnoutGroups<T extends { id: string; type: ElectionType }>(
+  elections: readonly T[],
+): { key: string; label: string; elections: T[] }[] {
+  const groups = new Map<string, { key: string; label: string; elections: T[] }>();
+  for (const election of elections) {
+    const key = election.type === "regionais" ? electionSeries(election.id, election.type) : election.type;
+    const label = REGIONS[key] ?? typeLabel(election.type);
+    groups.set(key, { key, label, elections: [...(groups.get(key)?.elections ?? []), election] });
+  }
+  return [...groups.values()];
 }

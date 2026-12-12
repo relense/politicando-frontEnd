@@ -46,7 +46,10 @@ export function PollStrip({ initiativeId, poll }: { initiativeId: number; poll: 
       <div className="min-w-0 flex-1">
         <p className="text-sm font-bold leading-snug">Passa ou chumba?{poll.closesAt && <> Vai a votos {weekdayTime(poll.closesAt)}</>}</p>
         <p className="font-mono text-[11px] text-muted">
-          <span className="font-bold text-[var(--contra)]">● fecha em {left}</span>
+          {/* The minute may have turned since the server drew it: the text may differ, harmlessly. */}
+          <span suppressHydrationWarning className="font-bold text-[var(--contra)]">
+            ● fecha em {left}
+          </span>
           {poll.replyCount ? <> · {formatNumber(poll.replyCount)} a discutir</> : null}
         </p>
       </div>
@@ -103,7 +106,7 @@ export function NewsLine({ initiative }: { initiative: Initiative }) {
         <div className="min-w-0 flex-1">
           <p className="font-mono text-[11px] text-muted">
             <b className="text-ink">{count}</b>
-            {lastAt && <> · última {formatRelative(lastAt, now)}</>}
+            {lastAt && <span suppressHydrationWarning> · última {formatRelative(lastAt, now)}</span>}
           </p>
           {first ? (
             <Link prefetch={false} href={`/article/${first.id}`} className="block truncate text-sm hover:underline">
