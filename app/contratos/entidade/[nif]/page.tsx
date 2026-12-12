@@ -25,6 +25,7 @@ import {
 import { CONSORCIO, VALOR_CONTRATADO } from "@/lib/contractTerms";
 import { cpvCategories, mostValue } from "@/lib/cpvCategories";
 import { formatNumber, formatPercent } from "@/lib/format";
+import { BreadcrumbLd } from "@/components/BreadcrumbLd";
 
 type Props = { params: Promise<{ nif: string }>; searchParams: Promise<{ lado?: string | string[] }> };
 
@@ -258,6 +259,12 @@ export default async function ContractPartyPage({ params, searchParams }: Props)
 
   return (
     <div data-wide className="pb-4">
+      <BreadcrumbLd
+        items={[
+          { name: "Contratos públicos", path: "/contratos" },
+          { name: party.name, path: `/contratos/entidade/${party.nif}` },
+        ]}
+      />
       <Link href="/contratos" className="mb-6 inline-block font-mono text-sm text-muted hover:text-ink hover:underline">
         ← Contratos públicos
       </Link>

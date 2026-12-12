@@ -14,6 +14,7 @@ import { FEATURES } from "@/lib/features";
 import { decodeParam, formatDate, formatLongDate, formatNumber } from "@/lib/format";
 import { durationLabel } from "@/lib/history";
 import { partyColor } from "@/lib/parliament";
+import { BreadcrumbLd } from "@/components/BreadcrumbLd";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -60,6 +61,13 @@ export default async function LegislaturePage({ params }: Props) {
 
   return (
     <article data-wide className="pb-4">
+      <BreadcrumbLd
+        items={[
+          { name: "História", path: "/historia" },
+          { name: "Legislaturas", path: "/legislaturas" },
+          { name: legislature.name, path: legislaturePath(legislature.id) },
+        ]}
+      />
       <nav aria-label="Caminho" className="mb-4 flex flex-wrap items-center gap-2 font-mono text-xs text-muted">
         <Link href="/historia" className="hover:text-ink hover:underline">
           ← História

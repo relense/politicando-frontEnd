@@ -145,6 +145,11 @@ export default async function PartyPage({ params, searchParams }: Props) {
           ]),
         }}
       />
+      <nav aria-label="Caminho" className="mb-4 flex flex-wrap items-center gap-2 font-mono text-xs text-muted">
+        <Link href="/partidos" className="hover:text-ink hover:underline">
+          ← Partidos
+        </Link>
+      </nav>
       <header className="grid items-start gap-8 @4xl:grid-cols-[minmax(0,1fr)_21rem]">
         <div className="min-w-0">
           <div className="flex items-center gap-5">
