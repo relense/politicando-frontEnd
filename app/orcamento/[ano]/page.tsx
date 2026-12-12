@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { BudgetYearView, loadBudgetYear } from "@/components/budget/BudgetYearView";
 import type { BudgetSearch } from "@/lib/budgetFilters";
 import { loadBudgets } from "@/lib/budgetPages";
+import { BreadcrumbLd } from "@/components/BreadcrumbLd";
 
 type Props = { params: Promise<{ ano: string }>; searchParams: Promise<BudgetSearch> };
 
@@ -43,5 +44,15 @@ export default async function BudgetYearPage({ params, searchParams }: Props) {
   if (year.year === budgets.current.year) redirect(withQuery("/orcamento", search));
   const now = requestTime();
   const loaded = await loadBudgetYear(year, false, search, now);
-  return <BudgetYearView year={year} years={budgets.years} current={false} currentYear={budgets.current.year} loaded={loaded} now={now} />;
+  return (
+    <>
+      <BreadcrumbLd
+        items={[
+          { name: "Orçamento do Estado", path: "/orcamento" },
+          { name: `Orçamento do Estado ${year.year}`, path: `/orcamento/${year.year}` },
+        ]}
+      />
+      <BudgetYearView year={year} years={budgets.years} current={false} currentYear={budgets.current.year} loaded={loaded} now={now} />
+    </>
+  );
 }

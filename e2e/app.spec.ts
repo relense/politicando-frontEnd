@@ -855,8 +855,10 @@ test("blog: featured posts on the front page, the list by kind, and a post rende
   await expect(page.getByRole("link", { name: "um link perigoso" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "um bom" })).toHaveAttribute("href", "https://www.parlamento.pt");
   await expect(page.locator("iframe")).toHaveCount(0);
-  const ld = JSON.parse((await page.locator('main script[type="application/ld+json"]').textContent())!);
-  expect(ld).toMatchObject({ "@type": "OpinionNewsArticle", headline: "A maioria que não existe" });
+  // The article first, then its place in the site.
+  const lds = (await page.locator('main script[type="application/ld+json"]').allTextContents()).map((text) => JSON.parse(text));
+  expect(lds[0]).toMatchObject({ "@type": "OpinionNewsArticle", headline: "A maioria que não existe" });
+  expect(lds[1]).toMatchObject({ "@type": "BreadcrumbList", itemListElement: [{ name: "Blog" }, { name: "A maioria que não existe" }] });
 
   // A long explainer: its sections listed and numbered, each a jump to its heading.
   await page.goto("/editorial/como-se-chega-a-deputado");
@@ -1559,4 +1561,48 @@ test("privacy policy explains the public contracts and private individuals", asy
   expect(text).toContain("escreve para info@politicando.pt. Respondemos no prazo de 30 dias.");
   expect(text).toContain("o pedido tem de ser feito à entidade pública que celebrou o contrato.");
   expect(text).not.toContain("pesquisa por pessoa");
+});
+
+test("inner pages tell search engines where they sit in the site", async ({ page }) => {
+  const trailOf = async (path: string) => {
+    await page.goto(path);
+    const lists = (await page.locator('script[type="application/ld+json"]').allTextContents())
+      .flatMap((text) => [JSON.parse(text)].flat())
+      .filter((item: { "@type": string }) => item["@type"] === "BreadcrumbList");
+    expect(lists, path).toHaveLength(1);
+    return lists[0].itemListElement.map((item: { name: string; item: string }) => [item.name, new URL(item.item).pathname]);
+  };
+
+  expect((await trailOf("/contratos/19999971"))[0]).toEqual(["Contratos públicos", "/contratos"]);
+  expect((await trailOf("/contratos/entidade/500000011")).at(-1)[1]).toBe("/contratos/entidade/500000011");
+  expect(await trailOf("/legislaturas/XVII")).toEqual([
+    ["História", "/historia"],
+    ["Legislaturas", "/legislaturas"],
+    [expect.any(String), "/legislaturas/XVII"],
+  ]);
+  expect(await trailOf("/forum/ps")).toEqual([
+    ["Fórum", "/forum"],
+    ["PS", "/forum/ps"],
+  ]);
+  expect(await trailOf("/orcamento/2026")).toEqual([
+    ["Orçamento do Estado", "/orcamento"],
+    ["Orçamento do Estado 2026", "/orcamento/2026"],
+  ]);
+  // A proposal of an older Budget passes through its year; one of the current Budget goes straight to /orcamento.
+  expect((await trailOf("/orcamento/2026/proposta/26004")).map(([, path]: string[]) => path)).toEqual([
+    "/orcamento",
+    "/orcamento/2026",
+    "/orcamento/2026/proposta/26004",
+  ]);
+  expect((await trailOf("/orcamento/2027/proposta/28301")).map(([, path]: string[]) => path)).toEqual([
+    "/orcamento",
+    "/orcamento/2027/proposta/28301",
+  ]);
+
+  // A party's page leads back to the parties on screen too.
+  await page.goto("/partido/ps");
+  await expect(page.getByRole("navigation", { name: "Caminho" }).getByRole("link", { name: "← Partidos" })).toHaveAttribute(
+    "href",
+    "/partidos",
+  );
 });

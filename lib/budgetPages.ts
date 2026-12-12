@@ -11,6 +11,9 @@ export async function loadBudgets({ strict = false } = {}): Promise<{ years: Bud
     return null;
   });
   const years = budgets?.items ?? [];
-  const current = years.find((item) => item.proposals > 0) ?? years[0];
+  const current = currentBudget(years);
   return current ? { years, current } : null;
 }
+
+/** The Budget /orcamento shows: the newest with amendment proposals, else the newest. */
+export const currentBudget = (years: BudgetYear[]): BudgetYear | undefined => years.find((item) => item.proposals > 0) ?? years[0];
