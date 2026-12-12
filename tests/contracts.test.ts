@@ -1,6 +1,6 @@
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   byCompetition,
   competitionOf,
@@ -467,7 +467,7 @@ describe("similar contracts: the same kind of purchase and a similar value (GET 
         item("8", 100_500, "600000001"),
       ],
     });
-    const similar = await getSimilarContracts(own);
+    const similar = (await getSimilarContracts(own))!;
     expect(similar.value).toBe("similar");
     expect(similar.scope).toBe("code");
     // 9 000 € is under a quarter: out. Of the same buyer (4, 5, 8) only the 2 closest.
@@ -476,21 +476,21 @@ describe("similar contracts: the same kind of purchase and a similar value (GET 
 
   it("too few with the same code: the same division too, said to be the same category", async () => {
     answer({ "72000000-5": [item("2", 120_000, "600000002")], "72": [item("3", 80_000, "600000003", "2026-10-01", "72500000-0")] });
-    const similar = await getSimilarContracts(own);
+    const similar = (await getSimilarContracts(own))!;
     expect(similar.items.map((contract) => contract.id)).toEqual(["2", "3"]);
     expect(similar.scope).toBe("division");
   });
 
   it("nothing of a similar value: the closest ones, said not to be similar", async () => {
     answer({ "72000000-5": [item("2", 5_000, "600000002"), item("3", 1_000_000, "600000003")] });
-    const similar = await getSimilarContracts(own);
+    const similar = (await getSimilarContracts(own))!;
     expect(similar.value).toBe("closest");
     expect(similar.items.map((contract) => contract.id)).toEqual(["3", "2"]);
   });
 
   it("a contract without a price: the newest of the same kind, with no claim about value", async () => {
     answer({ "72000000-5": [item("2", 5_000, "600000002", "2026-09-01"), item("3", 1_000_000, "600000003", "2026-11-01")] });
-    const similar = await getSimilarContracts({ ...own, price: null });
+    const similar = (await getSimilarContracts({ ...own, price: null }))!;
     expect(similar.value).toBe("unknown");
     expect(similar.items.map((contract) => contract.id)).toEqual(["3", "2"]);
   });
@@ -513,7 +513,7 @@ describe("similar contracts: the same kind of purchase and a similar value (GET 
 
   it("too few with the same code: the same 5-digit category next, said to be the same category", async () => {
     answer({ "72000000-5": [item("2", 120_000, "600000002")], "72000": [item("3", 80_000, "600000003", "2026-10-01", "72000100-1")] });
-    const similar = await getSimilarContracts(own);
+    const similar = (await getSimilarContracts(own))!;
     expect(similar.items.map((contract) => contract.id)).toEqual(["2", "3"]);
     expect(similar.scope).toBe("category");
   });
@@ -528,15 +528,52 @@ describe("similar contracts: the same kind of purchase and a similar value (GET 
         return HttpResponse.json({ items: params.get("cpv") === "72000000-5" ? [item("2", 120_000, "600000002")] : [], nextCursor: null });
       }),
     );
-    const similar = await getSimilarContracts(own);
+    const similar = (await getSimilarContracts(own))!;
     expect(similar.items.map((contract) => contract.id)).toEqual(["2"]);
     expect(asked.at(-2)!.get("limit")).toBe("50");
     expect(asked.at(-2)!.get("sort")).toBeNull();
   });
 
-  it("none without a CPV, and none when the API fails", async () => {
-    expect((await getSimilarContracts({ ...own, cpv: null })).items).toEqual([]);
-    server.use(http.get(`${API}/contracts`, () => HttpResponse.json({}, { status: 500 })));
-    expect((await getSimilarContracts(own)).items).toEqual([]);
+  it("none without a CPV", async () => {
+    expect((await getSimilarContracts({ ...own, cpv: null }))!.items).toEqual([]);
+  });
+
+  // The API rations sort=closest and answers 503 busy past that; any query can also fail with a 500 under load.
+  const failing = (statuses: number[]) => {
+    const asked: string[] = [];
+    server.use(
+      http.get(`${API}/contracts`, ({ request }) => {
+        asked.push(new URL(request.url).searchParams.get("cpv")!);
+        const status = statuses.shift();
+        if (status) return HttpResponse.json({ error: { code: status === 503 ? "busy" : "internal" } }, { status });
+        return HttpResponse.json({ items: [item("2", 120_000, "600000002")], nextCursor: null });
+      }),
+    );
+    return asked;
+  };
+
+  it("busy: asked once more, a second later, and kept only 5 minutes", async () => {
+    const asked = failing([503]);
+    const calls = vi.spyOn(globalThis, "fetch");
+    const started = Date.now();
+    const similar = (await getSimilarContracts(own))!;
+    expect(Date.now() - started).toBeGreaterThanOrEqual(900);
+    expect(similar!.items.map((contract) => contract.id)).toEqual(["2"]);
+    expect(asked.slice(0, 2)).toEqual(["72000000-5", "72000000-5"]);
+    const revalidates = calls.mock.calls.map(([, init]) => (init as { next?: { revalidate?: number } })?.next?.revalidate);
+    expect(revalidates.slice(0, 2)).toEqual([86400, 300]);
+    calls.mockRestore();
+  });
+
+  it("still failing: unknown (null), never «none», and no broader scope asked", async () => {
+    const asked = failing([503, 503]);
+    expect(await getSimilarContracts(own)).toBeNull();
+    expect(asked).toEqual(["72000000-5", "72000000-5"]);
+  });
+
+  it("a 500 is unknown too, after one more try", async () => {
+    const asked = failing([500, 500]);
+    expect(await getSimilarContracts(own)).toBeNull();
+    expect(asked).toHaveLength(2);
   });
 });
