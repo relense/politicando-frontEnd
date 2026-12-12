@@ -1,4 +1,5 @@
 import type { BudgetChoice, BudgetResult, BudgetVote } from "@/lib/api/budget";
+import { Term } from "@/components/Glossary";
 import { CHOICE_COLORS, CHOICE_LABELS, partyLines, resultLabel, RESULT_TONES, type Tone } from "@/lib/budget";
 import { formatNumber } from "@/lib/format";
 import { partyColor } from "@/lib/parliament";
@@ -82,7 +83,7 @@ export function ChoiceColumns({ vote }: { vote: BudgetVote }) {
           return (
             <div key={column.key} className="rounded-xl border border-line p-3">
               <p className="font-mono text-[11px] font-bold uppercase tracking-widest" style={{ color: CHOICE_COLORS[column.key] }}>
-                {column.label}
+                {column.key === "abstention" ? <Term id="abstenção">{column.label}</Term> : column.label}
               </p>
               <p className="mt-1 font-mono text-sm font-bold">{here.length > 0 ? here.map((line) => line.label).join(" · ") : "—"}</p>
             </div>
@@ -129,7 +130,7 @@ export function HeadlineColumns({ vote, acronymOf }: { vote: Vote; acronymOf: (s
       ).map(([label, items, color]) => (
         <div key={label} className="rounded-xl border border-line p-3">
           <p className="font-mono text-[11px] font-bold uppercase tracking-widest" style={{ color }}>
-            {label}
+            {label === "Abstenção" ? <Term id="abstenção">{label}</Term> : label}
           </p>
           <ul className="mt-1 flex flex-wrap gap-1">
             {items.length > 0 ? (

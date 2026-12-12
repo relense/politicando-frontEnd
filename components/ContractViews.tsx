@@ -154,13 +154,7 @@ export function ShareChart({
           <li key={item.key} className="text-sm">
             <div className="flex items-baseline justify-between gap-3">
               <span className="min-w-0 break-words">
-                {explain?.[item.key] ? (
-                  <Term term={item.label.toLowerCase()} explain={explain[item.key]!}>
-                    {item.label}
-                  </Term>
-                ) : (
-                  item.label
-                )}
+                {explain?.[item.key] ? <Term explain={explain[item.key]!}>{item.label}</Term> : item.label}
               </span>
               <Sep />
               <span className="shrink-0 font-mono text-xs tabular-nums">

@@ -1,5 +1,6 @@
 "use client";
 
+import { Term } from "@/components/Glossary";
 import Link from "next/link";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { COALITIONS, majority, partyColor, SEAT_ORDER } from "@/lib/parliament";
@@ -66,8 +67,8 @@ export function ParliamentView({ parliament, initialSelection, header }: Props) 
         <div className="min-w-0">
           {header}
           <p className="mb-4 font-mono text-xs text-muted">
-            {total} deputados · maioria absoluta: {majority(total)} · <span className="hidden sm:inline">passa o cursor ou </span>toca num
-            lugar
+            {total} deputados · <Term id="maioria absoluta">maioria absoluta</Term>: {majority(total)} ·{" "}
+            <span className="hidden sm:inline">passa o cursor ou </span>toca num lugar
           </p>
           <Hemicycle
             seatMap={seatMap}

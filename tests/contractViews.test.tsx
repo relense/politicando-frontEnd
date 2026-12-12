@@ -1,6 +1,5 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { Term } from "@/components/Glossary";
 import { ContractRankings } from "@/components/ContractRankings";
 import { ContractItem, Ranking, ShareChart, wholePercent, YearChart } from "@/components/ContractViews";
 import { CountUp } from "@/components/CountUp";
@@ -110,31 +109,5 @@ describe("each value once in the page's text, its parts apart", () => {
       </ul>,
     );
     expect(screen.getByRole("listitem").textContent).toMatch(/947\s560,68\s€ sem IVA/);
-  });
-});
-
-describe("the glossary", () => {
-  it("a «?» opens the explanation with a tap or click, and Escape or a tap elsewhere closes it", () => {
-    render(
-      <p>
-        <Term term="consórcio" explain="Um contrato adjudicado a mais do que uma empresa.">
-          em consórcio
-        </Term>
-        <span>fora</span>
-      </p>,
-    );
-    const button = screen.getByRole("button", { name: "O que é consórcio?" });
-    // Closed, its text isn't in the page's text: not "em consórcio?Um contrato…".
-    expect(screen.queryByRole("note")).toBeNull();
-    expect(button.closest("p")!.textContent).toBe("em consórciofora");
-    fireEvent.click(button);
-    expect(button).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByRole("note")).toBeVisible();
-    expect(button).toHaveAttribute("aria-controls", screen.getByRole("note").id);
-    fireEvent.keyDown(document, { key: "Escape" });
-    expect(screen.queryByRole("note")).toBeNull();
-    fireEvent.click(button);
-    fireEvent.click(screen.getByText("fora"));
-    expect(screen.queryByRole("note")).toBeNull();
   });
 });

@@ -1,26 +1,43 @@
 "use client";
 
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { GLOSSARY, meaningIn, type GlossaryKey } from "@/lib/glossary";
+
+/** How long the pointer rests on a word before its meaning shows: long enough that passing over it opens nothing. */
+export const HOVER_DELAY_MS = 400;
 
 /**
- * A term with a "?" that explains it. A button, so it opens with a tap on a phone as well as a click or the keyboard;
- * the explanation shows under the term, in the flow of the page (no floating box to fall off a narrow screen), and
- * closes with the button again, Escape, or a tap anywhere else.
+ * A word with its meaning, for anyone to learn as they read. The word is underlined with dots; resting the pointer on it
+ * shows what it means, and a tap (on a phone), a click or the keyboard keeps it open until a second press, Escape or a
+ * tap elsewhere. The meaning floats under the word, moved left when it would cross the screen's edge.
+ *
+ * `id` takes the meaning from the site's glossary (`lib/glossary.ts`); `explain` gives one directly (the API's, for
+ * instance). With no meaning, it's just the word.
  */
-export function Term({ children, term, explain }: { children: ReactNode; term: string; explain: string }) {
-  const [open, setOpen] = useState(false);
-  const id = useId();
+export function Term({ children, id, explain }: { children: ReactNode; id?: GlossaryKey; explain?: string | null }) {
+  const meaning = explain ?? (id ? GLOSSARY[id] : null);
+  const [open, setOpen] = useState<"hover" | "pinned" | null>(null);
+  const [shift, setShift] = useState(0);
+  const tipId = useId();
   const box = useRef<HTMLSpanElement>(null);
+  const tip = useRef<HTMLSpanElement>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const cancel = () => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+  };
+  useEffect(() => cancel, []);
 
   useEffect(() => {
     if (!open) return;
     const away = (event: MouseEvent) => {
-      if (box.current && !box.current.contains(event.target as Node)) setOpen(false);
+      if (box.current && !box.current.contains(event.target as Node)) setOpen(null);
     };
     const escape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key === "Escape") setOpen(null);
     };
-    // On click, not pointerdown: closing first would move the page under the pointer and lose a click on another «?».
+    // On click, not pointerdown: closing first would move the page under the pointer and lose a click on another word.
     document.addEventListener("click", away);
     document.addEventListener("keydown", escape);
     return () => {
@@ -29,30 +46,57 @@ export function Term({ children, term, explain }: { children: ReactNode; term: s
     };
   }, [open]);
 
+  // Kept on the screen: a word near the right edge opens its meaning further left.
+  useLayoutEffect(() => {
+    if (!open || !tip.current) return setShift(0);
+    const over = tip.current.getBoundingClientRect().right - (document.documentElement.clientWidth - 8);
+    setShift(over > 0 ? over : 0);
+  }, [open]);
+
+  if (!meaning) return <>{children}</>;
+
   return (
-    <span ref={box}>
-      {children}
+    <span ref={box} className="relative inline">
       <button
         type="button"
-        aria-expanded={open}
-        aria-controls={open ? id : undefined}
-        aria-label={`O que é ${term}?`}
-        onClick={() => setOpen((value) => !value)}
-        className="ml-1 inline-flex size-6 items-center justify-center rounded-full border border-line align-middle font-mono text-[11px] font-bold normal-case tracking-normal text-muted hover:bg-surface hover:text-ink"
-        // The "?" drawn by CSS: the button's name is its aria-label, and the page's text doesn't read "Valor contratado?".
+        aria-expanded={open !== null}
+        aria-describedby={open ? tipId : undefined}
+        onPointerEnter={(event) => {
+          if (event.pointerType !== "mouse" || open) return;
+          cancel();
+          timer.current = setTimeout(() => setOpen("hover"), HOVER_DELAY_MS);
+        }}
+        onPointerLeave={(event) => {
+          if (event.pointerType !== "mouse") return;
+          cancel();
+          setOpen((now) => (now === "hover" ? null : now));
+        }}
+        onClick={() => {
+          cancel();
+          setOpen((now) => (now === "pinned" ? null : "pinned"));
+        }}
+        className="cursor-help text-left underline decoration-dotted decoration-from-font underline-offset-4 [color:inherit] [font:inherit] [letter-spacing:inherit] [text-transform:inherit]"
       >
-        <span aria-hidden="true" className="before:content-['?']" />
+        {children}
       </button>
       {/* In the page only while open, so its text isn't part of the page's text when closed. */}
       {open && (
         <span
-          id={id}
-          role="note"
-          className="mt-1 block max-w-xs rounded-lg border border-line bg-paper p-2 text-left font-sans text-xs font-normal normal-case leading-relaxed tracking-normal text-ink"
+          ref={tip}
+          id={tipId}
+          role="tooltip"
+          style={shift ? { transform: `translateX(-${shift}px)` } : undefined}
+          className="absolute left-0 top-full z-40 mt-1 block w-max max-w-[min(18rem,calc(100vw-1rem))] rounded-lg border border-line bg-paper p-2.5 text-left font-sans text-sm font-normal normal-case leading-snug tracking-normal text-ink shadow-lg"
         >
-          {explain}
+          {meaning}
         </span>
       )}
     </span>
   );
+}
+
+/** A phrase from the API ("Votação na generalidade"), dotted when the glossary explains the step it names. */
+export function Explained({ children }: { children: string }) {
+  const id = meaningIn(children);
+  return id ? <Term id={id}>{children}</Term> : <>{children}</>;
 }

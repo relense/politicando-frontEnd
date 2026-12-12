@@ -1,3 +1,4 @@
+import { Term } from "@/components/Glossary";
 import { getLegislatures, legislaturePath } from "@/lib/api/legislatures";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -335,7 +336,9 @@ export default async function ElectionPage(props: Props) {
                 <span aria-hidden="true" className="mt-2 block h-1.5 overflow-hidden rounded-full bg-surface">
                   <span className="block h-full rounded-full bg-ink" style={{ width: `${turnout.turnoutPct}%` }} />
                 </span>
-                <span className="mt-1.5 block">Abstenção {formatPercent(100 - turnout.turnoutPct)}</span>
+                <span className="mt-1.5 block">
+                  <Term id="abstenção eleitoral">Abstenção</Term> {formatPercent(100 - turnout.turnoutPct)}
+                </span>
                 {binding && <span className="block">Precisava de mais de 50% para ser vinculativo</span>}
                 {turnoutChange !== null && previousResult && (
                   <span className="block">
@@ -348,10 +351,10 @@ export default async function ElectionPage(props: Props) {
           <Fact label="Votantes" value={turnout.voters !== null ? formatNumber(turnout.voters) : null}>
             {turnout.registered !== null && <>de {formatNumber(turnout.registered)} inscritos</>}
           </Fact>
-          <Fact label="Votos em branco" value={turnout.blank !== null ? formatNumber(turnout.blank) : null}>
+          <Fact label={<Term id="brancos">Votos em branco</Term>} value={turnout.blank !== null ? formatNumber(turnout.blank) : null}>
             {share(turnout.blank) && <>{share(turnout.blank)} dos votantes</>}
           </Fact>
-          <Fact label="Votos nulos" value={turnout.null !== null ? formatNumber(turnout.null) : null}>
+          <Fact label={<Term id="nulos">Votos nulos</Term>} value={turnout.null !== null ? formatNumber(turnout.null) : null}>
             {share(turnout.null) && <>{share(turnout.null)} dos votantes</>}
           </Fact>
         </dl>
@@ -406,7 +409,18 @@ export default async function ElectionPage(props: Props) {
       </Section>
 
       {circles && (
-        <Section id="locais" title={tiles.some((tile) => tile.mandates) ? "Por círculo eleitoral" : "Por região"}>
+        <Section
+          id="locais"
+          title={
+            tiles.some((tile) => tile.mandates) ? (
+              <>
+                Por <Term id="círculo">círculo eleitoral</Term>
+              </>
+            ) : (
+              "Por região"
+            )
+          }
+        >
           <div className="mb-5 grid gap-3 sm:grid-cols-2">
             {[national, foreign].map((child) =>
               child ? (
@@ -492,7 +506,7 @@ export default async function ElectionPage(props: Props) {
   );
 }
 
-function Section({ id, title, note, children }: { id: string; title: string; note?: string; children: React.ReactNode }) {
+function Section({ id, title, note, children }: { id: string; title: React.ReactNode; note?: string; children: React.ReactNode }) {
   return (
     <section aria-labelledby={id} className="mb-12">
       <h2 id={id} className="mb-4 border-b-2 border-ink pb-2 font-mono text-sm font-bold uppercase tracking-widest">
@@ -504,7 +518,7 @@ function Section({ id, title, note, children }: { id: string; title: string; not
   );
 }
 
-function Fact({ label, value, children }: { label: string; value: string | null; children?: React.ReactNode }) {
+function Fact({ label, value, children }: { label: React.ReactNode; value: string | null; children?: React.ReactNode }) {
   if (!value) return null;
   return (
     <div className="rounded-2xl border border-line p-4">

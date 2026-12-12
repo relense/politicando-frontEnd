@@ -1,5 +1,6 @@
 "use client";
 
+import { Term } from "@/components/Glossary";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState } from "react";
@@ -522,7 +523,9 @@ export function PredictionsPage({ initial, threads = [] }: { initial: Prediction
             </li>
             <li>Ao prever, passas a seguir a discussão da votação.</li>
             <li>Podes mudar a previsão enquanto está aberta.</li>
-            <li>Conta a votação que vem, muitas vezes a da generalidade, não a final.</li>
+            <li>
+              Conta a votação que vem, muitas vezes a da <Term id="generalidade">generalidade</Term>, não a final.
+            </li>
             <li>Sem rankings nem pontos públicos.</li>
             <li>
               O que os outros previram só aparece depois de escolheres, e só a partir de {minimumOf(items[0]?.minForPercent ?? null)}{" "}

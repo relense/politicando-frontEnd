@@ -1,5 +1,6 @@
 "use client";
 
+import { Term } from "@/components/Glossary";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -52,7 +53,9 @@ export function ResultsTable({
             {withMandates && (
               <th scope="col" className="w-12 py-2 text-right font-normal sm:w-20">
                 <span className="sm:hidden">Mand.</span>
-                <span className="hidden sm:inline">Mandatos</span>
+                <span className="hidden sm:inline">
+                  <Term id="mandatos">Mandatos</Term>
+                </span>
               </th>
             )}
             <th scope="col" className="w-14 py-2 text-right font-normal sm:w-20">
@@ -137,7 +140,7 @@ export function ResultsTable({
           <span />
         )}
         <p className="font-mono text-[11px] text-muted">
-          Percentagens sobre os votos válidos (sem brancos nem nulos), como nos resultados oficiais.
+          Percentagens sobre os <Term id="votos válidos">votos válidos</Term> (sem brancos nem nulos), como nos resultados oficiais.
         </p>
       </div>
     </>

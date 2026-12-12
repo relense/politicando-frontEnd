@@ -5,12 +5,14 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { cache } from "react";
 import { proposedBy } from "@/components/InitiativeItem";
+import { Term } from "@/components/Glossary";
 import { RelativeTime } from "@/components/RelativeTime";
 import { ApiError } from "@/lib/api/client";
 import { getPresidency, type Presidency } from "@/lib/api/presidency";
 import { formatDate, formatLongDate, formatNumber } from "@/lib/format";
 import { headlineOf, initiativePath, presidencyLabel, toneColor, type StageTone } from "@/lib/initiatives";
 import { partyColor } from "@/lib/parliament";
+import type { GlossaryKey } from "@/lib/glossary";
 import { SITE_URL } from "@/lib/site";
 import type { Initiative } from "@/lib/types";
 
@@ -202,6 +204,7 @@ export default async function PresidentPage() {
           <DecisionGroup
             id="vetos"
             title="Vetos"
+            means="veto"
             count={legislation.vetoed}
             items={legislation.latestVetoes}
             empty="Ainda não vetou nenhuma lei."
@@ -210,6 +213,7 @@ export default async function PresidentPage() {
           <DecisionGroup
             id="promulgadas"
             title="Promulgadas recentemente"
+            means="promulgada"
             count={legislation.promulgated}
             items={legislation.latestPromulgated.slice(0, Math.max(3, legislation.latestVetoes.length + 1))}
             empty="Ainda não promulgou nenhuma lei."
@@ -400,15 +404,16 @@ function TermBar({ start, now }: { start: string; now: number }) {
  * counts decisions, never decrees.
  */
 function LawsSummary({ legislation, termStart }: { legislation: Presidency["legislation"]; termStart: string }) {
-  const parts: { key: string; value: number; label: string; tone: StageTone }[] = [
+  const parts: { key: string; value: number; label: string; tone: StageTone; means: GlossaryKey }[] = [
     {
       key: "promulgated",
       value: legislation.promulgated,
       label: legislation.promulgated === 1 ? "promulgada" : "promulgadas",
+      means: "promulgada",
       tone: "law",
     },
-    { key: "vetoed", value: legislation.vetoed, label: legislation.vetoed === 1 ? "veto" : "vetos", tone: "stopped" },
-    { key: "pending", value: legislation.pending, label: "à espera", tone: "president" },
+    { key: "vetoed", value: legislation.vetoed, label: legislation.vetoed === 1 ? "veto" : "vetos", tone: "stopped", means: "veto" },
+    { key: "pending", value: legislation.pending, label: "à espera", tone: "president", means: "à espera" },
   ];
   const total = parts.reduce((sum, part) => sum + part.value, 0);
   const decided = legislation.promulgated + legislation.vetoed;
@@ -445,7 +450,7 @@ function LawsSummary({ legislation, termStart }: { legislation: Presidency["legi
               }}
             >
               <dt className="font-mono text-xs font-bold" style={{ color: toneColor(part.tone) }}>
-                {part.label}
+                <Term id={part.means}>{part.label}</Term>
               </dt>
               <dd className="text-3xl font-bold tabular-nums">{formatNumber(part.value)}</dd>
             </div>
@@ -503,9 +508,9 @@ function PendingItem({ initiative, now }: { initiative: Initiative; now: number 
   const counting = days !== null && days <= DECISION_DAYS;
   const color = toneColor("president");
   const options = [
-    { label: "Promulga", tone: "law" as const, mark: "✓" },
-    { label: "Veta", tone: "stopped" as const, mark: "✕" },
-    { label: "Envia ao Tribunal Constitucional", tone: "submitted" as const, mark: "→" },
+    { label: "Promulga", tone: "law" as const, mark: "✓", means: "promulgada" as const },
+    { label: "Veta", tone: "stopped" as const, mark: "✕", means: "veto" as const },
+    { label: "Envia ao Tribunal Constitucional", tone: "submitted" as const, mark: "→", means: "Tribunal Constitucional" as const },
   ];
 
   return (
@@ -555,7 +560,7 @@ function PendingItem({ initiative, now }: { initiative: Initiative; now: number 
           {options.map((option) => (
             <li key={option.label} className="rounded-full px-2.5 py-1" style={tinted(option.tone)}>
               <span aria-hidden="true">{option.mark} </span>
-              {option.label}
+              <Term id={option.means}>{option.label}</Term>
             </li>
           ))}
         </ul>
@@ -601,9 +606,11 @@ function DecisionGroup({
   items,
   empty,
   more,
+  means,
 }: {
   id: string;
   title: string;
+  means: GlossaryKey;
   count: number;
   items: Initiative[];
   empty: string;
@@ -613,7 +620,7 @@ function DecisionGroup({
     <section aria-labelledby={id}>
       <div className="flex items-baseline justify-between border-b-2 border-ink pb-2">
         <h3 id={id} className="font-mono text-sm font-bold uppercase tracking-widest">
-          {title}
+          <Term id={means}>{title}</Term>
         </h3>
         <span className="font-mono text-sm font-bold" style={{ color: toneColor(DECISION_TONE[more.status]!) }}>
           {formatNumber(count)}
@@ -702,7 +709,15 @@ function AllTime({ allTime, termStart }: { allTime: NonNullable<Presidency["legi
       <span className="font-bold">{from}</span>
       {allTime.since && allTime.since < termStart ? ", contando com o Presidente anterior" : ""}: {formatNumber(allTime.promulgated)}{" "}
       promulgadas e {formatNumber(allTime.vetoed)} {allTime.vetoed === 1 ? "veto" : "vetos"}
-      {unconstitutional ? `, ${formatNumber(unconstitutional)} ${allTime.vetoed === 1 ? "por" : "deles por"} inconstitucionalidade` : ""}.
+      {unconstitutional ? (
+        <>
+          , {formatNumber(unconstitutional)} {allTime.vetoed === 1 ? "por" : "deles por"}{" "}
+          <Term id="veto por inconstitucionalidade">inconstitucionalidade</Term>
+        </>
+      ) : (
+        ""
+      )}
+      .
     </p>
   );
 }

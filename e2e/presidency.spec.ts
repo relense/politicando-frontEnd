@@ -157,3 +157,21 @@ test("initiatives: filter by the party that proposed them", async ({ page, isMob
   await page.getByRole("link", { name: /Partido: PS/ }).click();
   await expect(page).not.toHaveURL(/partido=/);
 });
+
+test("words of politics explain themselves: rest the pointer on one, or tap it on a phone", async ({ page, isMobile }) => {
+  await page.goto("/presidente");
+  const vetoes = page.getByRole("button", { name: "vetos", exact: true });
+  if (isMobile) await vetoes.tap();
+  else await vetoes.hover();
+  await expect(page.getByRole("tooltip")).toContainText("recusou assinar a lei");
+  await expect(vetoes).toHaveAttribute("aria-expanded", "true");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
+  // The one at the right edge stays on the screen.
+  const waiting = page.getByRole("button", { name: "à espera", exact: true });
+  await waiting.click();
+  const box = (await page.getByRole("tooltip").boundingBox())!;
+  expect(box.x + box.width).toBeLessThanOrEqual(await page.evaluate(() => document.documentElement.clientWidth));
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await noSeriousA11yIssues(page);
+});
