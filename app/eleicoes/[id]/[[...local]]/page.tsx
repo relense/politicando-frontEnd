@@ -228,6 +228,10 @@ export default async function ElectionPage(props: Props) {
           { name: "Eleições", path: "/eleicoes" },
           { name: `${typeLabel(election.type)} ${election.date.slice(0, 4)}`, path: electionPath(election.id, null, organParam) },
           ...trail.map((item) => ({ name: item.name, path: electionPath(election.id, item.key, organParam) })),
+          // The API's trail stops above this place: the page itself ends it.
+          ...(isTop || trail.at(-1)?.key === place.key
+            ? []
+            : [{ name: place.name, path: electionPath(election.id, place.key, organParam) }]),
         ]}
       />
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
