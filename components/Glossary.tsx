@@ -56,21 +56,25 @@ export function Term({ children, id, explain }: { children: ReactNode; id?: Glos
   if (!meaning) return <>{children}</>;
 
   return (
-    <span ref={box} className="relative inline">
+    <span
+      ref={box}
+      className="relative inline"
+      // On the word and its meaning together, so the pointer can move onto the meaning to read it (WCAG 1.4.13).
+      onPointerEnter={(event) => {
+        if (event.pointerType !== "mouse" || open) return;
+        cancel();
+        timer.current = setTimeout(() => setOpen("hover"), HOVER_DELAY_MS);
+      }}
+      onPointerLeave={(event) => {
+        if (event.pointerType !== "mouse") return;
+        cancel();
+        setOpen((now) => (now === "hover" ? null : now));
+      }}
+    >
       <button
         type="button"
         aria-expanded={open !== null}
         aria-describedby={open ? tipId : undefined}
-        onPointerEnter={(event) => {
-          if (event.pointerType !== "mouse" || open) return;
-          cancel();
-          timer.current = setTimeout(() => setOpen("hover"), HOVER_DELAY_MS);
-        }}
-        onPointerLeave={(event) => {
-          if (event.pointerType !== "mouse") return;
-          cancel();
-          setOpen((now) => (now === "hover" ? null : now));
-        }}
         onClick={() => {
           cancel();
           setOpen((now) => (now === "pinned" ? null : "pinned"));
@@ -79,16 +83,21 @@ export function Term({ children, id, explain }: { children: ReactNode; id?: Glos
       >
         {children}
       </button>
-      {/* In the page only while open, so its text isn't part of the page's text when closed. */}
+      {/* In the page only while open, so its text isn't part of the page's text when closed. The top padding bridges
+          the gap, so the pointer doesn't leave on its way down to the meaning. */}
       {open && (
         <span
           ref={tip}
-          id={tipId}
-          role="tooltip"
           style={shift ? { transform: `translateX(-${shift}px)` } : undefined}
-          className="absolute left-0 top-full z-40 mt-1 block w-max max-w-[min(18rem,calc(100vw-1rem))] rounded-lg border border-line bg-paper p-2.5 text-left font-sans text-sm font-normal normal-case leading-snug tracking-normal text-ink shadow-lg"
+          className="absolute left-0 top-full z-40 block w-max max-w-[min(18rem,calc(100vw-1rem))] pt-1"
         >
-          {meaning}
+          <span
+            id={tipId}
+            role="tooltip"
+            className="block rounded-lg border border-line bg-paper p-2.5 text-left font-sans text-sm font-normal normal-case leading-snug tracking-normal text-ink shadow-lg"
+          >
+            {meaning}
+          </span>
         </span>
       )}
     </span>

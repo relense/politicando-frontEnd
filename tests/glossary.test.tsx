@@ -26,22 +26,33 @@ describe("a word with its meaning (Term)", () => {
   it("shows the meaning after the pointer rests on it for a moment, and hides it when the pointer leaves", () => {
     page(<Term id="veto">vetos</Term>);
     const word = screen.getByRole("button", { name: "vetos" });
-    fireEvent.pointerEnter(word, { pointerType: "mouse" });
+    fireEvent.pointerEnter(word.parentElement!, { pointerType: "mouse" });
     act(() => vi.advanceTimersByTime(200));
     expect(screen.queryByRole("tooltip")).toBeNull();
     act(() => vi.advanceTimersByTime(300));
     expect(screen.getByRole("tooltip")).toHaveTextContent(GLOSSARY.veto);
     expect(word).toHaveAttribute("aria-describedby", screen.getByRole("tooltip").id);
-    fireEvent.pointerLeave(word, { pointerType: "mouse" });
+    fireEvent.pointerLeave(word.parentElement!, { pointerType: "mouse" });
     expect(screen.queryByRole("tooltip")).toBeNull();
+  });
+
+  it("the pointer can move onto the meaning to read it: it stays open while over the word or its meaning", () => {
+    page(<Term id="veto">vetos</Term>);
+    const word = screen.getByRole("button", { name: "vetos" });
+    fireEvent.pointerEnter(word.parentElement!, { pointerType: "mouse" });
+    act(() => vi.advanceTimersByTime(500));
+    // Moving from the word to its meaning stays inside the same box: no leave.
+    fireEvent.pointerOver(screen.getByRole("tooltip"), { pointerType: "mouse" });
+    expect(screen.getByRole("tooltip")).toBeInTheDocument();
+    expect(word.parentElement!.contains(screen.getByRole("tooltip"))).toBe(true);
   });
 
   it("a pointer that passes by without resting opens nothing", () => {
     page(<Term id="veto">vetos</Term>);
     const word = screen.getByRole("button", { name: "vetos" });
-    fireEvent.pointerEnter(word, { pointerType: "mouse" });
+    fireEvent.pointerEnter(word.parentElement!, { pointerType: "mouse" });
     act(() => vi.advanceTimersByTime(100));
-    fireEvent.pointerLeave(word, { pointerType: "mouse" });
+    fireEvent.pointerLeave(word.parentElement!, { pointerType: "mouse" });
     act(() => vi.advanceTimersByTime(1000));
     expect(screen.queryByRole("tooltip")).toBeNull();
   });
@@ -52,7 +63,7 @@ describe("a word with its meaning (Term)", () => {
     fireEvent.click(word);
     expect(word).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByRole("tooltip")).toHaveTextContent(GLOSSARY.promulgada);
-    fireEvent.pointerLeave(word, { pointerType: "mouse" });
+    fireEvent.pointerLeave(word.parentElement!, { pointerType: "mouse" });
     expect(screen.getByRole("tooltip")).toBeInTheDocument();
     fireEvent.click(word);
     expect(screen.queryByRole("tooltip")).toBeNull();
@@ -67,17 +78,17 @@ describe("a word with its meaning (Term)", () => {
   it("a click while the hover has it open keeps it open, rather than closing it", () => {
     page(<Term id="veto">vetos</Term>);
     const word = screen.getByRole("button", { name: "vetos" });
-    fireEvent.pointerEnter(word, { pointerType: "mouse" });
+    fireEvent.pointerEnter(word.parentElement!, { pointerType: "mouse" });
     act(() => vi.advanceTimersByTime(500));
     fireEvent.click(word);
-    fireEvent.pointerLeave(word, { pointerType: "mouse" });
+    fireEvent.pointerLeave(word.parentElement!, { pointerType: "mouse" });
     expect(screen.getByRole("tooltip")).toBeInTheDocument();
   });
 
   it("a touch doesn't count as resting: only the tap opens it", () => {
     page(<Term id="veto">vetos</Term>);
     const word = screen.getByRole("button", { name: "vetos" });
-    fireEvent.pointerEnter(word, { pointerType: "touch" });
+    fireEvent.pointerEnter(word.parentElement!, { pointerType: "touch" });
     act(() => vi.advanceTimersByTime(1000));
     expect(screen.queryByRole("tooltip")).toBeNull();
   });
