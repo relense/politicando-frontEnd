@@ -60,7 +60,9 @@ describe("ParliamentView", () => {
     renderView();
     expect(seats()).toHaveLength(230);
     expect(screen.getByText("Carrega num lugar")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "maioria absoluta" }).parentElement!.parentElement!.textContent).toMatch(/maioria absoluta: 116/);
+    expect(screen.getByRole("button", { name: "maioria absoluta" }).parentElement!.parentElement!.textContent).toMatch(
+      /maioria absoluta: 116/,
+    );
   });
 
   it("opens the deputy in a seat, then their bench, then another deputy", async () => {
