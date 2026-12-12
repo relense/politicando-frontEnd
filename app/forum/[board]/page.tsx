@@ -18,6 +18,7 @@ import {
   type ThreadSort,
 } from "@/lib/api/forums";
 import { partyPath } from "@/lib/parties";
+import { BreadcrumbLd } from "@/components/BreadcrumbLd";
 
 const PAGE_SIZE = 25;
 
@@ -108,6 +109,12 @@ export default async function BoardPage({ params, searchParams }: Props) {
   return (
     <div data-wide className="grid gap-10 xl:grid-cols-[minmax(0,1fr)_24rem]">
       <div className="min-w-0">
+        <BreadcrumbLd
+          items={[
+            { name: "Fórum", path: "/forum" },
+            { name: board.acronym ?? board.name, path: pathOf(board.board, SORTS[0]!.param, 1) },
+          ]}
+        />
         <nav aria-label="Caminho" className="mb-4 font-mono text-sm">
           <Link href="/forum" className="text-link underline">
             Fórum

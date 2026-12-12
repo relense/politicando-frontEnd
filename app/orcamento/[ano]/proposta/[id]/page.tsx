@@ -13,6 +13,8 @@ import { authorsPhrase, partyFull, resultsAwaited, tidyStatus, votedLine } from 
 import { getBudgetProposal, getBudgets } from "@/lib/api/budget";
 import { formatDate, lisbonDay } from "@/lib/format";
 import { partyColor } from "@/lib/parliament";
+import { BreadcrumbLd } from "@/components/BreadcrumbLd";
+import { currentBudget } from "@/lib/budgetPages";
 
 type Props = { params: Promise<{ ano: string; id: string }> };
 
@@ -65,6 +67,16 @@ export default async function BudgetProposalPage({ params }: Props) {
   ];
   return (
     <article data-wide className="max-w-3xl">
+      <BreadcrumbLd
+        items={[
+          { name: "Orçamento do Estado", path: "/orcamento" },
+          // The current year's page is /orcamento itself.
+          ...(currentBudget(budgets?.items ?? [])?.year === proposal.year
+            ? []
+            : [{ name: `Orçamento do Estado ${proposal.year}`, path: `/orcamento/${proposal.year}` }]),
+          { name: proposal.title, path: `/orcamento/${proposal.year}/proposta/${proposal.id}` },
+        ]}
+      />
       <Link href={`/orcamento/${proposal.year}`} className="font-mono text-xs uppercase tracking-widest text-muted hover:underline">
         <span aria-hidden="true">← </span>Orçamento do Estado {proposal.year}
       </Link>

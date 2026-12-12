@@ -16,6 +16,7 @@ import {
 } from "@/lib/api/contracts";
 import { cpvCategory } from "@/lib/cpvCategories";
 import { formatLongDate, formatNumber } from "@/lib/format";
+import { BreadcrumbLd } from "@/components/BreadcrumbLd";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -76,6 +77,12 @@ export default async function ContractPage({ params }: Props) {
 
   return (
     <article className="pb-4" data-wide>
+      <BreadcrumbLd
+        items={[
+          { name: "Contratos públicos", path: "/contratos" },
+          { name: contract.object, path: `/contratos/${contract.id}` },
+        ]}
+      />
       <Link href="/contratos" className="mb-6 inline-block font-mono text-sm text-muted hover:text-ink hover:underline">
         ← Contratos públicos
       </Link>
