@@ -72,6 +72,10 @@
     "#server-headers": {
       "react-server": "./lib/api/serverHeaders.ts",
       "default": "./lib/api/serverHeaders.browser.ts"
+    },
+    "#decode-entities": {
+      "browser": "./lib/decodeEntities.browser.ts",
+      "default": "./lib/decodeEntities.ts"
     }
   }
 }

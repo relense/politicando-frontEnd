@@ -142,7 +142,6 @@ export const interestsSchema = z.object({
   ),
 });
 
-export type ApiCasePage = z.input<typeof casePageSchema>;
 export type ApiCaseDetail = z.input<typeof caseDetailSchema>;
 export type ApiGlossary = z.input<typeof glossarySchema>;
 export type ApiInterests = z.input<typeof interestsSchema>;

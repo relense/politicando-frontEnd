@@ -1,6 +1,7 @@
 import { http, HttpResponse } from "msw";
 import type { ApiPartyVoteSummaryInput } from "@/lib/api/partyVotes";
 import { initiatives, parliament } from "./parliamentFixtures";
+import { SYNCED_AT } from "./syncedAt";
 
 const API = "*/api/v2";
 
@@ -15,7 +16,26 @@ function summary(slug: string): ApiPartyVoteSummaryInput | null {
     summary: { total: 1500, favor, against: 300 + index * 20, abstention: 1500 - favor - 300 - index * 20, absent: 0, split: 12 },
     agreement: groups
       .filter((group) => group.party.slug !== slug)
-      .map((group, at) => ({ party: { slug: group.party.slug, acronym: group.party.acronym }, compared: 1400, same: 0, pct: 75 - at * 6 })),
+      .map((group, at) => {
+        // same = both for + both against + both abstaining, and pct = same / compared.
+        const same = Math.round((1400 * (75 - at * 6)) / 100);
+        const bothAbstained = Math.round(same * 0.2);
+        const bothAgainst = Math.round(same * 0.15);
+        return {
+          party: { slug: group.party.slug, acronym: group.party.acronym },
+          compared: 1400,
+          same,
+          bothFavor: same - bothAbstained - bothAgainst,
+          bothAgainst,
+          bothAbstained,
+          from: "2025-06-10",
+          to: "2026-12-05",
+          pct: 75 - at * 6,
+        };
+      }),
+    agreementDefinition:
+      "Duas bancadas concordam numa votação quando tomam a mesma posição: ambas a favor, ambas contra ou ambas a abster-se. Ficam de fora as votações por unanimidade e aquelas em que a posição de uma delas não é conhecida.",
+    asOf: SYNCED_AT,
     items: [],
     total: 1500,
   };

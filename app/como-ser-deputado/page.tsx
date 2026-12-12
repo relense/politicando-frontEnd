@@ -4,21 +4,13 @@ import Link from "next/link";
 import { connection } from "next/server";
 import type { ReactNode } from "react";
 import { CandidateLists, DhondtTable, FeaturedPaths, Replacements, SeatsByCircle } from "@/components/BecomeDeputy";
-import {
-  getBecomeDeputy,
-  getCandidates,
-  getDhondt,
-  getFeaturedPeople,
-  type Candidates,
-  type Dhondt,
-  type Explainer,
-  type FeaturedPerson,
-} from "@/lib/api/becomeDeputy";
+import { getBecomeDeputy, getCandidates, getDhondt, type Candidates, type Dhondt, type Explainer } from "@/lib/api/becomeDeputy";
+import { getFeaturedPeople, type FeaturedPerson } from "@/lib/api/people";
 import { ApiError, getParties } from "@/lib/api/client";
 import { formatLongDate } from "@/lib/format";
 import type { Party } from "@/lib/types";
 import { FEATURES } from "@/lib/features";
-import { permanentRedirect } from "next/navigation";
+import { redirect } from "next/navigation";
 
 export const metadata: Metadata = {
   title: "Como se chega a deputado",
@@ -45,7 +37,8 @@ async function loadExplainer(): Promise<Explainer | null> {
 }
 
 export default async function BecomeDeputyPage({ searchParams }: Props) {
-  if (!FEATURES.becomeDeputyPage) permanentRedirect("/editorial/como-se-chega-a-deputado");
+  // Temporary (307): browsers keep a permanent one for good, and the page can be turned back on.
+  if (!FEATURES.becomeDeputyPage) redirect("/editorial/como-se-chega-a-deputado");
   await connection();
   const [{ circulo }, explainer, parties, featured] = await Promise.all([
     searchParams,

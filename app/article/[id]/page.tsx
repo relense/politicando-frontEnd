@@ -121,13 +121,16 @@ export default async function ArticlePage({ params }: Props) {
   await connection();
   const article = await loadArticle((await params).id);
   // One outlet's version of a story: the others, the story's debate and its Importa (FEATURES.stories).
+  // The boxes beside it don't depend on the story: they load while it does.
+  const side = Promise.all([loadMore(article), loadContext(article)]);
+  // Awaited below; this only keeps Node from reporting a failure before then.
+  side.catch(() => {});
   const story = FEATURES.stories && article.storyId ? await getStory(article.storyId).catch(() => null) : null;
   const target = story ? `/stories/${story.id}` : articleComments(article.id);
-  const [comments, more, context] = await Promise.all([
+  const [comments, [more, context]] = await Promise.all([
     // Comments are live: if they fail, the article still shows, without its comments (as on the blog).
     getComments(target).catch(() => null),
-    loadMore(article),
-    loadContext(article),
+    side,
   ]);
 
   const jsonLd = {

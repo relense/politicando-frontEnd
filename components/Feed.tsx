@@ -5,7 +5,7 @@ import { Fragment, type ReactNode } from "react";
 import { FEED_PAGE_SIZE } from "@/lib/api/client";
 import { loadFeed } from "@/lib/api/feed";
 import { NEWEST, orderKey, whyShown, type FeedOrder } from "@/lib/feedFilter";
-import { isMuted, updateReaderPrefs, useReaderPrefs } from "@/lib/readerPrefs";
+import { isMuted, useReaderPrefs } from "@/lib/readerPrefs";
 import { undoable } from "./ArticleMenu";
 import { formatDayHeading, lisbonDay } from "@/lib/format";
 import { useNow } from "@/lib/useNow";
@@ -147,11 +147,9 @@ export function Feed({ initialPage, partySlug, q = "", source = "", order = NEWE
                       <button
                         type="button"
                         className="shrink-0 rounded-full bg-line/70 px-4 py-2 font-mono text-sm font-bold hover:bg-line"
-                        onClick={() => {
-                          const { before } = undoable.get(entry.undo)!;
-                          undoable.delete(entry.undo);
-                          updateReaderPrefs(() => before);
-                        }}
+                        // Where the card's menu was: the keyboard stays here, one Enter from undoing.
+                        autoFocus
+                        onClick={() => undoable.get(entry.undo)?.undo()}
                       >
                         Desfazer
                       </button>

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ApiError, cached, daily, hourly, request, searchOf } from "./client";
+import { ApiError, cached, daily, fiveMinutes, hourly, request, searchOf } from "./client";
 import { formatNumber, formatPercent } from "@/lib/format";
 import { safeHttpUrl } from "./mappers";
 import { displayName, isPersonNif, tidyName } from "@/lib/partyNames";
@@ -316,18 +316,43 @@ function similarRanking(contract: ContractSummary) {
  * same full CPV, then its 5-digit category, then its division, until 5 are of a similar value. Never itself, at most 2
  * from the same buyer. When none is of a similar value, the nearest ones, and the page says so. A contract without a
  * price, or an API that doesn't sort by closeness yet (400), gets the newest with the same code ranked here instead.
- * Kept a day like the contract page.
+ * Kept a day like the contract page. Null when the API is busy or failing (after one more try): unknown, not «none»,
+ * and the page is then kept 5 minutes, not a day.
  */
-export async function getSimilarContracts(contract: ContractSummary): Promise<SimilarContracts> {
+export async function getSimilarContracts(contract: ContractSummary): Promise<SimilarContracts | null> {
   if (!contract.cpv) return { items: [], scope: "code", value: contract.price === null ? "unknown" : "similar" };
   const since = new Date();
   since.setFullYear(since.getFullYear() - 3);
   const from = since.toISOString().slice(0, 10);
-  if (contract.price !== null && contract.price > 0) {
-    const nearest = await closestFromApi(contract, contract.cpv.code, contract.price, from);
-    if (nearest) return nearest;
+  try {
+    const nearest =
+      contract.price !== null && contract.price > 0 ? await closestFromApi(contract, contract.cpv.code, contract.price, from) : null;
+    return nearest ?? (await similarFromNewest(contract, contract.cpv.code, from));
+  } catch (error) {
+    if (unavailable(error)) return null;
+    throw error;
   }
-  return similarFromNewest(contract, contract.cpv.code, from);
+}
+
+/** Wait this long before asking again: the API answers 503 busy at once when its sort=closest queue is full. */
+export const RETRY_AFTER_MS = 1000;
+
+/** Not a refusal of the query (4xx) but the API busy, failing or down: worth one more try, and never a sign of «none». */
+const unavailable = (error: unknown) => error instanceof ApiError && (error.status === null || error.status >= 500);
+
+/**
+ * A similar-contracts query, asked once more a second later when the API is busy or failing. The second try is kept
+ * 5 minutes: a page is kept no longer than its quickest request, so a page drawn under load is drawn again soon.
+ */
+async function askSimilar(path: string): Promise<ContractSummary[]> {
+  const ask = (init: typeof daily) => request(path, pageSchema, init).then((page) => page.items.map(mapContractSummary));
+  try {
+    return await ask(daily);
+  } catch (error) {
+    if (!unavailable(error)) throw error;
+    await new Promise((resolve) => setTimeout(resolve, RETRY_AFTER_MS));
+    return ask(fiveMinutes);
+  }
 }
 
 async function closestFromApi(contract: ContractSummary, code: string, price: number, from: string): Promise<SimilarContracts | null> {
@@ -340,13 +365,14 @@ async function closestFromApi(contract: ContractSummary, code: string, price: nu
   const scopeOf = new Map<string, SimilarContracts["scope"]>();
   const candidates: ContractSummary[] = [];
   for (const [scope, cpv] of scopes) {
+    // One scope at a time, and only while too few are found: each is a heavy query for the API.
     let items: ContractSummary[];
     try {
-      const page = await request(`/contracts${searchOf({ cpv, sort: "closest", price, from, limit: CLOSEST_LIMIT })}`, pageSchema, daily);
-      items = page.items.map(mapContractSummary);
+      items = await askSimilar(`/contracts${searchOf({ cpv, sort: "closest", price, from, limit: CLOSEST_LIMIT })}`);
     } catch (error) {
       // An API without `sort=closest` (or a 5-digit cpv) yet: the page ranks the newest itself.
       if (error instanceof ApiError && error.status === 400) return scope === "code" ? null : finish();
+      if (unavailable(error)) throw error;
       items = [];
     }
     for (const item of items) {
@@ -374,10 +400,14 @@ async function closestFromApi(contract: ContractSummary, code: string, price: nu
 async function similarFromNewest(contract: ContractSummary, code: string, from: string): Promise<SimilarContracts> {
   const { similar, pick } = similarRanking(contract);
   const price = contract.price;
+  // Busy or failing throws (unknown); a refused query is none.
   const ask = (cpv: string) =>
-    request(`/contracts${searchOf({ cpv, from, limit: 50 })}`, pageSchema, daily)
-      .then((page) => page.items.map(mapContractSummary).filter((item) => item.id !== contract.id))
-      .catch(() => [] as ContractSummary[]);
+    askSimilar(`/contracts${searchOf({ cpv, from, limit: 50 })}`)
+      .then((items) => items.filter((item) => item.id !== contract.id))
+      .catch((error: unknown) => {
+        if (unavailable(error)) throw error;
+        return [] as ContractSummary[];
+      });
   const byCode = await ask(code);
   const fromCode = new Set(byCode.map((item) => item.id));
   const candidates =

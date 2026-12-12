@@ -23,7 +23,7 @@ export function SaveButton({
   return (
     <button
       type="button"
-      aria-pressed={on}
+      // The words say the state («Guardar» / «Guardada»): no aria-pressed too, or it's announced twice.
       onClick={(event) => {
         if (gate("save", event.currentTarget)) return;
         updateReaderPrefs((current) => ({ ...current, saved: toggleIn(current.saved, articleId) }));

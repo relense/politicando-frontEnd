@@ -16,5 +16,7 @@ export async function GET(request: Request): Promise<Response> {
     result.state === "done"
       ? { ...result, groups: result.groups.map((group) => ({ key: group.key, label: group.label, hits: group.hits, more: group.more })) }
       : result;
-  return Response.json(body, { headers: { "Cache-Control": "public, max-age=60, s-maxage=60" } });
+  // A failed search is never kept: the next try should reach the API again.
+  const cacheControl = result.state === "error" ? "no-store" : "public, max-age=60, s-maxage=60";
+  return Response.json(body, { headers: { "Cache-Control": cacheControl } });
 }

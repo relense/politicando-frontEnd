@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { formatDate } from "@/lib/format";
 import { headlineOf, initiativePath } from "@/lib/initiatives";
-import { ageOn, partyColor, STATUS_LABELS } from "@/lib/parliament";
+import { ageOn, headlineMentionsFirst, partyColor, STATUS_LABELS } from "@/lib/parliament";
 import { photoSource } from "@/lib/photos";
 import type { DeputyDetail, DeputySummary } from "@/lib/types";
 
@@ -108,7 +108,8 @@ export function DeputyInitiatives({ detail, limit }: { detail: DeputyDetail; lim
 }
 
 export function DeputyArticles({ detail, limit }: { detail: DeputyDetail; limit?: number }) {
-  const items = limit ? detail.articles.slice(0, limit) : detail.articles;
+  const ordered = headlineMentionsFirst(detail.articles, detail.id);
+  const items = limit ? ordered.slice(0, limit) : ordered;
   if (items.length === 0) return <p className="text-sm text-muted">Sem notícias recentes que o mencionem.</p>;
   return (
     <ul className="divide-y divide-line">

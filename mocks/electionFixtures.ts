@@ -1,4 +1,5 @@
 import type { ApiElectionResultInput, ApiElectionsInput } from "@/lib/api/schemas";
+import { SYNCED_AT } from "./syncedAt";
 
 /**
  * Fictional results for the mock API: made-up numbers on a small, real-shaped tree of places (country, the
@@ -204,6 +205,7 @@ const summary = (election: (typeof ELECTIONS)[number]) => ({
   organs: [...election.organs],
   sourceUrl: "https://www.eleicoes.mai.gov.pt/",
   deepestLevel: "deepestLevel" in election ? election.deepestLevel : null,
+  questions: null,
 });
 
 function turnout(votes: number[], withMandates: number | null) {
@@ -271,17 +273,255 @@ const UPCOMING = [
   },
 ];
 
+/**
+ * The archive (docs/elections-api.md, «The archive»): regionais, with their totals in the region, and referendums,
+ * whose lists are the answers. Made-up figures; the questions are fictional too.
+ */
+type ArchivePlace = { key: string; name: string; level: Level; dicofre: string | null; votes: number[]; seats: number | null };
+type ArchiveElection = {
+  id: string;
+  type: "regionais" | "referendo";
+  name: string;
+  date: string;
+  organs: string[];
+  deepestLevel: "country" | "municipality";
+  questions: Record<string, string> | null;
+  /** Share of the registered who voted. */
+  turnout: number;
+  /** The lists, in the order of `votes`. */
+  lists: { list: string; name: string; partySlugs: string[] }[];
+  top: ArchivePlace;
+  breadcrumb: { key: string; name: string; level: Level; dicofre: string | null }[];
+  children: ArchivePlace[];
+};
+
+const REGIONAL_LISTS = LISTS.slice(0, 4).map(({ list, name, partySlugs }) => ({ list, name, partySlugs }));
+const ANSWERS = [
+  { list: "Sim", name: "Sim", partySlugs: [] },
+  { list: "Não", name: "Não", partySlugs: [] },
+];
+const NATIONAL = { key: "LOCAL-500000", name: "Território nacional", level: "national" as const, dicofre: null };
+const MADEIRA = { key: "LOCAL-300000", name: "Madeira", level: "district" as const, dicofre: "30" };
+const madeiraMunicipalities: ArchivePlace[] = [
+  { key: "LOCAL-310300", name: "Funchal", level: "municipality", dicofre: "3103", votes: [38000, 21000, 900, 400], seats: 25 },
+  { key: "LOCAL-311000", name: "Santa Cruz", level: "municipality", dicofre: "3110", votes: [9000, 5200, 300, 150], seats: 6 },
+  { key: "LOCAL-310100", name: "Calheta", level: "municipality", dicofre: "3101", votes: [5200, 2100, 90, 40], seats: 4 },
+];
+const sum = (rows: number[][]) => rows.reduce((total, row) => total.map((value, index) => value + row[index]!));
+const region = (top: typeof MADEIRA, votes: number[], seats: number): ArchivePlace => ({ ...top, votes, seats });
+const country = (votes: number[]): ArchivePlace => ({
+  key: "GLOBAL-990000",
+  name: "Total",
+  level: "global",
+  dicofre: null,
+  votes,
+  seats: null,
+});
+
+const ARCHIVE: ArchiveElection[] = [
+  {
+    id: "regionais-madeira-2000",
+    type: "regionais",
+    name: "Regionais da Madeira 2000",
+    date: "2000-10-15",
+    organs: ["ALRAM"],
+    deepestLevel: "municipality",
+    questions: null,
+    turnout: 0.62,
+    lists: REGIONAL_LISTS,
+    top: region(MADEIRA, sum(madeiraMunicipalities.map((place) => place.votes)), 61),
+    breadcrumb: [NATIONAL],
+    children: madeiraMunicipalities,
+  },
+  {
+    id: "regionais-madeira-2023",
+    type: "regionais",
+    name: "Regionais da Madeira 2023",
+    date: "2023-09-24",
+    organs: ["ALRAM"],
+    deepestLevel: "country",
+    questions: null,
+    turnout: 0.53,
+    lists: REGIONAL_LISTS,
+    top: region(MADEIRA, [58000, 30000, 12000, 3500], 47),
+    breadcrumb: [NATIONAL],
+    children: [],
+  },
+  {
+    id: "regionais-acores-2020",
+    type: "regionais",
+    name: "Regionais dos Açores 2020",
+    date: "2020-10-25",
+    organs: ["ALRAA"],
+    deepestLevel: "country",
+    questions: null,
+    turnout: 0.45,
+    lists: REGIONAL_LISTS,
+    top: region({ key: "LOCAL-400000", name: "Açores", level: "district", dicofre: "40" }, [35000, 40000, 5000, 2000], 57),
+    breadcrumb: [NATIONAL],
+    children: [],
+  },
+  {
+    id: "regionais-acores-2024",
+    type: "regionais",
+    name: "Regionais dos Açores 2024",
+    date: "2024-02-04",
+    organs: ["ALRAA"],
+    deepestLevel: "country",
+    questions: null,
+    turnout: 0.5,
+    lists: REGIONAL_LISTS,
+    top: region({ key: "LOCAL-400000", name: "Açores", level: "district", dicofre: "40" }, [46000, 37000, 10000, 2400], 57),
+    breadcrumb: [NATIONAL],
+    children: [],
+  },
+  {
+    id: "referendo-2007-ivg",
+    type: "referendo",
+    name: "Referendo sobre a pergunta fictícia 2007",
+    date: "2007-02-11",
+    organs: ["RN"],
+    deepestLevel: "country",
+    questions: { RN: "Concorda com a pergunta fictícia sobre o tema A?" },
+    turnout: 0.436,
+    lists: ANSWERS,
+    top: country([2200000, 1500000]),
+    breadcrumb: [],
+    children: [],
+  },
+  {
+    id: "referendo-1998-regionalizacao",
+    type: "referendo",
+    name: "Referendo sobre a pergunta fictícia 1998 (B)",
+    date: "1998-11-08",
+    organs: ["RN", "RN2"],
+    deepestLevel: "country",
+    questions: {
+      RN: "Concorda com a pergunta fictícia sobre o tema B?",
+      RN2: "Concorda com a pergunta fictícia sobre a sua região?",
+    },
+    turnout: 0.48,
+    lists: ANSWERS,
+    top: country([1200000, 2400000]),
+    breadcrumb: [],
+    children: [],
+  },
+  {
+    id: "referendo-1998-ivg",
+    type: "referendo",
+    name: "Referendo sobre a pergunta fictícia 1998 (A)",
+    date: "1998-06-28",
+    organs: ["RN"],
+    deepestLevel: "country",
+    questions: { RN: "Concorda com a pergunta fictícia sobre o tema A?" },
+    turnout: 0.32,
+    lists: ANSWERS,
+    top: country([1350000, 1360000]),
+    breadcrumb: [],
+    children: [],
+  },
+];
+
+const archiveSummary = (election: ArchiveElection) => ({
+  id: election.id,
+  type: election.type,
+  name: election.name,
+  date: election.date,
+  organs: election.organs,
+  sourceUrl: "https://www.cne.pt/sites/default/files/dl/mapa-oficial-ficticio.pdf",
+  deepestLevel: election.deepestLevel,
+  questions: election.questions,
+});
+
+function archiveTurnout(election: ArchiveElection, place: ArchivePlace) {
+  const valid = place.votes.reduce((a, b) => a + b, 0);
+  const blank = Math.round(valid * 0.01);
+  const nulls = Math.round(valid * 0.015);
+  const voters = valid + blank + nulls;
+  const registered = Math.round(voters / election.turnout);
+  return { registered, voters, turnoutPct: pct(voters, registered), blank, null: nulls, totalMandates: place.seats };
+}
+
+function archiveLists(election: ArchiveElection, place: ArchivePlace) {
+  const valid = place.votes.reduce((a, b) => a + b, 0);
+  const won = place.seats ? mandates(place.votes, place.seats) : null;
+  return election.lists
+    .map((item, index) => ({
+      ...item,
+      coalition: false,
+      citizens: false,
+      votes: place.votes[index]!,
+      pct: pct(place.votes[index]!, Math.round(valid * 1.025)),
+      validPct: pct(place.votes[index]!, valid),
+      mandates: won ? won[index]! : null,
+      presidents: null,
+    }))
+    .sort((a, b) => b.votes - a.votes);
+}
+
+/** The second question of 1998 was asked only on the mainland: fewer voters, another split. */
+const secondQuestion = (place: ArchivePlace): ArchivePlace => ({
+  ...place,
+  votes: place.votes.map((value, index) => Math.round(value * (index === 0 ? 0.8 : 0.9))),
+});
+
+function archiveResult(election: ArchiveElection, key: string | null, organ: string | null): ElectionLookup {
+  const body = organ ?? election.organs[0]!;
+  if (!election.organs.includes(body)) return { status: 400, code: "bad_request" };
+  const child = key && key !== election.top.key ? election.children.find((item) => item.key === key) : undefined;
+  if (key && key !== election.top.key && !child) return { status: 404, code: "not_found" };
+  const place = body === "RN2" ? secondQuestion(child ?? election.top) : (child ?? election.top);
+  const plain = ({ key, name, level, dicofre }: ArchivePlace | (typeof election.breadcrumb)[number]) => ({ key, name, level, dicofre });
+  return {
+    status: 200,
+    body: {
+      election: archiveSummary(election),
+      organ: body,
+      place: plain(place),
+      breadcrumb: child ? [...election.breadcrumb, plain(election.top)] : election.breadcrumb,
+      turnout: archiveTurnout(election, place),
+      lists: archiveLists(election, place),
+      children: child
+        ? []
+        : election.children.map((item) => {
+            const ranked = archiveLists(election, item);
+            return {
+              ...plain(item),
+              turnoutPct: archiveTurnout(election, item).turnoutPct,
+              winner: { list: ranked[0]!.list, partySlugs: ranked[0]!.partySlugs, votes: ranked[0]!.votes, validPct: ranked[0]!.validPct },
+            };
+          }),
+    },
+  };
+}
+
+const archiveItems = ARCHIVE.map((election) => {
+  const ranked = archiveLists(election, election.top);
+  return {
+    ...archiveSummary(election),
+    imported: true,
+    turnout: archiveTurnout(election, election.top),
+    winner: ranked[0]!,
+    podium: ranked.slice(0, 3),
+  };
+});
+
 export const elections: ApiElectionsInput = {
-  items: ELECTIONS.map((election) => {
-    const votes = votesOf(TREE, election.id === "legislativas-2024");
-    const withMandates = election.type === "legislativas" ? TOTAL_MANDATES : null;
-    return {
-      ...summary(election),
-      imported: election.imported,
-      turnout: turnout(votes, withMandates),
-      winner: lists(votes, withMandates)[0]!,
-    };
-  }),
+  items: [
+    ...ELECTIONS.map((election) => {
+      const votes = votesOf(TREE, election.id === "legislativas-2024");
+      const withMandates = election.type === "legislativas" ? TOTAL_MANDATES : null;
+      const all = lists(votes, withMandates);
+      return {
+        ...summary(election),
+        imported: election.imported,
+        turnout: turnout(votes, withMandates),
+        winner: all[0]!,
+        podium: all.slice(0, 3),
+      };
+    }),
+    ...archiveItems,
+  ],
   upcoming: UPCOMING,
 };
 
@@ -289,6 +529,8 @@ export type ElectionLookup = { status: 200; body: ApiElectionResultInput } | { s
 
 /** The results of one election in one place, or why there are none, as the real API answers. */
 export function electionResult(id: string, key: string | null, organ: string | null): ElectionLookup {
+  const archived = ARCHIVE.find((item) => item.id === id);
+  if (archived) return archiveResult(archived, key, organ);
   const election = ELECTIONS.find((item) => item.id === id);
   if (!election || !election.imported) return { status: 404, code: "not_found" };
   const body = organ ?? election.organs[0];
@@ -349,8 +591,16 @@ export function partiesWithResults<T extends { slug: string; acronym: string }>(
               mandates: own.reduce((sum, item) => sum + (item.mandates ?? 0), 0),
               lists: own.map((item) => item.list),
               coalition: own.some((item) => (item.partySlugs ?? []).length > 1),
+              byList: own.map((item) => ({
+                list: item.list,
+                votes: item.votes,
+                validPct: item.validPct ?? null,
+                mandates: item.mandates ?? null,
+                parties: item.partySlugs ?? [],
+              })),
             }
           : null,
+      asOf: SYNCED_AT,
     };
   });
   const byName = (a: T, b: T) => a.acronym.localeCompare(b.acronym, "pt");

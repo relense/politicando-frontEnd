@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { AsOf } from "@/components/AsOf";
 import { PostSince } from "@/components/PostSince";
 import { ScrollToTop } from "@/components/ScrollToTop";
 import { isLegislatureId, legislaturePath } from "@/lib/api/legislatures";
@@ -15,7 +16,7 @@ import { WhoIs } from "@/components/WhoIs";
 import { ApiError, getDeputy, getDeputyVotes, getParliament } from "@/lib/api/client";
 import { tryPersonPath } from "@/lib/api/people";
 import { tidyName } from "@/lib/elections";
-import { formatNumber } from "@/lib/format";
+import { formatLongDate, formatNumber } from "@/lib/format";
 import { ageOn, partyColor } from "@/lib/parliament";
 import { FEATURES } from "@/lib/features";
 import { deputySummary } from "@/lib/personSummary";
@@ -242,7 +243,14 @@ export default async function DeputyPage({ params }: Props) {
                   </Link>
                 </Fact>
               )}
-              {age !== null && <Fact label="Idade">{age} anos</Fact>}
+              {age !== null && (
+                <Fact label="Idade">
+                  {age} anos
+                  {deputy.birthDate && formatLongDate(deputy.birthDate) && (
+                    <span className="text-muted"> (nasceu a {formatLongDate(deputy.birthDate)})</span>
+                  )}
+                </Fact>
+              )}
               {deputy.profession && <Fact label="Profissão">{deputy.profession}</Fact>}
               {education.length > 0 && <Fact label="Formação">{education.join(" · ")}</Fact>}
               <Fact label="Legislaturas">
@@ -266,6 +274,7 @@ export default async function DeputyPage({ params }: Props) {
                 )}
               </Fact>
             </dl>
+            <AsOf value={deputy.asOf} className="mt-3" />
           </section>
 
           <section aria-labelledby="numeros" className="rounded-2xl border border-line p-4">

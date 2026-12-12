@@ -20,17 +20,6 @@ const nullableText = z.string().nullable().catch(null);
 
 // ── Inbox ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-export const NOTIFICATION_KINDS = [
-  "comment_reply",
-  "forum_reply",
-  "thread_update",
-  "story_update",
-  "prediction_result",
-  "idea_status",
-  "feedback_reply",
-  "budget_vote",
-] as const;
-
 export const notificationSchema = z.object({
   id: z.number(),
   kind: z.string(),
@@ -132,6 +121,14 @@ const optionalNumber = z
   .optional()
   .catch(null)
   .transform((value) => value ?? null);
+/** The fewest picks before the split shows as percentages (server setting); null from an older API. */
+const minForPercentSchema = z
+  .number()
+  .int()
+  .positive()
+  .nullish()
+  .catch(null)
+  .transform((value) => value ?? null);
 const groupsSchema = z.array(z.object({ party: z.string(), count: optionalNumber })).catch([]);
 /** How the groups voted (parliament records votes by group, not deputy totals). Null unless decided by a vote. */
 const tallySchema = z
@@ -193,12 +190,14 @@ export const predictionSchema = z.object({
     .optional()
     .catch(null)
     .transform((value) => value ?? null),
+  minForPercent: minForPercentSchema,
 });
 export type Prediction = z.infer<typeof predictionSchema>;
-/** The initiative page's box is the same thing. */
-export type InitiativePrediction = Prediction;
 
-const openSchema = z.object({ items: z.array(predictionSchema) });
+/** The open list sends the minimum once, beside the items: each item carries it here. */
+export const openPredictionsSchema = z
+  .object({ minForPercent: minForPercentSchema, items: z.array(predictionSchema) })
+  .transform(({ minForPercent, items }) => items.map((item) => ({ ...item, minForPercent: item.minForPercent ?? minForPercent })));
 
 /**
  * The week's votes: open first (soonest session first); with `upcoming`, then those whose picks open within the week.
@@ -208,7 +207,7 @@ export const getOpenPredictions = async (
   limit = 10,
   init?: RequestInit & { next?: { revalidate?: number } },
   { upcoming = false }: { upcoming?: boolean } = {},
-) => (await request(`/predictions/open?limit=${limit}${upcoming ? "&upcoming=true" : ""}`, openSchema, init ?? noStore)).items;
+) => await request(`/predictions/open?limit=${limit}${upcoming ? "&upcoming=true" : ""}`, openPredictionsSchema, init ?? noStore);
 
 export const pickPrediction = (id: number, pick: Pick) =>
   request(`/predictions/${id}`, z.object({ pick: z.enum(["pass", "fail"]), split: splitSchema }), json("PUT", { pick }));
@@ -219,6 +218,7 @@ export const getInitiativePrediction = (id: number) => request(`/predictions/${i
 
 export const myPredictionsSchema = z.object({
   record: z.object({ hits: z.number(), misses: z.number(), pending: z.number(), streak: z.number() }),
+  minForPercent: minForPercentSchema,
   items: z.array(
     z.object({
       initiativeId: z.number(),

@@ -64,7 +64,7 @@ export function useOrderedParties(parties: readonly Party[]) {
 }
 
 /** "58 deputados · 22,8%", or "em coligação" for a partner whose votes are the coalition's. */
-export function standingLabel(standing: PartyStanding | undefined): string | null {
+export function standingLabel(standing: Pick<PartyStanding, "seats" | "votes" | "validPct" | "coalition"> | undefined): string | null {
   if (!standing || (standing.seats === 0 && standing.votes === 0)) return null;
   const seats = standing.seats === 1 ? "1 deputado" : `${standing.seats} deputados`;
   const share = standing.coalition ? "em coligação" : standing.votes > 0 ? formatPercent(standing.validPct) : null;
