@@ -1,4 +1,5 @@
 import { decode } from "he";
+import { isElectionType } from "@/lib/elections";
 import type {
   Article,
   ArticleKind,
@@ -6,6 +7,7 @@ import type {
   Election,
   ElectionList,
   ElectionResult,
+  ElectionType,
   ElectionTurnout,
   Place,
   DeputyDetail,
@@ -485,7 +487,7 @@ const mapElectionList = (item: ApiElectionList): ElectionList => ({
 
 const mapPlace = (place: ApiPlace): Place => ({ key: place.key, name: place.name, level: place.level, dicofre: place.dicofre ?? null });
 
-const mapElectionSummary = (election: ApiElectionResult["election"]) => ({
+const mapElectionSummary = (election: ApiElectionResult["election"] & { type: ElectionType }) => ({
   id: election.id,
   type: election.type,
   name: election.name,
@@ -494,20 +496,28 @@ const mapElectionSummary = (election: ApiElectionResult["election"]) => ({
   sourceUrl: safeHttpUrl(election.sourceUrl),
   deepestLevel: election.deepestLevel ?? null,
   round: election.round ?? null,
+  questions: election.questions ?? null,
 });
 
+const knownType = <T extends { type: string }>(item: T): item is T & { type: ElectionType } => isElectionType(item.type);
+
+/** Kinds this site doesn't know yet are left out. */
 export function mapElections(api: ApiElections): Election[] {
-  return api.items.map((item) => ({
+  return api.items.filter(knownType).map((item) => ({
     ...mapElectionSummary(item),
     turnout: mapTurnout(item.turnout),
     winner: item.winner ? mapElectionList(item.winner) : null,
+    podium: (item.podium ?? []).map(mapElectionList),
     imported: item.imported ?? true,
   }));
 }
 
-export function mapElectionResult(api: ApiElectionResult): ElectionResult {
+/** Null for a kind this site doesn't know yet. */
+export function mapElectionResult(api: ApiElectionResult): ElectionResult | null {
+  const { election } = api;
+  if (!knownType(election)) return null;
   return {
-    election: mapElectionSummary(api.election),
+    election: mapElectionSummary(election),
     organ: api.organ,
     place: mapPlace(api.place),
     breadcrumb: api.breadcrumb.map(mapPlace),

@@ -415,6 +415,8 @@ for (const colorScheme of ["light", "dark"] as const) {
     "/eleicoes",
     "/eleicoes/legislativas-2025",
     "/eleicoes/legislativas-2025/LOCAL-010000",
+    "/eleicoes/regionais-madeira-2000",
+    "/eleicoes/referendo-2007-ivg",
     "/historia",
     "/partidos",
     "/editorial",
@@ -677,6 +679,58 @@ test("elections: the coming ones, regionais included, with the law's window unti
   await expect(coming.getByText("Regionais dos Açores 2028")).toBeVisible();
   await expect(coming.getByText(/Até ao fim de 2028/)).toBeVisible();
   await expect(coming.getByText(/Entre 14 de setembro e 14 de outubro de 2029/)).toBeVisible();
+});
+
+test("elections: regionais and referendums, the podium on the cards", async ({ page }) => {
+  await page.goto("/eleicoes");
+  // Each card shows the top three, with their share of the valid votes.
+  const regionais = page.getByRole("region", { name: "Regionais", exact: true });
+  const azores = regionais.getByRole("link", { name: /Regionais dos Açores 2024/ });
+  await expect(azores).toContainText(/Mais votados: .+; .+; .+\./);
+  // Turnout: each region on its own.
+  const turnout = page.getByRole("region", { name: "Participação" });
+  await expect(turnout.getByText("Regionais dos Açores", { exact: true })).toBeVisible();
+  await expect(turnout.getByText("Regionais da Madeira", { exact: true })).toBeVisible();
+
+  // Regionais: the region is the top, with its assembly's size; Madeira until 2004 by municipality, on the map.
+  await regionais.getByRole("link", { name: /Regionais da Madeira 2000/ }).click();
+  await expect(page).toHaveURL(/\/eleicoes\/regionais-madeira-2000$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Regionais da Madeira 2000" })).toBeVisible();
+  // 61 seats in 2000: a majority is 31.
+  await expect(page.getByText("São precisos 31.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Por concelho" })).toBeVisible();
+  // Previous and next: Madeira's own, never the Açores'.
+  await expect(page.getByRole("navigation", { name: "Outras regionais" }).getByRole("link")).toHaveText(["2023 →"]);
+  await page.getByRole("link", { name: /^Funchal Mais votado/ }).click();
+  await expect(page).toHaveURL(/\/eleicoes\/regionais-madeira-2000\/LOCAL-310300$/);
+  const trail = page.getByRole("navigation", { name: "Caminho" });
+  await expect(trail).not.toContainText("Território nacional");
+  await trail.getByRole("link", { name: "2000" }).click();
+  await expect(page).toHaveURL(/\/eleicoes\/regionais-madeira-2000$/);
+
+  // Referendums: the question, the answers, and not binding under 50% turnout.
+  await page.goto("/eleicoes/referendo-2007-ivg");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Não vinculativo");
+  await expect(page.getByText("«Concorda com a pergunta fictícia sobre o tema A?»")).toBeVisible();
+  await expect(page.getByText(/^Ganhou o Sim, com .+ dos votos válidos\.$/)).toBeVisible();
+  await expect(page.getByText("Precisava de mais de 50% para ser vinculativo")).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: "Resposta" })).toBeVisible();
+  await expect(page.getByText(/^Referendo anterior sobre o mesmo tema:/)).toBeVisible();
+  await expect(page.getByRole("link", { name: "mapa oficial" })).toHaveAttribute("href", /cne\.pt/);
+  // The same subject in 1998 is the previous one; the regionalização isn't.
+  await expect(page.getByRole("navigation", { name: "Outros referendos" }).getByRole("link")).toHaveText(["← 1998"]);
+  await page.getByRole("navigation", { name: "Outros referendos" }).getByRole("link").click();
+  await expect(page).toHaveURL(/\/eleicoes\/referendo-1998-ivg$/);
+
+  // Two questions: the general one, and the one about the voter's own region.
+  await page.goto("/eleicoes/referendo-1998-regionalizacao");
+  const organs = page.getByRole("navigation", { name: "Órgão" });
+  await expect(organs.getByRole("link")).toHaveText(["Pergunta geral", "Pergunta sobre a região"]);
+  await organs.getByRole("link", { name: "Pergunta sobre a região" }).click();
+  await expect(page).toHaveURL(/\?orgao=RN2$/);
+  await expect(page.getByText("«Concorda com a pergunta fictícia sobre a sua região?»")).toBeVisible();
+  await expect(page.getByText("Esta pergunta só foi feita no continente.")).toBeVisible();
+  await noSeriousA11yIssues(page);
 });
 
 test("elections: unknown elections, places and bodies are real 404s", async ({ request }) => {

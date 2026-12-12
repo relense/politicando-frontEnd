@@ -391,7 +391,8 @@ export const governmentMemberDetailSchema = z.object({
   articles: list(articleSchema),
 });
 
-const electionTypeSchema = z.enum(["legislativas", "europeias", "presidenciais", "autarquicas"]);
+/** Any string: a kind this site doesn't know yet is left out by the mapper, never failing the whole list. */
+const electionTypeSchema = z.string();
 const placeLevelSchema = z.enum(["global", "national", "foreign", "district", "municipality", "parish"]);
 
 const turnoutSchema = z.object({
@@ -429,6 +430,8 @@ const electionSummarySchema = z.object({
   deepestLevel: z.enum(["country", "district", "municipality", "parish"]).nullish().catch(null),
   /** Presidenciais: 1 or 2. */
   round: z.number().int().nullish().catch(null),
+  /** Referendums: the question asked, by organ (`{ "RN": "Concorda com…?" }`). */
+  questions: z.record(z.string(), z.string()).nullish().catch(null),
 });
 
 export const electionsSchema = z.object({
@@ -436,6 +439,8 @@ export const electionsSchema = z.object({
     electionSummarySchema.extend({
       turnout: turnoutSchema.nullish(),
       winner: electionListSchema.nullish(),
+      /** The top three, winner first. */
+      podium: z.array(electionListSchema).nullish().catch(null),
       imported: z.boolean().nullish(),
     }),
   ),
