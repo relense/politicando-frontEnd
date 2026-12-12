@@ -185,6 +185,9 @@ const side = (items: Contract[], other: (item: Contract) => { nif: string; name:
 
 const fail = (status: number, code: string) => HttpResponse.json({ error: { code, message: code } }, { status });
 
+/** A NIF the mock API is always too busy to answer for. */
+export const BUSY_NIF = "500000099";
+
 export const contractHandlers = [
   http.get(`${API}/contracts/procedures`, ({ request }) => {
     const params = new URL(request.url).searchParams;
@@ -221,6 +224,8 @@ export const contractHandlers = [
     const nif = String(params.nif);
     // A private individual: no page, as if the NIF were in no contract.
     if (nif === PERSON_NIF) return fail(404, "not_found");
+    // The API overloaded: it answers 503 busy (with Retry-After) instead of hanging.
+    if (nif === BUSY_NIF) return fail(503, "busy");
     if (nif === BOTH.nif)
       return HttpResponse.json({
         ...BOTH,

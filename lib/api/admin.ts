@@ -463,6 +463,8 @@ export function adminErrorMessage(error: unknown): string {
   switch (code) {
     case "invalid_credentials":
       return "Email ou palavra-passe errados.";
+    case "too_many_attempts":
+      return "Demasiadas tentativas erradas. Esta conta fica bloqueada 15 minutos.";
     case "rate_limited":
       return "Demasiadas tentativas. Espera um minuto.";
     case "forbidden":

@@ -64,14 +64,18 @@ const FEW = 5;
  */
 type National = NationalShares & { limited: NationalShares; plain: Record<string, string> };
 
-/** A private individual has no page, not even by typing the NIF: their contracts still show in the lists. */
-const loadParty = cache(async (nif: string) => {
+/**
+ * A private individual has no page, not even by typing the NIF: their contracts still show in the lists. An API too
+ * busy to answer (503, or down) is "busy": the page says to come back in a moment instead of failing.
+ */
+const loadParty = cache(async (nif: string): Promise<ContractPartyDetail | null | "busy"> => {
   if (!isNif(nif)) return null;
   try {
     const party = await getContractParty(nif);
     return party.person ? null : party;
   } catch (error) {
     if (error instanceof ApiError && (error.status === 404 || error.status === 400)) return null;
+    if (error instanceof ApiError && (error.status === null || error.status >= 500)) return "busy";
     throw error;
   }
 });
@@ -90,6 +94,7 @@ function shownSide(party: ContractPartyDetail, lado: string | string[] | undefin
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const party = await loadParty((await params).nif);
   if (!party) return { title: "Entidade não encontrada" };
+  if (party === "busy") return { title: "Contratos públicos", robots: { index: false } };
   const { shown, both, asked } = shownSide(party, (await searchParams).lado);
   const view = SIDES[shown];
   const side = shown === "comprador" ? party.asEntity : party.asSupplier;
@@ -246,6 +251,7 @@ export default async function ContractPartyPage({ params, searchParams }: Props)
     searchParams,
   ]);
   if (!party) notFound();
+  if (party === "busy") return <Busy />;
   const { shown, both } = shownSide(party, lado);
   const role = both ? "Entidade pública e fornecedor" : shown === "comprador" ? "Entidade pública" : "Fornecedor do Estado";
   const view = SIDES[shown];
@@ -319,6 +325,17 @@ export default async function ContractPartyPage({ params, searchParams }: Props)
         conclusões sobre um contrato em particular.
       </p>
       <ContractsSource updatedAt={updated?.updatedAt} source={updated?.source} />
+    </div>
+  );
+}
+
+function Busy() {
+  return (
+    <div data-wide>
+      <h1 className="text-3xl font-bold leading-tight sm:text-4xl">Contratos públicos</h1>
+      <p className="mt-6 rounded-2xl border border-dashed border-line p-8 text-center text-muted">
+        Os contratos estão com muita procura neste momento. Tenta daqui a pouco.
+      </p>
     </div>
   );
 }
