@@ -18,6 +18,7 @@ import {
 import { cpvCategory } from "@/lib/cpvCategories";
 import { formatLongDate, formatNumber } from "@/lib/format";
 import { BreadcrumbLd } from "@/components/BreadcrumbLd";
+import { pageTitle } from "@/lib/seo";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -47,7 +48,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const entity = contract.entities[0]?.name;
   const supplier = contract.suppliers[0]?.name;
   return {
-    title: clip(contract.object, 70),
+    title: pageTitle(contract.object),
     description: clip(
       `${contract.procedure.label}${entity ? ` de ${entity}` : ""}${supplier ? ` a ${supplier}` : ""}${
         contract.price !== null ? `, por ${formatEuros(contract.price)} sem IVA` : ""

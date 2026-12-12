@@ -1068,6 +1068,9 @@ test("agenda: what is coming by day, filters, how to attend, add to calendar, an
 });
 
 test("feedback: report an error with the right fact, a source and a screenshot, ask for an answer, and see the log", async ({ page }) => {
+  // A page number is the ideas board's own next page, not an old link.
+  await page.goto("/feedback?pagina=2");
+  await expect(page).toHaveURL(/\/feedback\?pagina=2$/);
   // Old links with the page filled in land on the private error form.
   await page.goto("/feedback?pagina=Percursos&ligacao=/percursos");
   await expect(page).toHaveURL(/\/feedback\/nova\?tipo=erro/);

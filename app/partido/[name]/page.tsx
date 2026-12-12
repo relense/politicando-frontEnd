@@ -42,13 +42,15 @@ const TABS = [
 ] as const;
 type Tab = (typeof TABS)[number]["value"];
 
+/** The party behind the address; `parties` null when the API can't list them right now (not the same as unknown). */
 async function resolveParty(param: string) {
-  const parties = await getParties();
-  return { parties, party: findPartyByParam(parties, param) };
+  const parties = await getParties().catch(() => null);
+  return { parties, party: parties ? findPartyByParam(parties, param) : null };
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { party } = await resolveParty((await params).name);
+  const { parties, party } = await resolveParty((await params).name);
+  if (!parties) return { title: "Partidos" };
   if (!party) return { title: "Partido não encontrado" };
   const title = `${party.acronym}: ${party.name}`;
   return {
@@ -75,16 +77,24 @@ export default async function PartyPage({ params, searchParams }: Props) {
   // Not awaited if the party doesn't exist: keeps Node from reporting a failure nobody waited for.
   shared.catch(() => {});
   const [{ name }, { ver }] = await Promise.all([params, searchParams]);
-  const { party } = await resolveParty(name);
+  const { parties, party } = await resolveParty(name);
+  // The API down: a calm page, not «não encontrado» nor an error (this page is drawn per request, never kept).
+  if (!parties) {
+    return (
+      <p className="rounded-2xl border border-dashed border-line p-8 text-center text-muted">
+        Esta página ainda não está disponível. Volta em breve.
+      </p>
+    );
+  }
   if (!party) notFound();
   // Old links such as /partido/l keep working and move to the current address.
   if (name !== party.slug) permanentRedirect(`${partyPath(party.slug)}${typeof ver === "string" ? `?ver=${encodeURIComponent(ver)}` : ""}`);
 
   // The news tab (the usual one) doesn't depend on the seats, so its news start loading now too. The same feed as the
   // front page (stories with Importa when they're on), only this party's.
-  const loadNews = () => loadFeed({ party: party.slug, limit: FEED_PAGE_SIZE }, NEWEST);
+  // Null when the news can't be loaded right now: the tab says so calmly.
+  const loadNews = () => loadFeed({ party: party.slug, limit: FEED_PAGE_SIZE }, NEWEST).catch(() => null);
   const news = !ver || ver === "noticias" ? loadNews() : null;
-  news?.catch(() => {});
   const [parliament, standings, overview, legislativas] = await shared;
   const seats = parliament?.groups.find((group) => group.party.slug === party.slug)?.seats ?? 0;
   // Tabs about Parliament only exist for parties with deputies.
@@ -112,7 +122,7 @@ export default async function PartyPage({ params, searchParams }: Props) {
   const [page, initiatives, votes, votePage] = await Promise.all([
     tab === "noticias" ? (news ?? loadNews()) : null,
     seats > 0 && (tab === "noticias" || tab === "iniciativas") ? getInitiatives({ party: party.slug }).catch(() => null) : null,
-    seats > 0 ? getPartyVoteSummary(party.slug) : null,
+    seats > 0 ? getPartyVoteSummary(party.slug).catch(() => null) : null,
     // The votes in the page's HTML: the first 20 on their tab, the latest 3 beside the news.
     seats > 0 && (tab === "votacoes" || tab === "noticias")
       ? getPartyVotes(party.slug, { page: 1, limit: tab === "votacoes" ? 20 : 3 }).catch(() => null)
@@ -221,6 +231,11 @@ export default async function PartyPage({ params, searchParams }: Props) {
       )}
 
       <div className={tabs.length > 1 ? "mt-8" : "mt-10"}>
+        {tab === "noticias" && !page && (
+          <p className="rounded-2xl border border-dashed border-line p-8 text-center text-muted">
+            As notícias estarão disponíveis em breve.
+          </p>
+        )}
         {tab === "noticias" && page && (
           <div className="grid items-start gap-8 @4xl:grid-cols-[minmax(0,1fr)_17rem]">
             <section aria-label={`Notícias sobre o ${party.acronym}`} className="min-w-0">

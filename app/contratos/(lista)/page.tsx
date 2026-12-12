@@ -65,12 +65,14 @@ async function placeName(key: string | undefined): Promise<string | null> {
 }
 
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
-  const name = await placeName(first((await searchParams).local));
+  const key = first((await searchParams).local);
+  const name = await placeName(key);
   return name
     ? {
         title: `Contratos públicos e ajustes diretos em ${name}`,
         description: `Os contratos públicos executados em ${name}: quanto se gastou, por ajuste direto ou concurso, e quem ganhou.`,
-        alternates: { canonical: "/contratos" },
+        // A place's own page, with its own title: its own address too, or search engines fold it into /contratos.
+        alternates: { canonical: `/contratos?local=${encodeURIComponent(key!)}` },
       }
     : {
         title: "Contratos públicos e ajustes diretos",

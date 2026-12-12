@@ -123,13 +123,15 @@ export default async function PathsPage() {
   ]);
   const paths = await Promise.all(people.map((person) => tryPersonPath(person.kind, person.id)));
 
-  const last = legislativas[0]?.date ?? today;
-  const before = legislativas[1]?.date ?? last;
+  // Held and counted: the list also has an election being imported or only scheduled.
+  const held = legislativas.filter((item) => item.imported && item.date <= today);
+  const last = held[0]?.date ?? today;
+  const before = held[1]?.date ?? last;
   const legislature = parliament?.legislature ?? "";
   const previous = ROMAN[ROMAN.indexOf(legislature) - 1] ?? "";
   const columns: [Column, Column, Column] = [
     { title: previous ? `${previous} Legislatura` : "Legislatura anterior", note: `${before.slice(0, 4)}–${last.slice(0, 4)}` },
-    { title: legislativas[0]?.name ?? "Últimas legislativas", note: formatDate(last) ?? "" },
+    { title: held[0]?.name ?? "Últimas legislativas", note: formatDate(last) ?? "" },
     { title: legislature ? `${legislature} Legislatura` : "Legislatura atual", note: `desde ${last.slice(0, 4)}` },
   ];
 

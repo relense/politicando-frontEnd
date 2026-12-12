@@ -2,6 +2,7 @@ import Link from "next/link";
 import { FooterNewsletter } from "./FooterNewsletter";
 import { ReportProblem } from "./ReportProblem";
 import { SocialLinks } from "./SocialLinks";
+import { FEATURES } from "@/lib/features";
 import { CONTACT_EMAIL, SITE_DESCRIPTION } from "@/lib/site";
 import { Wordmark } from "./Wordmark";
 
@@ -36,7 +37,11 @@ const COLUMNS: Column[][] = [
         { href: "/editorial", label: "Blog" },
         { href: "/historia", label: "História" },
         { href: "/percursos", label: "Percursos" },
-        { href: "/como-ser-deputado", label: "Como se chega a deputado" },
+        // While the page is off, straight to the post it redirects to.
+        {
+          href: FEATURES.becomeDeputyPage ? "/como-ser-deputado" : "/editorial/como-se-chega-a-deputado",
+          label: "Como se chega a deputado",
+        },
       ],
     },
   ],

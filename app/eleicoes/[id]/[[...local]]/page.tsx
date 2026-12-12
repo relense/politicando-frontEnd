@@ -21,6 +21,7 @@ import {
   formatPoints,
   hasMandates,
   isPlaceKey,
+  isElectionType,
   isTopPlace,
   listColor,
   listLabel,
@@ -37,6 +38,7 @@ import { partyColor } from "@/lib/parliament";
 import { partyPath } from "@/lib/parties";
 import { PLACE_KEY, placePath } from "@/lib/places";
 import type { Election, ElectionList, ElectionResult, Party } from "@/lib/types";
+import { pageTitle } from "@/lib/seo";
 
 type Props = { params: Promise<{ id: string; local?: string[] }>; searchParams: Promise<{ orgao?: string | string[] }> };
 
@@ -71,7 +73,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   const organ = result.organ === result.election.organs[0] ? null : result.organ;
   const body = organ ? ` · ${ORGAN_LABELS[organ] ?? organ}` : "";
   return {
-    title: `${result.election.name}${where}${body}`,
+    title: pageTitle(`${result.election.name}${where}${body}`, `${result.election.name}${where}`),
     description:
       result.election.type === "referendo"
         ? `Resultados do ${result.election.name}${body}: votos no Sim e no Não, e a participação.`
@@ -85,10 +87,13 @@ const LEVEL_DEPTH: Record<string, number> = { global: 0, national: 0, foreign: 0
 
 export default async function ElectionPage(props: Props) {
   await connection();
-  const [result, parties, legislatures] = await Promise.all([
+  // The kind is the address's first word ("legislativas-2025"): its other elections load alongside the result.
+  const kind = (await props.params).id.split("-")[0]!;
+  const [result, parties, legislatures, sameKind] = await Promise.all([
     resolve(props),
     getParties().catch((): Party[] => []),
     getLegislatures().catch(() => []),
+    isElectionType(kind) ? getElections(kind).catch((): Election[] => []) : ([] as Election[]),
   ]);
   if (!result) notFound();
   // The Parliament this election chose, for legislativas.
@@ -108,7 +113,7 @@ export default async function ElectionPage(props: Props) {
   const placeKey = isTop ? null : place.key;
 
   // Previous and next election of the same type, for the same place.
-  const sameType = await getElections(election.type).catch((): Election[] => []);
+  const sameType = sameKind.filter((item) => item.type === election.type);
   // Only the same region's regionais, and referendums on the same subject.
   const series = electionSeries(election.id, election.type);
   const timeline = sameType
@@ -120,24 +125,24 @@ export default async function ElectionPage(props: Props) {
   const children = inside.length > 0 && deepest && (LEVEL_DEPTH[inside[0]!.level] ?? 0) > (LEVEL_DEPTH[deepest] ?? 9) ? [] : inside;
   const previous = at > 0 ? timeline[at - 1] : undefined;
   const next = at >= 0 ? timeline[at + 1] : undefined;
+  // At the top, the circles: the mainland's districts and the two circles abroad, each with its own result.
+  const national = isTop ? children.find((child) => child.level === "national") : undefined;
+  const foreign = isTop ? children.find((child) => child.level === "foreign") : undefined;
   // The same place and body in the previous election, to show what changed; nothing when either is missing there.
-  const previousResult =
+  // Asked together with the circles; one failing leaves its part out.
+  const [previousResult, nationalResult, foreignResult] = await Promise.all([
     previous && (organ === mainOrgan || previous.organs.includes(organ))
-      ? await loadResult(previous.id, placeKey ?? undefined, organ === mainOrgan ? undefined : organ).catch(() => null)
-      : null;
+      ? loadResult(previous.id, placeKey ?? undefined, organ === mainOrgan ? undefined : organ).catch(() => null)
+      : null,
+    national ? loadResult(election.id, national.key, organQuery).catch(() => null) : null,
+    foreign ? loadResult(election.id, foreign.key, organQuery).catch(() => null) : null,
+  ]);
   const changes = previousResult && previousResult.lists.length > 0 ? compareLists(lists, previousResult.lists) : null;
   const turnoutChange =
     previousResult?.turnout?.turnoutPct != null && turnout?.turnoutPct != null
       ? Math.round((turnout.turnoutPct - previousResult.turnout.turnoutPct) * 10) / 10
       : null;
 
-  // At the top, the circles: the mainland's districts and the two circles abroad, each with its own result.
-  const national = isTop ? children.find((child) => child.level === "national") : undefined;
-  const foreign = isTop ? children.find((child) => child.level === "foreign") : undefined;
-  const [nationalResult, foreignResult] = await Promise.all([
-    national ? loadResult(election.id, national.key, organQuery) : null,
-    foreign ? loadResult(election.id, foreign.key, organQuery) : null,
-  ]);
   const circlePlaces = [...(nationalResult?.children ?? []), ...(foreignResult?.children ?? [])];
   const circleResults = await Promise.all(circlePlaces.map((child) => loadResult(election.id, child.key, organQuery).catch(() => null)));
   const tiles: CircleTile[] = circlePlaces.map((child, index) => {

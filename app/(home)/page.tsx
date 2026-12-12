@@ -98,7 +98,8 @@ export default async function HomePage({ searchParams }: Props) {
     .join(" · ");
   // The day's blocks, side by side ("Hoje", backend docs/engagement-api.md): each is cached on its own.
   const [page, highlights, sidebar, nextEvent, episode, allToday, predictions, budget, counts] = await Promise.all([
-    loadFeed({ party: chosen.parties, q, source: chosen.sources, limit: FEED_PAGE_SIZE }, order),
+    // Null with the API down: the page still shows, with a calm line where the news go.
+    loadFeed({ party: chosen.parties, q, source: chosen.sources, limit: FEED_PAGE_SIZE }, order).catch(() => null),
     loadHighlights(),
     loadNewsSidebar(),
     getNextEvent(),
@@ -182,35 +183,39 @@ export default async function HomePage({ searchParams }: Props) {
               {orderPhrase(order)}
             </p>
           )}
-          <Feed
-            key={`${chosen.parties.join(",")}|${q}|${chosen.sources.join(",")}|${orderKey(order)}`}
-            initialView={view}
-            initialPage={page}
-            partySlug={chosen.parties}
-            q={q}
-            source={chosen.sources}
-            order={order}
-            // On smaller screens, without the column beside the news, its two boxes come between the news.
-            inserts={[
-              ...(today.length > 1 ? [{ after: 3, node: <TodayInFive stories={today} headingId="hoje-em-5-feed" /> }] : []),
-              ...(budgetShown
-                ? [{ after: 4, node: <BudgetBox data={budgetShown} now={requestTime()} headingId="caixa-orcamento-feed" /> }]
-                : []),
-              ...(spotlight ? [{ after: 5, node: <BlogRow post={spotlight} /> }] : []),
-              ...(predictions.length > 0
-                ? [{ after: 6, node: <PredictionsCard initial={predictions} headingId="passa-ou-chumba-feed" /> }]
-                : []),
-              // Rarely: deep in the feed, at most once a week, gone for good once dismissed.
-              // Accounts without a confirmed email, once in a while (the API decides when: askForEmail).
-              { after: 8, node: <EmailPrompt />, everywhere: true },
-              { after: 24, node: <FollowCard />, everywhere: true },
-              ...(podcast
-                ? [{ after: 10, node: <PodcastBox podcast={podcast} episode={episode} headingId="podcast-feed" className="my-2" /> }]
-                : []),
-              // The agenda only lives in the feed, on every screen, to leave the side column room.
-              ...(nextEvent ? [{ after: 12, node: <EventRow item={nextEvent} now={requestTime()} />, everywhere: true }] : []),
-            ]}
-          />
+          {page ? (
+            <Feed
+              key={`${chosen.parties.join(",")}|${q}|${chosen.sources.join(",")}|${orderKey(order)}`}
+              initialView={view}
+              initialPage={page}
+              partySlug={chosen.parties}
+              q={q}
+              source={chosen.sources}
+              order={order}
+              // On smaller screens, without the column beside the news, its two boxes come between the news.
+              inserts={[
+                ...(today.length > 1 ? [{ after: 3, node: <TodayInFive stories={today} headingId="hoje-em-5-feed" /> }] : []),
+                ...(budgetShown
+                  ? [{ after: 4, node: <BudgetBox data={budgetShown} now={requestTime()} headingId="caixa-orcamento-feed" /> }]
+                  : []),
+                ...(spotlight ? [{ after: 5, node: <BlogRow post={spotlight} /> }] : []),
+                ...(predictions.length > 0
+                  ? [{ after: 6, node: <PredictionsCard initial={predictions} headingId="passa-ou-chumba-feed" /> }]
+                  : []),
+                // Rarely: deep in the feed, at most once a week, gone for good once dismissed.
+                // Accounts without a confirmed email, once in a while (the API decides when: askForEmail).
+                { after: 8, node: <EmailPrompt />, everywhere: true },
+                { after: 24, node: <FollowCard />, everywhere: true },
+                ...(podcast
+                  ? [{ after: 10, node: <PodcastBox podcast={podcast} episode={episode} headingId="podcast-feed" className="my-2" /> }]
+                  : []),
+                // The agenda only lives in the feed, on every screen, to leave the side column room.
+                ...(nextEvent ? [{ after: 12, node: <EventRow item={nextEvent} now={requestTime()} />, everywhere: true }] : []),
+              ]}
+            />
+          ) : (
+            <p className="py-12 text-center text-muted">As notícias estarão disponíveis em breve.</p>
+          )}
         </div>
         <aside aria-label="Ao lado das notícias" className="hidden xl:block">
           <ScrollableSide className="no-scrollbar sticky top-20 flex max-h-[calc(100vh-6rem)] flex-col gap-4 overflow-y-auto overflow-x-hidden overscroll-contain pb-2">

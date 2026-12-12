@@ -15,6 +15,7 @@ import { formatDate, lisbonDay } from "@/lib/format";
 import { partyColor } from "@/lib/parliament";
 import { BreadcrumbLd } from "@/components/BreadcrumbLd";
 import { currentBudget } from "@/lib/budgetPages";
+import { pageTitle } from "@/lib/seo";
 
 type Props = { params: Promise<{ ano: string; id: string }> };
 
@@ -34,7 +35,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const proposal = await load(ano, id);
   if (!proposal) return { title: "Proposta de alteração ao Orçamento" };
   return {
-    title: `${proposal.title} · proposta ${proposal.number} ao OE ${proposal.year}`,
+    title: pageTitle(`${proposal.title} · proposta ${proposal.number} ao OE ${proposal.year}`, proposal.title),
     description: `Proposta de alteração n.º ${proposal.number} ao Orçamento do Estado para ${proposal.year}${
       authorsPhrase(proposal.authors) ? `, ${authorsPhrase(proposal.authors)}` : ""
     }: o resultado e como votou cada partido.`,
@@ -46,13 +47,15 @@ const label = "font-mono text-[11px] font-bold uppercase tracking-widest text-mu
 
 export default async function BudgetProposalPage({ params }: Props) {
   const { ano, id } = await params;
+  // The year's list (for «Resultado por publicar») loads alongside the proposal.
+  const budgetsLoading = getBudgets().catch(() => null);
   const proposal = await load(ano, id);
   if (!proposal) notFound();
   // Today, for the planned voting day (from the voting scripts).
   await connection();
   const today = lisbonDay(new Date().toISOString());
   // After its Budget's final vote, a proposal still open reads «Resultado por publicar»; without the list, as before.
-  const budgets = await getBudgets().catch(() => null);
+  const budgets = await budgetsLoading;
   const awaited = resultsAwaited(budgets?.items.find((item) => item.year === proposal.year)?.bills ?? []);
   const facts: [string, string | null][] = [
     [
