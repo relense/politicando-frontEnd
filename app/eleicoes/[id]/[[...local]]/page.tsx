@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { cache } from "react";
+import { BreadcrumbLd } from "@/components/BreadcrumbLd";
 import { CircleTiles, type CircleTile } from "@/components/CircleTiles";
 import { ElectionMap, winnerColor, type MapPlace } from "@/components/ElectionMap";
 import { MajoritySimulator } from "@/components/MajoritySimulator";
@@ -210,8 +211,20 @@ export default async function ElectionPage(props: Props) {
   const circles = isTop && Boolean(national || foreign);
   const share = (part: number | null) => (part !== null && turnout?.voters ? formatPercent((part / turnout.voters) * 100) : null);
 
+  // Above the top (the country, or for regionais the region): not part of this election's results.
+  const trail = breadcrumb.filter(
+    (item) => item.level !== "global" && !(election.type === "regionais" && (item.level === "national" || isTopPlace(item, election.type))),
+  );
+
   return (
     <div data-wide>
+      <BreadcrumbLd
+        items={[
+          { name: "Eleições", path: "/eleicoes" },
+          { name: `${typeLabel(election.type)} ${election.date.slice(0, 4)}`, path: electionPath(election.id, null, organParam) },
+          ...trail.map((item) => ({ name: item.name, path: electionPath(election.id, item.key, organParam) })),
+        ]}
+      />
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <nav aria-label="Caminho" className="flex flex-wrap items-center gap-x-2 font-mono text-xs text-muted">
           <Link href="/eleicoes" className="underline hover:text-ink">
@@ -229,21 +242,14 @@ export default async function ElectionPage(props: Props) {
           >
             {election.date.slice(0, 4)}
           </Link>
-          {breadcrumb
-            // Above the top (the country, or for regionais the region): not part of this election's results.
-            .filter(
-              (item) =>
-                item.level !== "global" &&
-                !(election.type === "regionais" && (item.level === "national" || isTopPlace(item, election.type))),
-            )
-            .map((item) => (
-              <span key={item.key} className="contents">
-                <span aria-hidden="true">›</span>
-                <Link href={electionPath(election.id, item.key, organParam)} className="hover:text-ink hover:underline">
-                  {item.name}
-                </Link>
-              </span>
-            ))}
+          {trail.map((item) => (
+            <span key={item.key} className="contents">
+              <span aria-hidden="true">›</span>
+              <Link href={electionPath(election.id, item.key, organParam)} className="hover:text-ink hover:underline">
+                {item.name}
+              </Link>
+            </span>
+          ))}
         </nav>
         {(previous || next) && (
           <nav

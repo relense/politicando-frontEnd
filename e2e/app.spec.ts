@@ -1679,6 +1679,14 @@ test("inner pages tell search engines where they sit in the site", async ({ page
     "/orcamento/2027/proposta/28301",
   ]);
 
+  // An election result: the election, then the places down to this one, the same as on screen.
+  const district = await trailOf("/eleicoes/legislativas-2025/LOCAL-010100");
+  expect(district.slice(0, 2)).toEqual([
+    ["Eleições", "/eleicoes"],
+    [expect.stringMatching(/ 2025$/), "/eleicoes/legislativas-2025"],
+  ]);
+  expect(district.at(-1)[1]).toBe("/eleicoes/legislativas-2025/LOCAL-010100");
+
   // A party's page leads back to the parties on screen too.
   await page.goto("/partido/ps");
   await expect(page.getByRole("navigation", { name: "Caminho" }).getByRole("link", { name: "← Partidos" })).toHaveAttribute(
