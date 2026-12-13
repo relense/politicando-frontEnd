@@ -39,7 +39,8 @@ describe("mock API matches the real API's schemas", () => {
   it("seats every party as many times as it has deputies", () => {
     for (const group of parliament.groups) {
       expect(seatMap.seats.filter((seat) => seat.partySlug === group.party.slug)).toHaveLength(group.seats);
-      expect(parliament.deputies.filter((deputy) => deputy.partySlug === group.party.slug)).toHaveLength(group.seats);
+      // A não inscrito has no party: counted by their group.
+      expect(parliament.deputies.filter((deputy) => (deputy.partySlug ?? "ninsc") === group.party.slug)).toHaveLength(group.seats);
     }
   });
 });

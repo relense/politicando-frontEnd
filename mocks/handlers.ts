@@ -103,6 +103,10 @@ type MockLeader = {
   photoUrl: string | null;
   since: string | null;
   sinceSource: string | null;
+  verifiedAt?: string | null;
+  verifiedHow?: "list" | "site" | "news" | null;
+  verifiedSource?: string | null;
+  disputed?: { note: string; source: string | null } | null;
 };
 const psLeader = deputies.find((deputy) => deputy.party === "ps")!;
 const [livreFirst, livreSecond] = deputies.filter((deputy) => deputy.party === "livre") as [
@@ -118,6 +122,11 @@ const leaders: Record<string, MockLeader & { coLeaders: MockLeader[]; asOf: stri
     photoUrl: null,
     since: "2022-05-28",
     sinceSource: "https://noticias.example/psd-elege-presidente",
+    // Confirmed on the party's own page; the PS by a news report; the BE by our own check of the list.
+    verifiedAt: "2026-12-01",
+    verifiedHow: "site",
+    verifiedSource: "https://partido.example/presidente",
+    disputed: null,
     coLeaders: [],
     asOf: "2026-12-10",
   },
@@ -129,6 +138,10 @@ const leaders: Record<string, MockLeader & { coLeaders: MockLeader[]; asOf: stri
     photoUrl: null,
     since: "2025-06-28",
     sinceSource: "https://noticias.example/ps-elege-secretario-geral",
+    verifiedAt: "2026-11-20",
+    verifiedHow: "news",
+    verifiedSource: "https://noticias.example/ps-reeleito",
+    disputed: null,
     coLeaders: [],
     asOf: "2026-12-10",
   },
@@ -140,6 +153,14 @@ const leaders: Record<string, MockLeader & { coLeaders: MockLeader[]; asOf: stri
     photoUrl: null,
     since: null,
     sinceSource: null,
+    verifiedAt: "2026-12-10",
+    verifiedHow: "list",
+    verifiedSource: null,
+    // Who leads is in question (parties-api.md: in the real data, only the PAN's). Fictional note.
+    disputed: {
+      note: "A eleição desta direção foi anulada em tribunal (exemplo fictício).",
+      source: "https://noticias.example/direcao-anulada",
+    },
     coLeaders: [],
     asOf: "2026-12-10",
   },
@@ -351,7 +372,7 @@ export const handlers = [
     HttpResponse.json(
       partiesWithResults(
         parties,
-        new Map(parliament.groups.map((group) => [group.party.slug, group.seats])),
+        new Map(parliament.groups.flatMap((group) => (group.party ? [[group.party.slug, group.seats]] : []))),
         new URL(request.url).searchParams.get("sort"),
       ).map((party) => ({ ...party, leader: leaders[party.slug] ?? null })),
     ),

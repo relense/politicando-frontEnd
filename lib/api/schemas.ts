@@ -14,6 +14,16 @@ export const leaderSchema = z.object({
     .catch(null),
   /** The news report that gives `since`. */
   sinceSource: z.string().nullish().catch(null),
+  /** When the leadership was last confirmed, and how: our check of the list, the party's own page, or a news report. */
+  verifiedAt: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .nullish()
+    .catch(null),
+  verifiedHow: z.enum(["list", "site", "news"]).nullish().catch(null),
+  verifiedSource: z.string().nullish().catch(null),
+  /** Who leads is in question (today only the PAN): a sentence in Portuguese and its source. */
+  disputed: z.object({ note: z.string(), source: z.string().nullish() }).nullish().catch(null),
 });
 
 /** When the data was last synced from Parliament (ISO time); null before the first sync or from an older API. */
@@ -167,7 +177,8 @@ export const parliamentSchema = z.object({
       z.object({
         number: z.number(),
         group: z.string(),
-        party: z.string(),
+        /** Null for a deputy outside any group (`group: "Ninsc"`). */
+        party: z.string().nullish(),
         x: z.number(),
         y: z.number(),
         deputyId: z.number().nullish(),
@@ -175,7 +186,8 @@ export const parliamentSchema = z.object({
       }),
     ),
   }),
-  groups: z.array(z.object({ group: z.string(), party: articlePartySchema, seats: z.number() })),
+  /** Ninsc (não inscritos, `party: null`) last, when there are any. */
+  groups: z.array(z.object({ group: z.string(), party: articlePartySchema.nullish(), seats: z.number() })),
   deputies: z.array(deputySummarySchema),
   initiativeCounts: z.record(z.string(), z.number()).nullish(),
 });

@@ -32,7 +32,11 @@ describe("party leaders", () => {
       href: "/deputados/12",
       since: "2024-03-02",
       sinceSource: "https://noticias.example/eleita",
-      coLeaders: [{ name: "Rui Inventado", title: "Porta-voz do LIVRE", href: null, since: null, sinceSource: null }],
+      verified: null,
+      disputed: null,
+      coLeaders: [
+        { name: "Rui Inventado", title: "Porta-voz do LIVRE", href: null, since: null, sinceSource: null, verified: null, disputed: null },
+      ],
     });
   });
 

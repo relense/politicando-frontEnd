@@ -180,7 +180,7 @@ function detail(node: Node): ApiPlaceDetail {
         id: deputy.id,
         name: deputy.name,
         photoUrl: deputy.photoUrl,
-        party: { slug: deputy.party, acronym: deputy.party.toUpperCase() },
+        party: deputy.party ? { slug: deputy.party, acronym: deputy.party.toUpperCase() } : null,
       })),
     },
     elections: [
