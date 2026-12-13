@@ -20,6 +20,12 @@ only `lib/api/` knows their shape. For local work, run either the mock (`npm run
 
 ## Being deployed
 
+- **Não inscritos and leader checks (backend PR #84):**
+  - `GET /parliament` gives seats and groups with `group: "Ninsc"` and `party: null`. The frontend reads them as a grey
+    «Não inscritos» bench (`NON_ATTACHED` in `lib/parliament.ts`), and the parties page has a card for them. Before
+    this, a seat with `party: null` would have failed the whole page.
+  - `leader.verifiedAt` / `verifiedHow` / `verifiedSource` show as «Verificado a …» under the leader.
+  - `leader.disputed` shows its note with a source link, and the leader stays shown.
 - **A photo per outlet:** `imageUrl` on each `sources[]` item of `/stories`, `/stories/:id` and `/today` (null when
   that article has none). The frontend already reads it (`storyPhoto` in `lib/api/stories.ts`): a card then shows its
   headline outlet's own photo, and borrows another outlet's, credited, only when it has none.

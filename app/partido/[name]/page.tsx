@@ -9,7 +9,7 @@ import { Feed } from "@/components/Feed";
 import { AsOf } from "@/components/AsOf";
 import { PartyHemicycle } from "@/components/PartyHemicycle";
 import { PartyInitiatives } from "@/components/PartyInitiatives";
-import { LeaderSince, leadersOf } from "@/components/PartyLeader";
+import { LeaderCheck, LeaderSince, leadersOf } from "@/components/PartyLeader";
 import { PartyLogo } from "@/components/PartyLogo";
 import { PartyVoteSummary } from "@/components/PartyVoteSummary";
 import { PartyProfile } from "@/components/PartyProfile";
@@ -116,6 +116,8 @@ export default async function PartyPage({ params, searchParams }: Props) {
               href: `/deputados/${fromRecords.deputy.id}`,
               since: null,
               sinceSource: null,
+              verified: null,
+              disputed: null,
             },
           ]
         : [];
@@ -337,12 +339,22 @@ function FactsCard({
           <LeaderSince leader={leader} />
         </>
       ),
-      value: leader.href ? (
-        <Link href={leader.href} className="hover:underline">
-          {leader.name}
-        </Link>
-      ) : (
-        leader.name
+      value: (
+        <>
+          {leader.href ? (
+            <Link href={leader.href} className="hover:underline">
+              {leader.name}
+            </Link>
+          ) : (
+            leader.name
+          )}
+          {/* Once, under the first: the check and any dispute are about the post, shared by co-leaders. */}
+          {leader === leaders[0] && (
+            <div className="font-sans font-normal">
+              <LeaderCheck leader={leader} />
+            </div>
+          )}
+        </>
       ),
     });
   }

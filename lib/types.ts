@@ -439,7 +439,17 @@ export type PartyOverview = Party & {
 };
 
 /** `href`: their deputy or Government page, when we have one. `since` ("YYYY-MM-DD") always comes with its source link. */
-export type PartyLeader = { name: string; title: string | null; href: string | null; since: string | null; sinceSource: string | null };
+export type PartyLeader = {
+  name: string;
+  title: string | null;
+  href: string | null;
+  since: string | null;
+  sinceSource: string | null;
+  /** When the leadership was last confirmed ("YYYY-MM-DD"), how, and the page or report; null from an older API. */
+  verified: { at: string; how: "list" | "site" | "news"; source: string | null } | null;
+  /** Who leads is in question: a sentence and its source. The leader is still shown: they still act as leader. */
+  disputed: { note: string; source: string | null } | null;
+};
 
 export type PartyStanding = {
   seats: number;

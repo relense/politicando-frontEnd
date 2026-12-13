@@ -3,7 +3,7 @@
 import { Term } from "@/components/Glossary";
 import Link from "next/link";
 import { useMemo, useRef, useState, type ReactNode } from "react";
-import { COALITIONS, majority, partyColor, SEAT_ORDER } from "@/lib/parliament";
+import { COALITIONS, majority, NON_ATTACHED, NON_ATTACHED_GROUP, partyColor, SEAT_ORDER } from "@/lib/parliament";
 import type { DeputySummary, Parliament, ParliamentGroup, ParliamentSeat } from "@/lib/types";
 import { DeputyPanel } from "./DeputyPanel";
 import { DeputySearch } from "./DeputySearch";
@@ -29,7 +29,8 @@ export function ParliamentView({ parliament, initialSelection, header }: Props) 
 
   const group = selection ? (groupBySlug.get(selection.party) ?? null) : null;
   const deputy = selection?.deputy ? (deputyById.get(selection.deputy) ?? null) : null;
-  const bench = useMemo(() => (group ? deputies.filter((item) => item.partySlug === group.party.slug) : []), [deputies, group]);
+  // By group, so the não inscritos (no party) have their bench too.
+  const bench = useMemo(() => (group ? deputies.filter((item) => item.group === group.group) : []), [deputies, group]);
 
   // The chosen party stands out.
   const highlighted = useMemo(() => (selection ? new Set([selection.party]) : null), [selection]);
@@ -56,7 +57,7 @@ export function ParliamentView({ parliament, initialSelection, header }: Props) 
   };
   const openDeputy = (id: number) => {
     const chosen = deputyById.get(id);
-    if (chosen) choose({ party: chosen.partySlug ?? selection?.party ?? "", deputy: id });
+    if (chosen) choose({ party: benchOf(chosen) ?? selection?.party ?? "", deputy: id });
   };
 
   const total = seatMap.seats.length;
@@ -164,10 +165,13 @@ function valid(
   if (!selection) return null;
   if (selection.deputy !== null) {
     const deputy = deputies.get(selection.deputy);
-    return deputy ? { party: deputy.partySlug ?? "", deputy: deputy.id } : null;
+    return deputy ? { party: benchOf(deputy) ?? "", deputy: deputy.id } : null;
   }
   return groups.has(selection.party) ? { party: selection.party, deputy: null } : null;
 }
+
+/** The bench a deputy sits with: their party's, or the não inscritos'. */
+const benchOf = (deputy: DeputySummary) => deputy.partySlug ?? (deputy.group === NON_ATTACHED_GROUP ? NON_ATTACHED.slug : null);
 
 const seatRank = (slug: string) => (SEAT_ORDER.includes(slug) ? SEAT_ORDER.indexOf(slug) : SEAT_ORDER.length);
 

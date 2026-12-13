@@ -1,13 +1,13 @@
 import { http, HttpResponse } from "msw";
 import type { ApiPartyVoteSummaryInput } from "@/lib/api/partyVotes";
-import { initiatives, parliament } from "./parliamentFixtures";
+import { initiatives, partyGroups } from "./parliamentFixtures";
 import { SYNCED_AT } from "./syncedAt";
 
 const API = "*/api/v2";
 
 /** Made-up totals: the bigger the group, the more it votes in favour; agreement falls with distance in the list. */
 function summary(slug: string): ApiPartyVoteSummaryInput | null {
-  const groups = parliament.groups ?? [];
+  const groups = partyGroups;
   const index = groups.findIndex((group) => group.party.slug === slug);
   if (index < 0) return null;
   const favor = 900 - index * 40;
