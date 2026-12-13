@@ -1,4 +1,5 @@
-import type { InitiativeStatus } from "./types";
+import { lisbonDayFrom } from "./format";
+import type { InitiativeStatus, PersonMention } from "./types";
 
 /** Seat colours. Each seat's party is also named on hover, in the card and in the list, so colour is never the only cue. */
 export const PARTY_COLORS: Record<string, string> = {
@@ -14,6 +15,14 @@ export const PARTY_COLORS: Record<string, string> = {
   chega: "#2b2f8f",
 };
 const FALLBACK_COLOR = "#8a8580";
+
+/**
+ * Deputies outside any group (the Parliament's "Ninsc"): someone who left their party's group keeps their seat, vote and
+ * mandate. Shown as a group of their own, in a neutral grey, never in the colour of the block their seat is in.
+ */
+export const NON_ATTACHED = { slug: "ninsc", acronym: "Não inscritos", name: "Deputados não inscritos" } as const;
+export const NON_ATTACHED_GROUP = "Ninsc";
+PARTY_COLORS[NON_ATTACHED.slug] = "#a8a29e";
 
 /**
  * Left to right as seen from the Mesa, as the chamber is usually read. In the official plan the smallest groups
@@ -44,8 +53,10 @@ export function ageOn(birthDate: string | null, now: Date): number | null {
   const match = birthDate?.match(/^(\d{4})-(\d{2})-(\d{2})/);
   if (!match) return null;
   const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
-  const hadBirthday = now.getMonth() + 1 > month || (now.getMonth() + 1 === month && now.getDate() >= day);
-  return now.getFullYear() - year - (hadBirthday ? 0 : 1);
+  // Lisbon's date, so the server and the browser agree whatever their clock zone.
+  const [nowYear, nowMonth, nowDay] = lisbonDayFrom(now.getTime(), 0).split("-").map(Number) as [number, number, number];
+  const hadBirthday = nowMonth > month || (nowMonth === month && nowDay >= day);
+  return nowYear - year - (hadBirthday ? 0 : 1);
 }
 
 const LEADER = /^(Presidente|Secretári[oa]-Geral|Porta-voz|Coordenador[a]?)\b(?!.*(Assembleia|Comiss|Grupo))/;
@@ -64,4 +75,11 @@ export function partyLeaders<T extends { partySlug: string | null; positions: st
     leader: leader ? { deputy: leader, title: leader.positions.find((position) => LEADER.test(position))! } : null,
     benchLeader,
   };
+}
+
+/** A deputy's news, those that name them in the headline first; otherwise in the API's order (newest first). */
+export function headlineMentionsFirst<T extends { people?: PersonMention[] }>(articles: T[], deputyId: number): T[] {
+  const inTitle = (article: T) =>
+    article.people?.some((person) => person.kind === "deputy" && person.id === String(deputyId) && person.matchedOn === "title") ?? false;
+  return [...articles.filter(inTitle), ...articles.filter((article) => !inTitle(article))];
 }

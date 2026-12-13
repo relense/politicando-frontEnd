@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Term } from "@/components/Glossary";
 import {
   getBudgetProposals,
   getBudgets,
@@ -141,7 +142,9 @@ export function BudgetBox({
       {box.state === "final" ? (
         <div className="mt-4 border-t border-line pt-3">
           <p className="flex items-center justify-between gap-2">
-            <span className={`${label} text-muted`}>Votação final global</span>
+            <span className={`${label} text-muted`}>
+              <Term id="votação final global">Votação final global</Term>
+            </span>
             <ToneBadge tone={/^aprovad/i.test(box.final.result) ? "approved" : "rejected"}>{box.final.result}</ToneBadge>
           </p>
           <ProvisionalNote vote={box.final} className="mt-1" />

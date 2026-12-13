@@ -39,8 +39,10 @@ const heading = "font-mono text-[11px] font-bold uppercase tracking-widest";
 export default async function FeedbackPage({ searchParams }: Props) {
   await connection();
   const params = await searchParams;
-  // Every page's «Diz-nos →» used to land here with the page filled in: that's the error form now.
-  if (params.pagina || params.ligacao) {
+  // Every page's «Diz-nos →» used to land here with the page filled in: that's the error form now. A number is this
+  // board's own page («Seguinte»), not a page of the site.
+  const sitePage = typeof params.pagina === "string" && !/^\d+$/.test(params.pagina);
+  if (sitePage || params.ligacao) {
     const query = new URLSearchParams({ tipo: "erro" });
     for (const key of ["pagina", "ligacao"] as const) {
       const value = params[key];

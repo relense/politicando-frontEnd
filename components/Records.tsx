@@ -1,23 +1,17 @@
 import Link from "next/link";
+import { Term as GlossaryTerm } from "@/components/Glossary";
 import type { CasePerson, CaseSummary, Term } from "@/lib/api/cases";
 import type { PersonKind, PersonRecords } from "@/lib/api/people";
 import { formatDate } from "@/lib/format";
 import { partyColor } from "@/lib/parliament";
 import { reviewedLabel, statusNote } from "@/lib/records";
 
-/** A stage or status as we label it, with its plain meaning one press away ("o que significa?"). */
+/** A stage or status as we label it, with its plain meaning (the API's) on the dotted word. */
 export function TermLabel({ term, className = "" }: { term: Term; className?: string }) {
-  if (!term.plain) return <span className={className}>{term.label}</span>;
   return (
-    <details className={`group inline-block align-baseline ${className}`}>
-      <summary className="inline cursor-pointer list-none [&::-webkit-details-marker]:hidden">
-        {term.label}{" "}
-        <span className="font-mono text-xs font-normal text-link underline">
-          o que significa?<span className="sr-only"> ({term.label})</span>
-        </span>
-      </summary>
-      <span className="mt-1 block max-w-prose rounded-lg bg-surface p-2 text-sm font-normal text-ink">{term.plain}</span>
-    </details>
+    <span className={className}>
+      <GlossaryTerm explain={term.plain}>{term.label}</GlossaryTerm>
+    </span>
   );
 }
 

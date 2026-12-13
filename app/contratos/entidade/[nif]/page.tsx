@@ -25,6 +25,7 @@ import {
 import { CONSORCIO, VALOR_CONTRATADO } from "@/lib/contractTerms";
 import { cpvCategories, mostValue } from "@/lib/cpvCategories";
 import { formatNumber, formatPercent } from "@/lib/format";
+import { BreadcrumbLd } from "@/components/BreadcrumbLd";
 
 type Props = { params: Promise<{ nif: string }>; searchParams: Promise<{ lado?: string | string[] }> };
 
@@ -63,14 +64,18 @@ const FEW = 5;
  */
 type National = NationalShares & { limited: NationalShares; plain: Record<string, string> };
 
-/** A private individual has no page, not even by typing the NIF: their contracts still show in the lists. */
-const loadParty = cache(async (nif: string) => {
+/**
+ * A private individual has no page, not even by typing the NIF: their contracts still show in the lists. An API too
+ * busy to answer (503, or down) is "busy": the page says to come back in a moment instead of failing.
+ */
+const loadParty = cache(async (nif: string): Promise<ContractPartyDetail | null | "busy"> => {
   if (!isNif(nif)) return null;
   try {
     const party = await getContractParty(nif);
     return party.person ? null : party;
   } catch (error) {
     if (error instanceof ApiError && (error.status === 404 || error.status === 400)) return null;
+    if (error instanceof ApiError && (error.status === null || error.status >= 500)) return "busy";
     throw error;
   }
 });
@@ -89,6 +94,7 @@ function shownSide(party: ContractPartyDetail, lado: string | string[] | undefin
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const party = await loadParty((await params).nif);
   if (!party) return { title: "Entidade não encontrada" };
+  if (party === "busy") return { title: "Contratos públicos", robots: { index: false } };
   const { shown, both, asked } = shownSide(party, (await searchParams).lado);
   const view = SIDES[shown];
   const side = shown === "comprador" ? party.asEntity : party.asSupplier;
@@ -131,21 +137,13 @@ function Side({ shown, side, national }: { shown: SideKey; side: ContractSide; n
         </div>
         <div>
           <dt className="font-mono text-xs text-muted">
-            <Term term="valor contratado" explain={VALOR_CONTRATADO}>
-              Valor contratado
-            </Term>
+            <Term id="valor contratado">Valor contratado</Term>
           </dt>{" "}
           <dd className="text-2xl font-bold tabular-nums">{formatEurosDetail(side.total)}</dd>{" "}
         </div>
         <div className="col-span-2 sm:col-span-1">
           <dt className="font-mono text-xs text-muted">
-            {explainDirect ? (
-              <Term term="um ajuste direto" explain={explainDirect}>
-                Por ajuste direto
-              </Term>
-            ) : (
-              "Por ajuste direto"
-            )}
+            {explainDirect ? <Term explain={explainDirect}>Por ajuste direto</Term> : "Por ajuste direto"}
           </dt>{" "}
           <dd className="text-2xl font-bold tabular-nums">{formatNumber(side.directAwards)}</dd>{" "}
           <dd className="font-mono text-xs text-muted">
@@ -180,11 +178,8 @@ function Side({ shown, side, national }: { shown: SideKey; side: ContractSide; n
       )}
       {side.consortium && side.consortium.count > 0 && (
         <p className="mt-3 text-sm text-muted">
-          Inclui {contractsLabel(side.consortium.count)}{" "}
-          <Term term="um contrato em consórcio" explain={CONSORCIO}>
-            em consórcio
-          </Term>{" "}
-          ({formatEurosDetail(side.consortium.total)}).
+          Inclui {contractsLabel(side.consortium.count)} <Term id="consórcio">em consórcio</Term> (
+          {formatEurosDetail(side.consortium.total)}).
         </p>
       )}
       {charts && (
@@ -245,6 +240,7 @@ export default async function ContractPartyPage({ params, searchParams }: Props)
     searchParams,
   ]);
   if (!party) notFound();
+  if (party === "busy") return <Busy />;
   const { shown, both } = shownSide(party, lado);
   const role = both ? "Entidade pública e fornecedor" : shown === "comprador" ? "Entidade pública" : "Fornecedor do Estado";
   const view = SIDES[shown];
@@ -258,6 +254,12 @@ export default async function ContractPartyPage({ params, searchParams }: Props)
 
   return (
     <div data-wide className="pb-4">
+      <BreadcrumbLd
+        items={[
+          { name: "Contratos públicos", path: "/contratos" },
+          { name: party.name, path: `/contratos/entidade/${party.nif}` },
+        ]}
+      />
       <Link href="/contratos" className="mb-6 inline-block font-mono text-sm text-muted hover:text-ink hover:underline">
         ← Contratos públicos
       </Link>
@@ -312,6 +314,17 @@ export default async function ContractPartyPage({ params, searchParams }: Props)
         conclusões sobre um contrato em particular.
       </p>
       <ContractsSource updatedAt={updated?.updatedAt} source={updated?.source} />
+    </div>
+  );
+}
+
+function Busy() {
+  return (
+    <div data-wide>
+      <h1 className="text-3xl font-bold leading-tight sm:text-4xl">Contratos públicos</h1>
+      <p className="mt-6 rounded-2xl border border-dashed border-line p-8 text-center text-muted">
+        Os contratos estão com muita procura neste momento. Tenta daqui a pouco.
+      </p>
     </div>
   );
 }

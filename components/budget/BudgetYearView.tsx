@@ -1,4 +1,5 @@
 import Form from "next/form";
+import { Term } from "@/components/Glossary";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import {
@@ -239,16 +240,19 @@ export function BudgetYearView({
           <p className="mt-2 flex flex-wrap items-center gap-2 font-mono text-xs text-muted">
             {stage && <ToneBadge tone={stage.tone}>{stage.label}</ToneBadge>}{" "}
             {final ? (
-              <span>Votação final global a {formatDate(final.date)}</span>
+              <span>
+                <Term id="votação final global">Votação final global</Term> a {formatDate(final.date)}
+              </span>
             ) : general ? (
               <span>
-                {/^aprovad/i.test(general.result) ? "Aprovado" : "Chumbado"} na generalidade a {formatDate(general.date)}
+                {/^aprovad/i.test(general.result) ? "Aprovado" : "Chumbado"} na <Term id="generalidade">generalidade</Term> a{" "}
+                {formatDate(general.date)}
               </span>
             ) : null}{" "}
             {finalSession && general && <span aria-hidden="true">·</span>}{" "}
             {finalSession && (
               <span>
-                Votação final global marcada para {formatDate(finalSession.startsAt)}
+                <Term id="votação final global">Votação final global</Term> marcada para {formatDate(finalSession.startsAt)}
                 {!finalSession.allDay && sessionTime(finalSession.startsAt) ? `, às ${sessionTime(finalSession.startsAt)}` : ""}
               </span>
             )}{" "}

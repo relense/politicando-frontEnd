@@ -1,4 +1,5 @@
-import { decode } from "he";
+import { decodeEntities as decode } from "#decode-entities";
+import { isElectionType } from "@/lib/elections";
 import type {
   Article,
   ArticleKind,
@@ -6,6 +7,7 @@ import type {
   Election,
   ElectionList,
   ElectionResult,
+  ElectionType,
   ElectionTurnout,
   Place,
   DeputyDetail,
@@ -31,7 +33,8 @@ import type {
   EditorialPost,
 } from "@/lib/types";
 import { newsExcerpt } from "@/lib/format";
-import { leaderSchema, positionDateSchema, type ApiLeader } from "./schemas";
+import { NON_ATTACHED, NON_ATTACHED_GROUP } from "@/lib/parliament";
+import { leaderSchema, partyElectionListSchema, positionDateSchema, type ApiLeader } from "./schemas";
 import { sourceName } from "@/lib/sources";
 import type {
   ApiArticle,
@@ -97,6 +100,11 @@ function mapLeader(leader: ApiLeader): PartyLeader {
         : null,
     since: leader.since ?? null,
     sinceSource,
+    verified:
+      leader.verifiedAt && leader.verifiedHow
+        ? { at: leader.verifiedAt, how: leader.verifiedHow, source: safeHttpUrl(leader.verifiedSource) }
+        : null,
+    disputed: leader.disputed ? { note: leader.disputed.note, source: safeHttpUrl(leader.disputed.source) } : null,
   };
 }
 
@@ -105,7 +113,15 @@ export function mapPartyOverview(party: ApiParty): PartyOverview {
   return {
     ...mapParty(party),
     seats: party.assemblySeats ?? 0,
-    lastElection: party.lastElection ?? null,
+    lastElection: party.lastElection
+      ? {
+          id: party.lastElection.id,
+          votes: party.lastElection.votes,
+          validPct: party.lastElection.validPct ?? null,
+          mandates: party.lastElection.mandates ?? null,
+          coalition: party.lastElection.coalition,
+        }
+      : null,
     governmentMembers: party.governmentMembers ?? 0,
     leader: leader
       ? {
@@ -126,7 +142,19 @@ export function mapPartyStanding(party: ApiParty): PartyStanding | null {
   const seats = party.assemblySeats ?? 0;
   const election = party.lastElection;
   if (seats === 0 && !election) return null;
-  return { seats, votes: election?.votes ?? 0, validPct: election?.validPct ?? 0, coalition: election?.coalition ?? false };
+  return {
+    seats,
+    votes: election?.votes ?? 0,
+    // Unknown stays unknown: never shown as 0%.
+    validPct: election?.validPct ?? null,
+    coalition: election?.coalition ?? false,
+    // One list we can't read is dropped; the rest still show.
+    lists: (election?.byList ?? []).flatMap((item) => {
+      const parsed = partyElectionListSchema.safeParse(item);
+      return parsed.success ? [{ ...parsed.data, validPct: parsed.data.validPct ?? null, mandates: parsed.data.mandates ?? null }] : [];
+    }),
+    asOf: party.asOf ?? null,
+  };
 }
 
 const ARTICLE_KINDS: Record<ArticleKind, string> = { news: "Notícia", opinion: "Opinião", podcast: "Podcast", newsletter: "Newsletter" };
@@ -193,6 +221,10 @@ export function mapDeputySummary(deputy: ApiDeputySummary): DeputySummary {
   };
 }
 
+/** The party a group without one stands for: the não inscritos, or (from an API we don't know yet) the group itself. */
+const groupParty = (group: string) =>
+  group === NON_ATTACHED_GROUP ? { ...NON_ATTACHED } : { slug: group.toLowerCase(), acronym: group, name: group };
+
 export function mapParliament(parliament: ApiParliament): Parliament {
   return {
     legislature: parliament.legislature,
@@ -201,12 +233,12 @@ export function mapParliament(parliament: ApiParliament): Parliament {
       ...parliament.seatMap,
       seats: parliament.seatMap.seats.map(({ party, deputyId, estimated, ...seat }) => ({
         ...seat,
-        partySlug: party,
+        partySlug: party ?? groupParty(seat.group).slug,
         deputyId: deputyId ?? null,
         estimated: estimated ?? false,
       })),
     },
-    groups: parliament.groups,
+    groups: parliament.groups.map((group) => ({ ...group, party: group.party ?? groupParty(group.group) })),
     deputies: parliament.deputies.map(mapDeputySummary),
     initiativeCounts: parliament.initiativeCounts ?? {},
   };
@@ -353,12 +385,21 @@ export function mapDeputyDetail(deputy: ApiDeputyDetail): DeputyDetail {
     }),
     initiatives: { ...deputy.initiatives, latest: deputy.initiatives.latest.map(mapInitiative) },
     articles: deputy.articles.map(mapArticle),
+    asOf: deputy.asOf ?? null,
   };
 }
 
 export function mapDeputyVotes(page: ApiDeputyVotesPage): DeputyVotesPage {
+  const { votesRecorded, votesInferred, againstCaucus, ...counts } = page.summary;
   return {
-    summary: page.summary,
+    asOf: page.asOf ?? null,
+    summary: {
+      ...counts,
+      caucus:
+        votesRecorded != null && votesInferred != null && againstCaucus != null
+          ? { recorded: votesRecorded, inferred: votesInferred, against: againstCaucus }
+          : null,
+    },
     votes: page.items.map((item) => ({
       initiative: { ...item.initiative, number: item.initiative.number ?? null, title: plainText(item.initiative.title) },
       vote: { ...item.vote, date: item.vote.date ?? null, phase: item.vote.phase ?? null },
@@ -465,7 +506,7 @@ const mapElectionList = (item: ApiElectionList): ElectionList => ({
 
 const mapPlace = (place: ApiPlace): Place => ({ key: place.key, name: place.name, level: place.level, dicofre: place.dicofre ?? null });
 
-const mapElectionSummary = (election: ApiElectionResult["election"]) => ({
+const mapElectionSummary = (election: ApiElectionResult["election"] & { type: ElectionType }) => ({
   id: election.id,
   type: election.type,
   name: election.name,
@@ -474,20 +515,28 @@ const mapElectionSummary = (election: ApiElectionResult["election"]) => ({
   sourceUrl: safeHttpUrl(election.sourceUrl),
   deepestLevel: election.deepestLevel ?? null,
   round: election.round ?? null,
+  questions: election.questions ?? null,
 });
 
+const knownType = <T extends { type: string }>(item: T): item is T & { type: ElectionType } => isElectionType(item.type);
+
+/** Kinds this site doesn't know yet are left out. */
 export function mapElections(api: ApiElections): Election[] {
-  return api.items.map((item) => ({
+  return api.items.filter(knownType).map((item) => ({
     ...mapElectionSummary(item),
     turnout: mapTurnout(item.turnout),
     winner: item.winner ? mapElectionList(item.winner) : null,
+    podium: (item.podium ?? []).map(mapElectionList),
     imported: item.imported ?? true,
   }));
 }
 
-export function mapElectionResult(api: ApiElectionResult): ElectionResult {
+/** Null for a kind this site doesn't know yet. */
+export function mapElectionResult(api: ApiElectionResult): ElectionResult | null {
+  const { election } = api;
+  if (!knownType(election)) return null;
   return {
-    election: mapElectionSummary(api.election),
+    election: mapElectionSummary(election),
     organ: api.organ,
     place: mapPlace(api.place),
     breadcrumb: api.breadcrumb.map(mapPlace),

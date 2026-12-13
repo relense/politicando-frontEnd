@@ -2,10 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { AddToCalendar } from "@/components/AddToCalendar";
+import { OpenAtEvent } from "@/components/OpenAtEvent";
 import { PartyLogo } from "@/components/PartyLogo";
 import {
   AGENDA_KINDS,
   DISTRICTS,
+  focusEventOf,
   isAgendaKind,
   KIND_LABELS,
   mapUrl,
@@ -69,6 +71,8 @@ export default async function AgendaPage({ searchParams }: Props) {
   ]);
   const now = requestTime();
   const days = groupByDay(page?.items ?? []);
+  // Further pages start later on; only the first opens at what's on now.
+  const focus = cursor ? null : focusEventOf(page?.items ?? [], now);
   const filtered = filter.kinds.length > 0 || filter.district !== null || filter.open;
   const chip = (pressed: boolean) =>
     `inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 font-mono text-xs font-bold ${
@@ -185,6 +189,7 @@ export default async function AgendaPage({ searchParams }: Props) {
                   </ol>
                 </section>
               ))}
+              {focus && <OpenAtEvent id={focus} />}
               {page.nextCursor && (
                 <Link
                   href={hrefOf(filter, { depois: page.nextCursor })}

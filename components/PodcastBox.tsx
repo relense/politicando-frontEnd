@@ -271,22 +271,27 @@ function SpotifyPlayer({ embedUrl, autoplay }: { embedUrl: string; autoplay: boo
     if (!uri || !host.current) return setPlain(true);
     let controller: Controller | null = null;
     let done = false;
+    // Gone before Spotify answered (another episode, the plain player, or the page left): make no player.
+    let cancelled = false;
     // Spotify replaces the element it's given with its iframe, so it gets one React doesn't manage.
     const target = document.createElement("div");
     host.current.replaceChildren(target);
     const fallback = window.setTimeout(() => !done && setPlain(true), 4000);
     loadIframeApi()
-      .then((api) =>
+      .then((api) => {
+        if (cancelled) return;
         api.createController(target, { uri, width: "100%", height: PLAYER_HEIGHT }, (created) => {
+          if (cancelled) return created.destroy?.();
           done = true;
           window.clearTimeout(fallback);
           controller = created;
           created.addListener("ready", () => created.play());
-        }),
-      )
-      .catch(() => setPlain(true));
+        });
+      })
+      .catch(() => !cancelled && setPlain(true));
     const element = host.current;
     return () => {
+      cancelled = true;
       window.clearTimeout(fallback);
       controller?.destroy?.();
       element.replaceChildren();

@@ -20,6 +20,12 @@ only `lib/api/` knows their shape. For local work, run either the mock (`npm run
 
 ## Being deployed
 
+- **Não inscritos and leader checks (backend PR #84):**
+  - `GET /parliament` gives seats and groups with `group: "Ninsc"` and `party: null`. The frontend reads them as a grey
+    «Não inscritos» bench (`NON_ATTACHED` in `lib/parliament.ts`), and the parties page has a card for them. Before
+    this, a seat with `party: null` would have failed the whole page.
+  - `leader.verifiedAt` / `verifiedHow` / `verifiedSource` show as «Verificado a …» under the leader.
+  - `leader.disputed` shows its note with a source link, and the leader stays shown.
 - **A photo per outlet:** `imageUrl` on each `sources[]` item of `/stories`, `/stories/:id` and `/today` (null when
   that article has none). The frontend already reads it (`storyPhoto` in `lib/api/stories.ts`): a card then shows its
   headline outlet's own photo, and borrows another outlet's, credited, only when it has none.
@@ -50,6 +56,34 @@ These were asked before and may already be done; check with the backend before b
 - **Hiding comments in admin,** without SQL.
 - **A dedicated sitemap list,** instead of walking pages of articles.
 
+## Asked: what each initiative proposes (12 Dec 2026)
+
+The owner wants an initiative's page to say, in a few plain sentences, what it proposes: what changes, and for whom.
+Right now, readers see only the title ("Alargamento da Licença Parental Inicial") and what kind of initiative it is.
+`plain.title` only trims the title's legal wording, so it can't say this. The frontend has no source for it, so
+nothing shows until the API sends it.
+
+On `GET /initiatives/:id` (the detail only, not the list), next to `plain`:
+
+```json
+"summary": {
+  "text": "(illustrative) Propõe alargar a licença parental inicial e permitir que os dias a mais sejam partilhados entre os dois pais.",
+  "source": "https://app.parlamento.pt/webutils/docs/doc.pdf?path=...",
+  "generated": true,
+  "updatedAt": "2026-12-12"
+}
+```
+
+- `text`: 2–3 short sentences in European Portuguese, written from the initiative's own official text (`textUrl`, or
+  its «exposição de motivos»). It says what the initiative changes, not whether it is good. Neutral wording only. No
+  figures or names that aren't in the text.
+- `source`: the document the summary was written from (normally `textUrl`). The page links "Ler o texto oficial".
+- `generated`: true when written by AI, so the page can say so discreetly, as it does for the blog.
+- `summary: null` when there's no text to read (not yet published, or unreadable). The page then shows nothing
+  extra.
+- Laws already published in the Diário da República come with their official «Sumário». When there is one, it can go
+  in `text` with `generated: false`.
+
 ## Asked: when each deputy's post began (11 Dec 2026)
 
 The deputy page's «Cargo» says since when the post is held, linked to the source that gives the day, and for how long:
@@ -73,6 +107,32 @@ On `GET /deputies/:id`, next to `positions`, one entry per current post:
   that file (or the deputy's Parliament page) as `source`.
 - `since: null` (and no `source`) when no source gives the day, as for Isabel Mendes Lopes today: the page then shows
   the post alone. A date is never sent without its source.
+
+## Asked: how each party voted, on the initiatives list (11 Dec 2026)
+
+The `/iniciativas` cards will show the last vote as one bar split into a favor, contra and abstenção segment, sized by
+deputies, with the acronyms under it: "A favor: PAN L BE PCP JPP · Contra: PSD CH CDS · Abst.: PS IL". Today only
+`GET /initiatives/:id` says who voted how, and `count: null` (the whole group) doesn't say how many deputies that is.
+
+On `GET /initiatives`, inside `lastVote` (still `null` when never voted), the same lists as `votes` on
+`GET /initiatives/:id`, each entry with `deputies`, how many deputies it stands for:
+
+```jsonc
+"lastVote": {
+  "date": "2026-12-04", "phase": "Votação na generalidade", "result": "Rejeitado", "unanimous": false,
+  "favor":      [{ "party": "pan", "count": null, "deputies": 1 }, { "party": "livre", "count": null, "deputies": 6 }],
+  "against":    [{ "party": "psd", "count": null, "deputies": 89 }, { "party": "chega", "count": null, "deputies": 60 }],
+  "abstention": [{ "party": "ps", "count": null, "deputies": 57 }, { "party": "ps", "count": 1, "deputies": 1 }],
+  "absent": []
+}
+```
+
+- `party` and `count` as on `GET /initiatives/:id` (our slug, or the parliament's acronym for groups we don't list).
+- `deputies`: `count` when the record gives one; for a whole group (`count: null`), the group's seats on the vote's
+  day, less those of its deputies listed elsewhere in the same vote. `null` when that isn't known: the bar is then left
+  out and only the acronyms show.
+- The same `deputies` on `GET /initiatives/:id` `votes` would let the detail page use the same bar (not needed now).
+- Order within each list: most deputies first.
 
 ## Search, one request per section (10 Dec 2026)
 

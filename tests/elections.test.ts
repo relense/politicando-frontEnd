@@ -47,7 +47,7 @@ const party = (slug: string, acronym: string, name = acronym): Party => ({ slug,
 
 describe("elections API", () => {
   it("lists elections and filters by type", async () => {
-    expect((await getElections()).length).toBe(15);
+    expect((await getElections()).length).toBe(22);
     const legislativas = await getElections("legislativas");
     expect(legislativas.every((election) => election.type === "legislativas")).toBe(true);
     expect(legislativas.find((election) => !election.imported)?.id).toBe("legislativas-2019");
@@ -77,7 +77,7 @@ describe("elections API", () => {
       organ: "AR",
       place: { key: "GLOBAL-990000", name: "Total", level: "global" },
     });
-    expect(mapElectionResult(raw).election.sourceUrl).toBeNull();
+    expect(mapElectionResult(raw)!.election.sourceUrl).toBeNull();
   });
 
   it("builds addresses, leaving the main body out", () => {
@@ -103,9 +103,9 @@ describe("party standings and order", () => {
   it("orders by seats, then votes, keeping the rest alphabetical; by name changes nothing", () => {
     const parties = [party("a", "A"), party("b", "B"), party("c", "C"), party("d", "D")];
     const standings = {
-      b: { seats: 10, votes: 100, validPct: 1, coalition: false },
-      c: { seats: 10, votes: 200, validPct: 2, coalition: false },
-      d: { seats: 0, votes: 50, validPct: 0.5, coalition: false },
+      b: { seats: 10, votes: 100, validPct: 1, coalition: false, lists: [], asOf: null },
+      c: { seats: 10, votes: 200, validPct: 2, coalition: false, lists: [], asOf: null },
+      d: { seats: 0, votes: 50, validPct: 0.5, coalition: false, lists: [], asOf: null },
     };
     expect(sortParties(parties, standings, "votes").map((item) => item.slug)).toEqual(["c", "b", "d", "a"]);
     expect(sortParties(parties, standings, "name").map((item) => item.slug)).toEqual(["a", "b", "c", "d"]);
@@ -221,6 +221,8 @@ describe("election wording and chamber", () => {
     );
     expect(majorityNote(120, 230)).toBe("120 de 230 mandatos · maioria absoluta");
     expect(majorityNote(77, 230)).toBe("77 de 230 mandatos · faltaram 39 para a maioria");
+    expect(majorityNote(28, 57)).toBe("28 de 57 mandatos · faltou 1 para a maioria");
+    expect(majorityNote(28, 57, false)).toBe("28 de 57 mandatos · falta 1 para a maioria");
   });
 
   it("draws a chamber of any size with every seat once", () => {

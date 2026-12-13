@@ -1,3 +1,4 @@
+import { Term } from "@/components/Glossary";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { connection } from "next/server";
@@ -174,7 +175,11 @@ export default async function HistoryPage() {
           <Fact
             value={String(stats.fell)}
             label="caíram no Parlamento"
-            note="moção de censura, de confiança ou programa rejeitado"
+            note={
+              <>
+                <Term id="moção de censura">moção de censura</Term>, de <Term id="moção de confiança">confiança</Term> ou programa rejeitado
+              </>
+            }
             color={TONE_COLOR.fell}
           />
           <Fact
@@ -279,7 +284,7 @@ export default async function HistoryPage() {
   );
 }
 
-function Fact({ value, label, note, color }: { value: string; label: string; note: string; color?: string }) {
+function Fact({ value, label, note, color }: { value: string; label: string; note: React.ReactNode; color?: string }) {
   return (
     <div
       className="flex flex-col-reverse justify-end rounded-2xl border border-line p-4"

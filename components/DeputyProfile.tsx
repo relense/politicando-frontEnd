@@ -1,11 +1,12 @@
 "use client";
 
+import { Term } from "@/components/Glossary";
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import { formatDate } from "@/lib/format";
 import { headlineOf, initiativePath } from "@/lib/initiatives";
-import { ageOn, partyColor, STATUS_LABELS } from "@/lib/parliament";
+import { ageOn, headlineMentionsFirst, partyColor, STATUS_LABELS } from "@/lib/parliament";
 import { photoSource } from "@/lib/photos";
 import type { DeputyDetail, DeputySummary } from "@/lib/types";
 
@@ -77,7 +78,9 @@ export function DeputyFacts({ summary, detail }: { summary: DeputySummary; detai
         .filter((fact): fact is [string, string] => fact[1] !== null && fact[1] !== "")
         .map(([label, value]) => (
           <div key={label} className="min-w-0">
-            <dt className="font-mono text-[11px] uppercase tracking-wider text-muted">{label}</dt>
+            <dt className="font-mono text-[11px] uppercase tracking-wider text-muted">
+              {label === "Círculo" ? <Term id="círculo">{label}</Term> : label}
+            </dt>
             <dd className="text-sm font-bold">{value}</dd>
           </div>
         ))}
@@ -108,7 +111,8 @@ export function DeputyInitiatives({ detail, limit }: { detail: DeputyDetail; lim
 }
 
 export function DeputyArticles({ detail, limit }: { detail: DeputyDetail; limit?: number }) {
-  const items = limit ? detail.articles.slice(0, limit) : detail.articles;
+  const ordered = headlineMentionsFirst(detail.articles, detail.id);
+  const items = limit ? ordered.slice(0, limit) : ordered;
   if (items.length === 0) return <p className="text-sm text-muted">Sem notícias recentes que o mencionem.</p>;
   return (
     <ul className="divide-y divide-line">

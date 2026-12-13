@@ -1,8 +1,9 @@
+import { Term } from "@/components/Glossary";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
-import { cache } from "react";
+import { cache, Suspense } from "react";
 import { ConsortiumBadge, ContractList, Sep, ContractsSource, PartyName, ProcedureBadge } from "@/components/ContractViews";
 import { ApiError } from "@/lib/api/client";
 import {
@@ -13,9 +14,12 @@ import {
   getSimilarContracts,
   isContractId,
   perYear,
+  type ContractDetail,
 } from "@/lib/api/contracts";
 import { cpvCategory } from "@/lib/cpvCategories";
 import { formatLongDate, formatNumber } from "@/lib/format";
+import { BreadcrumbLd } from "@/components/BreadcrumbLd";
+import { pageTitle } from "@/lib/seo";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -45,7 +49,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const entity = contract.entities[0]?.name;
   const supplier = contract.suppliers[0]?.name;
   return {
-    title: clip(contract.object, 70),
+    title: pageTitle(contract.object),
     description: clip(
       `${contract.procedure.label}${entity ? ` de ${entity}` : ""}${supplier ? ` a ${supplier}` : ""}${
         contract.price !== null ? `, por ${formatEuros(contract.price)} sem IVA` : ""
@@ -56,7 +60,30 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-function Row({ label, children }: { label: string; children: ReactNode }) {
+/** "Contratos parecidos", left out when there are none or the API couldn't say (busy: the page is then kept 5 minutes). */
+async function SimilarContracts({ contract }: { contract: ContractDetail }) {
+  const similar = await getSimilarContracts(contract);
+  if (!similar || similar.items.length === 0) return null;
+  return (
+    <section aria-labelledby="parecidos" className="mt-10">
+      <h2 id="parecidos" className="text-xl font-bold">
+        Contratos parecidos
+      </h2>
+      <p className="mt-1 text-sm text-muted">
+        {similar.scope === "code" ? "Mesmo tipo de compra" : "Mesma categoria"}
+        {similar.value === "similar" ? " e valor semelhante." : "."}
+      </p>
+      {similar.value === "closest" && (
+        <p className="mt-1 text-sm">Não há contratos de valor semelhante com este código. Estes são os mais próximos.</p>
+      )}
+      <div className="mt-4">
+        <ContractList contracts={similar.items} label="Contratos parecidos" />
+      </div>
+    </section>
+  );
+}
+
+function Row({ label, children }: { label: ReactNode; children: ReactNode }) {
   return (
     <div className="grid gap-1 border-t border-line py-3 sm:grid-cols-[12rem_1fr] sm:gap-4">
       <dt className="font-mono text-xs text-muted sm:pt-0.5">{label}</dt>
@@ -72,10 +99,15 @@ export default async function ContractPage({ params }: Props) {
   const sentence = contractSentence(contract);
   const yearly = perYear(contract.price, contract.deadlineDays);
   const category = contract.cpv ? cpvCategory(contract.cpv.code.slice(0, 2)) : null;
-  const similar = await getSimilarContracts(contract);
 
   return (
     <article className="pb-4" data-wide>
+      <BreadcrumbLd
+        items={[
+          { name: "Contratos públicos", path: "/contratos" },
+          { name: contract.object, path: `/contratos/${contract.id}` },
+        ]}
+      />
       <Link href="/contratos" className="mb-6 inline-block font-mono text-sm text-muted hover:text-ink hover:underline">
         ← Contratos públicos
       </Link>
@@ -172,7 +204,13 @@ export default async function ContractPage({ params }: Props) {
           {contract.frameworkAgreement && <Row label="Acordo-quadro">{contract.frameworkAgreement}</Row>}
           {contract.centralized && <Row label="Compra centralizada">Feita através de uma central de compras</Row>}
           {contract.cpv && (
-            <Row label="Categoria (CPV)">
+            <Row
+              label={
+                <>
+                  Categoria (<Term id="CPV">CPV</Term>)
+                </>
+              }
+            >
               {/* The plain category first, "Outros" too; the code and its official description as published. */}
               {category && (
                 <>
@@ -212,23 +250,10 @@ export default async function ContractPage({ params }: Props) {
         </dl>
       </section>
 
-      {similar.items.length > 0 && (
-        <section aria-labelledby="parecidos" className="mt-10">
-          <h2 id="parecidos" className="text-xl font-bold">
-            Contratos parecidos
-          </h2>
-          <p className="mt-1 text-sm text-muted">
-            {similar.scope === "code" ? "Mesmo tipo de compra" : "Mesma categoria"}
-            {similar.value === "similar" ? " e valor semelhante." : "."}
-          </p>
-          {similar.value === "closest" && (
-            <p className="mt-1 text-sm">Não há contratos de valor semelhante com este código. Estes são os mais próximos.</p>
-          )}
-          <div className="mt-4">
-            <ContractList contracts={similar.items} label="Contratos parecidos" />
-          </div>
-        </section>
-      )}
+      {/* Streamed: the contract shows at once, even while the API is slow to find similar ones. */}
+      <Suspense fallback={null}>
+        <SimilarContracts contract={contract} />
+      </Suspense>
 
       <ContractsSource />
     </article>

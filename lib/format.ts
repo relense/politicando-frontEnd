@@ -34,6 +34,16 @@ export function formatDate(value: string | null | undefined): string | null {
   return `${p.day}-${p.month}-${p.year}`;
 }
 
+/** "09/12/2026": a sync time read in Lisbon, a plain "YYYY-MM-DD" day as itself. */
+export function formatSlashDate(value: string | null | undefined): string | null {
+  const day = value?.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (day) return `${day[3]}/${day[2]}/${day[1]}`;
+  const date = parse(value);
+  if (!date) return null;
+  const p = parts(date);
+  return `${p.day}/${p.month}/${p.year}`;
+}
+
 /** "há 5 min", "há 3 h", "há 2 dias"; a plain date after a week. */
 export function formatRelative(value: string | null | undefined, now: number): string | null {
   const date = parse(value);
@@ -189,9 +199,11 @@ export function formatTenure(since: string | null | undefined, today: Date): str
   const match = since ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(since) : null;
   if (!match) return null;
   const [year, month, day] = match.slice(1).map(Number) as [number, number, number];
-  let months = (today.getUTCFullYear() - year) * 12 + (today.getUTCMonth() + 1 - month);
-  if (today.getUTCDate() < day) months--;
-  if (months < 0 || (months === 0 && Date.UTC(year, month - 1, day) > today.getTime())) return null;
+  // Lisbon's date, not the server's.
+  const [nowYear, nowMonth, nowDay] = lisbonDayFrom(today.getTime(), 0).split("-").map(Number) as [number, number, number];
+  let months = (nowYear - year) * 12 + (nowMonth - month);
+  if (nowDay < day) months--;
+  if (months < 0 || (months === 0 && Date.UTC(year, month - 1, day) > Date.UTC(nowYear, nowMonth - 1, nowDay))) return null;
   if (months === 0) return "menos de um mês";
   const years = Math.floor(months / 12);
   const rest = months % 12;

@@ -2,10 +2,17 @@ import { z } from "zod";
 import type { Initiative } from "@/lib/types";
 import { cached, request } from "./client";
 import { mapInitiative } from "./mappers";
-import { initiativeSchema } from "./schemas";
+import { asOfSchema, initiativeSchema, readable } from "./schemas";
 
 /** How a party's group voted in this legislature: totals and how often it voted with each other party. */
-const summarySchema = z.object({
+const optionalCount = z.number().nullish().catch(null);
+const optionalDay = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .nullish()
+  .catch(null);
+
+export const partyVoteSummarySchema = z.object({
   legislature: z.string().nullish(),
   summary: z.object({
     total: z.number(),
@@ -16,11 +23,25 @@ const summarySchema = z.object({
     split: z.number().nullish(),
   }),
   agreement: z.array(
-    z.object({ party: z.object({ slug: z.string(), acronym: z.string() }), compared: z.number(), pct: z.number().nullable() }),
+    z.object({
+      party: z.object({ slug: z.string(), acronym: z.string() }),
+      compared: z.number(),
+      pct: z.number().nullable(),
+      // What «same» is made of: both for, both against, both abstaining (which counts as agreeing).
+      bothFavor: optionalCount,
+      bothAgainst: optionalCount,
+      bothAbstained: optionalCount,
+      /** The first and last vote compared. */
+      from: optionalDay,
+      to: optionalDay,
+    }),
   ),
+  /** The method in one Portuguese paragraph, shown under the chart. */
+  agreementDefinition: z.string().nullish().catch(null),
+  asOf: asOfSchema,
 });
 
-export type ApiPartyVoteSummaryInput = z.input<typeof summarySchema> & { items?: unknown[]; total?: number };
+export type ApiPartyVoteSummaryInput = z.input<typeof partyVoteSummarySchema> & { items?: unknown[]; total?: number };
 
 export type PartyVoteSummary = {
   legislature: string | null;
@@ -31,10 +52,26 @@ export type PartyVoteSummary = {
   /** Votes where part of the group voted otherwise. */
   split: number;
   /** Other parties with seats, most aligned first; only those with something to compare. */
-  agreement: { slug: string; acronym: string; pct: number }[];
+  agreement: PartyAgreement[];
+  /** How agreement is counted, from the API; null when it doesn't say. */
+  definition: string | null;
+  /** The last parliament sync (ISO time); null when the API doesn't say. */
+  asOf: string | null;
 };
 
-export function mapPartyVoteSummary(raw: z.infer<typeof summarySchema>): PartyVoteSummary {
+export type PartyAgreement = {
+  slug: string;
+  acronym: string;
+  pct: number;
+  /** Votes compared, between `from` and `to` ("YYYY-MM-DD", null when the API doesn't say). */
+  compared: number;
+  from: string | null;
+  to: string | null;
+  /** The agreeing votes by kind; null from an older API. */
+  both: { favor: number; against: number; abstained: number } | null;
+};
+
+export function mapPartyVoteSummary(raw: z.infer<typeof partyVoteSummarySchema>): PartyVoteSummary {
   return {
     legislature: raw.legislature ?? null,
     total: raw.summary.total,
@@ -44,15 +81,30 @@ export function mapPartyVoteSummary(raw: z.infer<typeof summarySchema>): PartyVo
     split: raw.summary.split ?? 0,
     agreement: raw.agreement
       .filter((item): item is typeof item & { pct: number } => item.pct !== null && item.compared > 0)
-      .map((item) => ({ slug: item.party.slug, acronym: item.party.acronym, pct: item.pct }))
+      .map((item) => ({
+        slug: item.party.slug,
+        acronym: item.party.acronym,
+        pct: item.pct,
+        compared: item.compared,
+        from: item.from ?? null,
+        to: item.to ?? null,
+        both:
+          item.bothFavor != null && item.bothAgainst != null && item.bothAbstained != null
+            ? { favor: item.bothFavor, against: item.bothAgainst, abstained: item.bothAbstained }
+            : null,
+      }))
       .sort((a, b) => b.pct - a.pct),
+    definition: raw.agreementDefinition?.trim() || null,
+    asOf: raw.asOf ?? null,
   };
 }
 
 /** Null when the party has no votes recorded (or the API can't say), so the block is left out. */
 export async function getPartyVoteSummary(slug: string): Promise<PartyVoteSummary | null> {
   try {
-    const summary = mapPartyVoteSummary(await request(`/parties/${encodeURIComponent(slug)}/votes?limit=1`, summarySchema, cached));
+    const summary = mapPartyVoteSummary(
+      await request(`/parties/${encodeURIComponent(slug)}/votes?limit=1`, partyVoteSummarySchema, cached),
+    );
     return summary.total > 0 ? summary : null;
   } catch {
     return null;
@@ -74,7 +126,7 @@ export type PartyVote = {
 };
 
 const listSchema = z.object({
-  items: z.array(
+  items: readable(
     z.object({
       initiative: initiativeSchema,
       vote: z.object({
@@ -92,8 +144,6 @@ const listSchema = z.object({
   total: z.number(),
 });
 
-export type ApiPartyVoteListInput = z.input<typeof listSchema>;
-
 /** One page of the party's votes, newest first; the API pages by number and says how many match. */
 export type PartyVotesPage = { votes: PartyVote[]; total: number; page: number; pages: number };
 
@@ -103,7 +153,8 @@ export async function getPartyVotes(
 ): Promise<PartyVotesPage> {
   const query = new URLSearchParams({ page: String(page), limit: String(limit) });
   if (filter) query.set("position", filter);
-  const raw = await request(`/parties/${encodeURIComponent(slug)}/votes?${query}`, listSchema);
+  // The same for everyone: kept like the summary (the browser ignores `next`).
+  const raw = await request(`/parties/${encodeURIComponent(slug)}/votes?${query}`, listSchema, cached);
   return {
     votes: raw.items.map((item) => ({
       initiative: mapInitiative(item.initiative),

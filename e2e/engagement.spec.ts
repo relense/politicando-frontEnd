@@ -179,7 +179,7 @@ test("Passa ou chumba: anyone sees the votes; picking needs an account, and only
     .getByRole("group", { name: /^A tua previsão para/ })
     .getByRole("button", { name: /^Chumba/ })
     .click();
-  await expect(page.getByText(/^Ainda há poucas previsões \(\d+\)\. Mostramos as percentagens a partir de 20\.$/)).toBeVisible();
+  await expect(page.getByText(/^Ainda há poucas previsões \(\d+\)\. Mostramos as percentagens a partir de 5\.$/)).toBeVisible();
   await expect(page.getByText(/És dos primeiros/)).toBeVisible();
   // Upcoming votes say when they open.
   await expect(page.getByRole("region", { name: "Votações desta semana" })).toContainText(/Abre /);

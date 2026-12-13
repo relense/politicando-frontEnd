@@ -1,3 +1,4 @@
+import { Term } from "@/components/Glossary";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -260,7 +261,15 @@ export default async function PlacePage({ params }: Props) {
       {place.level !== "district" && place.council && (
         <Section
           id="orgaos"
-          title={place.level === "parish" ? "Assembleia de freguesia" : "Vereadores e assembleia municipal"}
+          title={
+            place.level === "parish" ? (
+              "Assembleia de freguesia"
+            ) : (
+              <>
+                Vereadores e <Term id="assembleia municipal">assembleia municipal</Term>
+              </>
+            )
+          }
           note={`resultados das ${electionName(place.council.election)}`}
         >
           <div className="grid gap-6 md:grid-cols-2">
@@ -283,7 +292,9 @@ export default async function PlacePage({ params }: Props) {
 
       {place.children.length > 0 && place.level === "municipality" && (
         <Section id="freguesias" title={`Freguesias de ${place.name}`} note={`${place.children.length}`}>
-          <p className="mb-3 text-sm text-muted">Abre uma freguesia para ver quem preside à junta e quem foi eleito para a assembleia.</p>
+          <p className="mb-3 text-sm text-muted">
+            Abre uma <Term id="freguesia">freguesia</Term> para ver quem preside à junta e quem foi eleito para a assembleia.
+          </p>
           <ul className="grid gap-x-6 sm:grid-cols-2 lg:grid-cols-3">
             {place.children.map((child) => (
               <li key={child.key}>
@@ -300,7 +311,8 @@ export default async function PlacePage({ params }: Props) {
         <Section id="deputados" title="Deputados à Assembleia da República" note={`círculo eleitoral: ${place.deputies.circle.name}`}>
           <p className="mb-4 max-w-2xl text-sm leading-relaxed text-muted">
             {place.level === "district" ? "" : `${place.name} não elege deputados próprios. `}
-            Os deputados são eleitos por círculo eleitoral (os distritos, as regiões autónomas e a emigração) e representam todo o país.
+            Os deputados são eleitos por <Term id="círculo">círculo eleitoral</Term> (os distritos, as regiões autónomas e a emigração) e
+            representam todo o país.
           </p>
           {place.level === "district" ? (
             <DeputyList deputies={place.deputies.items} parties={parties} />
@@ -434,7 +446,7 @@ function DeputyList({ deputies, parties }: { deputies: PlaceDeputies; parties: P
   );
 }
 
-function Section({ id, title, note, children }: { id: string; title: string; note?: string; children: ReactNode }) {
+function Section({ id, title, note, children }: { id: string; title: ReactNode; note?: string; children: ReactNode }) {
   return (
     <section aria-labelledby={id} className="mb-12">
       <h2 id={id} className="mb-4 border-b-2 border-ink pb-2 font-mono text-sm font-bold uppercase tracking-widest">

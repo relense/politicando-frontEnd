@@ -81,7 +81,7 @@ test("the record explains the stages and keeps the mandatory notes", async ({ pa
   await expect(card.getByText("(Presume-se inocente)")).toBeVisible();
   await expect(card.getByText("(Decisão não transitada em julgado)")).toBeVisible();
   await expect(card.getByText("Revisto a 15 nov. 2026")).toBeVisible();
-  await card.getByText("o que significa?").click();
+  await card.getByRole("button", { name: "Decisão em 1.ª instância" }).click();
   await expect(card.getByText("O tribunal decidiu, mas ainda pode haver recurso.")).toBeVisible();
 
   await page.getByLabel("Fase").selectOption("investigation");

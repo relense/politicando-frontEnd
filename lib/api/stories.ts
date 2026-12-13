@@ -1,9 +1,9 @@
-import { decode } from "he";
+import { decodeEntities as decode } from "#decode-entities";
 import { z } from "zod";
 import type { Article, ArticleKind, PersonMention } from "@/lib/types";
 import { formatRelative, lisbonDay, lisbonDayFrom, newsExcerpt } from "@/lib/format";
 import { sourceName } from "@/lib/sources";
-import { cached, idBatches, request, searchOf } from "./client";
+import { cached, request, searchOf } from "./client";
 import { mapArticle, safeHttpUrl } from "./mappers";
 import { articleSchema, peopleSchema } from "./schemas";
 
@@ -331,17 +331,6 @@ export async function getStoryCounts(ids: readonly number[]): Promise<Map<number
     out.set(item.id, { importa: item.importa, importance: Math.min(1, Math.max(0, item.importance)), comments: item.comments });
   }
   return out;
-}
-
-/** The saved stories, by id (newest first: the first 100 are asked for), from the browser and never cached. */
-export async function getStoriesByIds(ids: number[]): Promise<Story[]> {
-  if (ids.length === 0) return [];
-  const pages = await Promise.all(
-    idBatches(ids).map((batch) =>
-      request(`/stories${searchOf({ ids: batch.join(","), limit: batch.length })}`, storyPageSchema, { cache: "no-store" }),
-    ),
-  );
-  return pages.flatMap((page) => page.items.map(mapStory)).sort((a, b) => b.lastPublishedAt.localeCompare(a.lastPublishedAt));
 }
 
 /** The version whose headline is the story's, or the first one: whose name heads the card and whose page it opens. */
