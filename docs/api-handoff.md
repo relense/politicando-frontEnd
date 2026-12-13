@@ -20,6 +20,12 @@ only `lib/api/` knows their shape. For local work, run either the mock (`npm run
 
 ## Being deployed
 
+- **Não inscritos and leader checks (backend PR #84):**
+  - `GET /parliament` gives seats and groups with `group: "Ninsc"` and `party: null`. The frontend reads them as a grey
+    «Não inscritos» bench (`NON_ATTACHED` in `lib/parliament.ts`), and the parties page has a card for them. Before
+    this, a seat with `party: null` would have failed the whole page.
+  - `leader.verifiedAt` / `verifiedHow` / `verifiedSource` show as «Verificado a …» under the leader.
+  - `leader.disputed` shows its note with a source link, and the leader stays shown.
 - **A photo per outlet:** `imageUrl` on each `sources[]` item of `/stories`, `/stories/:id` and `/today` (null when
   that article has none). The frontend already reads it (`storyPhoto` in `lib/api/stories.ts`): a card then shows its
   headline outlet's own photo, and borrows another outlet's, credited, only when it has none.
@@ -49,6 +55,34 @@ These were asked before and may already be done; check with the backend before b
   it at import.
 - **Hiding comments in admin,** without SQL.
 - **A dedicated sitemap list,** instead of walking pages of articles.
+
+## Asked: what each initiative proposes (12 Dec 2026)
+
+The owner wants an initiative's page to say, in a few plain sentences, what it proposes: what changes, and for whom.
+Right now, readers see only the title ("Alargamento da Licença Parental Inicial") and what kind of initiative it is.
+`plain.title` only trims the title's legal wording, so it can't say this. The frontend has no source for it, so
+nothing shows until the API sends it.
+
+On `GET /initiatives/:id` (the detail only, not the list), next to `plain`:
+
+```json
+"summary": {
+  "text": "(illustrative) Propõe alargar a licença parental inicial e permitir que os dias a mais sejam partilhados entre os dois pais.",
+  "source": "https://app.parlamento.pt/webutils/docs/doc.pdf?path=...",
+  "generated": true,
+  "updatedAt": "2026-12-12"
+}
+```
+
+- `text`: 2–3 short sentences in European Portuguese, written from the initiative's own official text (`textUrl`, or
+  its «exposição de motivos»). It says what the initiative changes, not whether it is good. Neutral wording only. No
+  figures or names that aren't in the text.
+- `source`: the document the summary was written from (normally `textUrl`). The page links "Ler o texto oficial".
+- `generated`: true when written by AI, so the page can say so discreetly, as it does for the blog.
+- `summary: null` when there's no text to read (not yet published, or unreadable). The page then shows nothing
+  extra.
+- Laws already published in the Diário da República come with their official «Sumário». When there is one, it can go
+  in `text` with `generated: false`.
 
 ## Asked: when each deputy's post began (11 Dec 2026)
 

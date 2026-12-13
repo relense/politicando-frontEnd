@@ -1,3 +1,4 @@
+import { Term } from "@/components/Glossary";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
@@ -8,7 +9,7 @@ import { Feed } from "@/components/Feed";
 import { AsOf } from "@/components/AsOf";
 import { PartyHemicycle } from "@/components/PartyHemicycle";
 import { PartyInitiatives } from "@/components/PartyInitiatives";
-import { LeaderSince, leadersOf } from "@/components/PartyLeader";
+import { LeaderCheck, LeaderSince, leadersOf } from "@/components/PartyLeader";
 import { PartyLogo } from "@/components/PartyLogo";
 import { PartyVoteSummary } from "@/components/PartyVoteSummary";
 import { PartyProfile } from "@/components/PartyProfile";
@@ -115,6 +116,8 @@ export default async function PartyPage({ params, searchParams }: Props) {
               href: `/deputados/${fromRecords.deputy.id}`,
               since: null,
               sinceSource: null,
+              verified: null,
+              disputed: null,
             },
           ]
         : [];
@@ -268,7 +271,8 @@ export default async function PartyPage({ params, searchParams }: Props) {
           <section aria-label={`Votações do ${party.acronym}`}>
             <p className="mb-4 text-sm text-muted">
               O Parlamento regista os votos por bancada: aqui está o sentido de voto da bancada do {party.acronym} nas votações que decidem
-              uma iniciativa (na generalidade e votação final global). Quando parte da bancada votou de outra forma, é assinalado.
+              uma iniciativa (na <Term id="generalidade">generalidade</Term> e <Term id="votação final global">votação final global</Term>).
+              Quando parte da bancada votou de outra forma, é assinalado.
             </p>
             <PartyVotes slug={party.slug} acronym={party.acronym} summary={votes} initialPage={votePage} />
           </section>
@@ -335,12 +339,22 @@ function FactsCard({
           <LeaderSince leader={leader} />
         </>
       ),
-      value: leader.href ? (
-        <Link href={leader.href} className="hover:underline">
-          {leader.name}
-        </Link>
-      ) : (
-        leader.name
+      value: (
+        <>
+          {leader.href ? (
+            <Link href={leader.href} className="hover:underline">
+              {leader.name}
+            </Link>
+          ) : (
+            leader.name
+          )}
+          {/* Once, under the first: the check and any dispute are about the post, shared by co-leaders. */}
+          {leader === leaders[0] && (
+            <div className="font-sans font-normal">
+              <LeaderCheck leader={leader} />
+            </div>
+          )}
+        </>
       ),
     });
   }
@@ -381,7 +395,9 @@ function FactsCard({
         <>
           <div className="flex items-baseline justify-between gap-3 font-mono text-xs">
             <h2 className="font-bold uppercase tracking-widest">No Parlamento</h2>
-            <span className="text-muted">{parliament.legislature} Legislatura</span>
+            <span className="text-muted">
+              {parliament.legislature} <Term id="legislatura">Legislatura</Term>
+            </span>
           </div>
           {/* Narrow (beside the text): one column. Wide (below it, on smaller screens): the chamber beside the numbers. */}
           <div className="grid gap-4 @lg/card:grid-cols-[minmax(0,18rem)_1fr] @lg/card:items-center @lg/card:gap-8">

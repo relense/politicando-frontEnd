@@ -60,7 +60,7 @@ export const exampleCase: ApiCaseDetail = {
     {
       name: recordDeputy.name,
       roleAtTime: "Vereador",
-      party: { slug: recordDeputy.party, acronym: recordDeputy.group },
+      party: { slug: recordDeputy.party!, acronym: recordDeputy.group },
       deputyId: recordDeputy.id,
       governmentMemberId: null,
       status: term(glossary.personStatuses!, "accused"),
@@ -149,7 +149,7 @@ function deputyPath(id: number): ApiPersonPath | null {
     person: {
       name: deputy.name,
       photoUrl: null,
-      party: { slug: deputy.party, acronym: deputy.group },
+      party: { slug: deputy.party ?? "", acronym: deputy.group },
       links: { deputyId: id, governmentMemberId: minister?.id ?? null, presidentId: null },
     },
     path: [
@@ -300,7 +300,7 @@ const featured: ApiFeatured = {
       name: leader.name,
       role: `Líder do ${leader.group}`,
       photoUrl: null,
-      party: { slug: leader.party, acronym: leader.group },
+      party: { slug: leader.party!, acronym: leader.group },
     },
   ],
 };

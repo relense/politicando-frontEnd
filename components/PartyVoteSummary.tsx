@@ -1,3 +1,4 @@
+import { Term } from "@/components/Glossary";
 import Link from "next/link";
 import { AsOf } from "@/components/AsOf";
 import type { PartyAgreement, PartyVoteSummary as Summary } from "@/lib/api/partyVotes";
@@ -45,7 +46,12 @@ export function PartyVoteSummary({ acronym, summary, href }: { acronym: string; 
         </h2>
         <span className="font-mono text-xs text-muted">
           {new Intl.NumberFormat("pt-PT", { useGrouping: "always" }).format(summary.total)} votações
-          {summary.legislature ? ` · ${summary.legislature} Legislatura` : ""}
+          {summary.legislature && (
+            <>
+              {" "}
+              · {summary.legislature} <Term id="legislatura">Legislatura</Term>
+            </>
+          )}
         </span>
       </div>
 
@@ -58,7 +64,8 @@ export function PartyVoteSummary({ acronym, summary, href }: { acronym: string; 
         {positions.map((item) => (
           <li key={item.key} className="flex items-center gap-1.5">
             <span aria-hidden="true" className={`size-2.5 rounded-sm ${item.className}`} />
-            {item.label} <span className="font-bold">{formatPercent(share(item.value, counted))}</span>
+            {item.key === "abstention" ? <Term id="abstenção">{item.label}</Term> : item.label}{" "}
+            <span className="font-bold">{formatPercent(share(item.value, counted))}</span>
           </li>
         ))}
       </ul>
@@ -82,7 +89,9 @@ export function PartyVoteSummary({ acronym, summary, href }: { acronym: string; 
       {most.length > 0 && summary.definition && <p className="mt-3 text-xs leading-relaxed text-muted">{summary.definition}</p>}
 
       <p className="mt-4 flex flex-wrap items-baseline justify-between gap-2 text-xs text-muted">
-        <span>Sem contar votações por unanimidade. Os votos são registados por grupo parlamentar.</span>
+        <span>
+          Sem contar votações por unanimidade. Os votos são registados por <Term id="grupo parlamentar">grupo parlamentar</Term>.
+        </span>
         <Link href={href} className="font-mono font-bold text-link underline">
           Ver as votações do {acronym} →
         </Link>

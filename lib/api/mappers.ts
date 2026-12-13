@@ -33,6 +33,7 @@ import type {
   EditorialPost,
 } from "@/lib/types";
 import { newsExcerpt } from "@/lib/format";
+import { NON_ATTACHED, NON_ATTACHED_GROUP } from "@/lib/parliament";
 import { leaderSchema, partyElectionListSchema, positionDateSchema, type ApiLeader } from "./schemas";
 import { sourceName } from "@/lib/sources";
 import type {
@@ -99,6 +100,11 @@ function mapLeader(leader: ApiLeader): PartyLeader {
         : null,
     since: leader.since ?? null,
     sinceSource,
+    verified:
+      leader.verifiedAt && leader.verifiedHow
+        ? { at: leader.verifiedAt, how: leader.verifiedHow, source: safeHttpUrl(leader.verifiedSource) }
+        : null,
+    disputed: leader.disputed ? { note: leader.disputed.note, source: safeHttpUrl(leader.disputed.source) } : null,
   };
 }
 
@@ -215,6 +221,10 @@ export function mapDeputySummary(deputy: ApiDeputySummary): DeputySummary {
   };
 }
 
+/** The party a group without one stands for: the não inscritos, or (from an API we don't know yet) the group itself. */
+const groupParty = (group: string) =>
+  group === NON_ATTACHED_GROUP ? { ...NON_ATTACHED } : { slug: group.toLowerCase(), acronym: group, name: group };
+
 export function mapParliament(parliament: ApiParliament): Parliament {
   return {
     legislature: parliament.legislature,
@@ -223,12 +233,12 @@ export function mapParliament(parliament: ApiParliament): Parliament {
       ...parliament.seatMap,
       seats: parliament.seatMap.seats.map(({ party, deputyId, estimated, ...seat }) => ({
         ...seat,
-        partySlug: party,
+        partySlug: party ?? groupParty(seat.group).slug,
         deputyId: deputyId ?? null,
         estimated: estimated ?? false,
       })),
     },
-    groups: parliament.groups,
+    groups: parliament.groups.map((group) => ({ ...group, party: group.party ?? groupParty(group.group) })),
     deputies: parliament.deputies.map(mapDeputySummary),
     initiativeCounts: parliament.initiativeCounts ?? {},
   };

@@ -17,6 +17,14 @@ export const PARTY_COLORS: Record<string, string> = {
 const FALLBACK_COLOR = "#8a8580";
 
 /**
+ * Deputies outside any group (the Parliament's "Ninsc"): someone who left their party's group keeps their seat, vote and
+ * mandate. Shown as a group of their own, in a neutral grey, never in the colour of the block their seat is in.
+ */
+export const NON_ATTACHED = { slug: "ninsc", acronym: "Não inscritos", name: "Deputados não inscritos" } as const;
+export const NON_ATTACHED_GROUP = "Ninsc";
+PARTY_COLORS[NON_ATTACHED.slug] = "#a8a29e";
+
+/**
  * Left to right as seen from the Mesa, as the chamber is usually read. In the official plan the smallest groups
  * sit inside larger benches, which would scatter them into single dots in the drawing.
  */

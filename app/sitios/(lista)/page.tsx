@@ -1,3 +1,4 @@
+import { Term } from "@/components/Glossary";
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { MayorMap, type MayorMapPlace, type SearchItem } from "@/components/MayorMap";
@@ -149,8 +150,9 @@ export default async function PlacesPage({ searchParams }: Props) {
           <span className="bg-[linear-gradient(transparent_55%,var(--marker)_55%,var(--marker)_92%,transparent_92%)] px-1">tua terra</span>
         </h1>
         <p className="mt-2 max-w-2xl leading-relaxed text-muted">
-          Os presidentes das {withMayor.length} câmaras municipais, pelo partido da lista que venceu. Carrega num concelho para ver a câmara
-          e a assembleia municipal, os deputados eleitos pelo distrito, as últimas eleições e os contratos públicos.
+          Os presidentes das {withMayor.length} <Term id="câmara municipal">câmaras municipais</Term>, pelo partido da lista que venceu.
+          Carrega num concelho para ver a câmara e a <Term id="assembleia municipal">assembleia municipal</Term>, os deputados eleitos pelo
+          distrito, as últimas eleições e os contratos públicos.
         </p>
       </header>
 

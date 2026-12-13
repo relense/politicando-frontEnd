@@ -1,3 +1,4 @@
+import { Term } from "@/components/Glossary";
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { DeputyIndex } from "@/components/DeputyIndex";
@@ -40,7 +41,12 @@ export default async function ParliamentPage({ searchParams }: Props) {
     <header key="header" className="mb-3">
       <p className="mb-2 font-mono text-xs uppercase tracking-widest text-muted">
         Assembleia da República
-        {parliament && ` · ${parliament.legislature} Legislatura`}
+        {parliament && (
+          <>
+            {" "}
+            · {parliament.legislature} <Term id="legislatura">Legislatura</Term>
+          </>
+        )}
       </p>
       <h1 className="text-3xl font-bold leading-tight sm:text-4xl">
         Quem está sentado{" "}

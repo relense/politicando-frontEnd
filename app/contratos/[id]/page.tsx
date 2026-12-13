@@ -1,3 +1,4 @@
+import { Term } from "@/components/Glossary";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -82,7 +83,7 @@ async function SimilarContracts({ contract }: { contract: ContractDetail }) {
   );
 }
 
-function Row({ label, children }: { label: string; children: ReactNode }) {
+function Row({ label, children }: { label: ReactNode; children: ReactNode }) {
   return (
     <div className="grid gap-1 border-t border-line py-3 sm:grid-cols-[12rem_1fr] sm:gap-4">
       <dt className="font-mono text-xs text-muted sm:pt-0.5">{label}</dt>
@@ -203,7 +204,13 @@ export default async function ContractPage({ params }: Props) {
           {contract.frameworkAgreement && <Row label="Acordo-quadro">{contract.frameworkAgreement}</Row>}
           {contract.centralized && <Row label="Compra centralizada">Feita através de uma central de compras</Row>}
           {contract.cpv && (
-            <Row label="Categoria (CPV)">
+            <Row
+              label={
+                <>
+                  Categoria (<Term id="CPV">CPV</Term>)
+                </>
+              }
+            >
               {/* The plain category first, "Outros" too; the code and its official description as published. */}
               {category && (
                 <>

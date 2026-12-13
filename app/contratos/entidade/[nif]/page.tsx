@@ -137,21 +137,13 @@ function Side({ shown, side, national }: { shown: SideKey; side: ContractSide; n
         </div>
         <div>
           <dt className="font-mono text-xs text-muted">
-            <Term term="valor contratado" explain={VALOR_CONTRATADO}>
-              Valor contratado
-            </Term>
+            <Term id="valor contratado">Valor contratado</Term>
           </dt>{" "}
           <dd className="text-2xl font-bold tabular-nums">{formatEurosDetail(side.total)}</dd>{" "}
         </div>
         <div className="col-span-2 sm:col-span-1">
           <dt className="font-mono text-xs text-muted">
-            {explainDirect ? (
-              <Term term="um ajuste direto" explain={explainDirect}>
-                Por ajuste direto
-              </Term>
-            ) : (
-              "Por ajuste direto"
-            )}
+            {explainDirect ? <Term explain={explainDirect}>Por ajuste direto</Term> : "Por ajuste direto"}
           </dt>{" "}
           <dd className="text-2xl font-bold tabular-nums">{formatNumber(side.directAwards)}</dd>{" "}
           <dd className="font-mono text-xs text-muted">
@@ -186,11 +178,8 @@ function Side({ shown, side, national }: { shown: SideKey; side: ContractSide; n
       )}
       {side.consortium && side.consortium.count > 0 && (
         <p className="mt-3 text-sm text-muted">
-          Inclui {contractsLabel(side.consortium.count)}{" "}
-          <Term term="um contrato em consórcio" explain={CONSORCIO}>
-            em consórcio
-          </Term>{" "}
-          ({formatEurosDetail(side.consortium.total)}).
+          Inclui {contractsLabel(side.consortium.count)} <Term id="consórcio">em consórcio</Term> (
+          {formatEurosDetail(side.consortium.total)}).
         </p>
       )}
       {charts && (

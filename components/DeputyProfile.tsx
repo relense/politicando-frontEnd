@@ -1,5 +1,6 @@
 "use client";
 
+import { Term } from "@/components/Glossary";
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
@@ -77,7 +78,9 @@ export function DeputyFacts({ summary, detail }: { summary: DeputySummary; detai
         .filter((fact): fact is [string, string] => fact[1] !== null && fact[1] !== "")
         .map(([label, value]) => (
           <div key={label} className="min-w-0">
-            <dt className="font-mono text-[11px] uppercase tracking-wider text-muted">{label}</dt>
+            <dt className="font-mono text-[11px] uppercase tracking-wider text-muted">
+              {label === "Círculo" ? <Term id="círculo">{label}</Term> : label}
+            </dt>
             <dd className="text-sm font-bold">{value}</dd>
           </div>
         ))}

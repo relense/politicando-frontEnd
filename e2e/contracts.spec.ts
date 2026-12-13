@@ -189,7 +189,7 @@ test("an entity page explains its figures: summary, direct awards' value, what a
   const consortium = page.locator("p", { hasText: /^Inclui 1 contrato em consórcio/ });
   await expect(consortium).toBeVisible();
   await expect(consortium).toContainText(/\(.+€\)\.$/);
-  await expect(consortium.getByRole("button", { name: "O que é um contrato em consórcio?" })).toBeVisible();
+  await expect(consortium.getByRole("button", { name: "em consórcio" })).toBeVisible();
   await expect(page.locator("p", { hasText: /^Os números mostram/ })).toContainText(/cada empresa conta com o valor total do contrato/);
   await expect(page.getByText("Em consórcio", { exact: true }).first()).toBeVisible();
   await noSeriousA11yIssues(page);
@@ -209,16 +209,16 @@ test("a company's page stays calm when the API is too busy to answer", async ({ 
   await noSeriousA11yIssues(page);
 });
 
-test("a «?» explains a term, with a tap on a phone", async ({ page, isMobile }) => {
+test("a dotted word explains itself, with a tap on a phone", async ({ page, isMobile }) => {
   const press = (locator: Locator) => (isMobile ? locator.tap() : locator.click());
   await page.goto("/contratos/entidade/600000001");
-  const button = page.getByRole("button", { name: "O que é valor contratado?" });
+  const button = page.getByRole("button", { name: "Valor contratado" });
   await press(button);
-  await expect(page.getByRole("note").filter({ hasText: /não são pagamentos confirmados/ })).toBeVisible();
+  await expect(page.getByRole("tooltip").filter({ hasText: /não são pagamentos confirmados/ })).toBeVisible();
   await expect(button).toHaveAttribute("aria-expanded", "true");
   // The procedures' explanations are the API's, the same as on the contract pages.
-  await press(page.getByRole("button", { name: "O que é consulta prévia?" }));
-  await expect(page.getByRole("note").filter({ hasText: /pelo menos três empresas/ })).toBeVisible();
+  await press(page.getByRole("button", { name: "Consulta prévia" }));
+  await expect(page.getByRole("tooltip").filter({ hasText: /pelo menos três empresas/ })).toBeVisible();
   // No sideways scroll on a phone with an explanation open.
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await noSeriousA11yIssues(page);
