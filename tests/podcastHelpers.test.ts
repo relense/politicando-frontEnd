@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { episodeDates, nextEpisodeDay, podcastApps } from "@/lib/podcast";
-import { isListened, listeningLabel, readProgress, saveProgress } from "@/lib/listening";
+import { isListened, listeningLabel, readProgress, saveProgress, storedProgress } from "@/lib/listening";
 
 describe("where to listen", () => {
   it("lists only the apps the show is on: Spotify and RSS for now", () => {
@@ -69,5 +69,21 @@ describe("episode dates", () => {
     // Lisbon is on UTC in winter: 23:30Z is still the 11th there.
     expect(episodeDates("2026-12-11T23:30:00.000Z")!.row).toBe("Sexta, 11 dez.");
     expect(episodeDates(null)).toBeNull();
+  });
+});
+
+describe("listening progress with storage blocked", () => {
+  it("reads and keeps nothing, without throwing", () => {
+    const blocked = () => {
+      throw new DOMException("blocked", "SecurityError");
+    };
+    const spies = [
+      vi.spyOn(Storage.prototype, "getItem").mockImplementation(blocked),
+      vi.spyOn(Storage.prototype, "setItem").mockImplementation(blocked),
+    ];
+    expect(storedProgress("ep")).toBeNull();
+    expect(readProgress("ep")).toBeNull();
+    expect(() => saveProgress("ep", 100, 300)).not.toThrow();
+    for (const spy of spies) spy.mockRestore();
   });
 });

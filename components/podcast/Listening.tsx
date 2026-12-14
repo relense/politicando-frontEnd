@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { readProgress, saveProgress, subscribeProgress, type Progress } from "@/lib/listening";
+import { readProgress, saveProgress, storedProgress, subscribeProgress, type Progress } from "@/lib/listening";
 import { umamiEvent } from "@/lib/analytics";
 
 /** What can be played: our own mp3 on the CDN (it answers byte ranges, so skipping ahead works). */
@@ -19,7 +19,8 @@ type State = {
 
 type Controls = State & {
   toggle: (episode: Playable) => void;
-  seek: (episode: Playable, seconds: number) => void;
+  /** Moves to that second; plays from there unless `play` is false (the slider only moves). */
+  seek: (episode: Playable, seconds: number, play?: boolean) => void;
   skip: (seconds: number) => void;
   cycleRate: () => void;
   toggleMute: () => void;
@@ -93,8 +94,29 @@ export function ListeningProvider({ children }: { children: ReactNode }) {
     };
   }, [loaded, save]);
 
-  // Leaving the page keeps where they were.
-  useEffect(() => () => audio.current?.pause(), []);
+  // Leaving the page keeps where they were, then lets the audio go.
+  const saveLatest = useRef(save);
+  useEffect(() => {
+    saveLatest.current = save;
+  }, [save]);
+  // Closing the tab or loading another page runs no cleanup: save as the page goes away.
+  useEffect(() => {
+    const onHide = () => saveLatest.current(true);
+    window.addEventListener("pagehide", onHide);
+    return () => window.removeEventListener("pagehide", onHide);
+  }, []);
+  useEffect(
+    () => () => {
+      saveLatest.current(true);
+      const player = audio.current;
+      if (player) {
+        player.pause();
+        player.removeAttribute("src");
+        player.load();
+      }
+    },
+    [],
+  );
 
   const load = useCallback(
     (episode: Playable, at?: number) => {
@@ -129,10 +151,12 @@ export function ListeningProvider({ children }: { children: ReactNode }) {
       if (player.paused) void player.play().catch(() => setState((previous) => ({ ...previous, playing: false })));
       else player.pause();
     },
-    seek: (episode, seconds) => {
+    seek: (episode, seconds, play = true) => {
       const player = load(episode, Math.max(0, seconds));
       setState((previous) => ({ ...previous, position: Math.max(0, seconds) }));
-      if (player.paused) void player.play().catch(() => undefined);
+      if (play && player.paused) void player.play().catch(() => undefined);
+      // Moved but not playing: keep the new place, as a pause would.
+      if (!play && player.paused && player.duration > 0) saveProgress(episode.slug, player.currentTime, player.duration);
     },
     skip: (seconds) => {
       const player = audio.current;
@@ -165,7 +189,7 @@ export function useListening(): Controls {
 const noProgress = () => null;
 /** What this browser remembers of an episode; null on the server and before any listening. */
 export function useProgress(slug: string): Progress | null {
-  const raw = useSyncExternalStore(subscribeProgress, () => localStorage.getItem(`politicando:ouvir:${slug}`), noProgress);
+  const raw = useSyncExternalStore(subscribeProgress, () => storedProgress(slug), noProgress);
   return raw === null ? null : readProgress(slug);
 }
 

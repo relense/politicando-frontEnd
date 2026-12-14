@@ -58,7 +58,7 @@ export function EpisodePlayer({ episode, title, chapters }: { episode: Playable;
             step={1}
             value={Math.min(Math.round(position), Math.round(duration))}
             disabled={disabled}
-            onChange={(event) => listening.seek(episode, Number(event.target.value))}
+            onChange={(event) => listening.seek(episode, Number(event.target.value), false)}
             aria-label="Posição no episódio"
             aria-valuetext={`${clock(position)} de ${clock(duration)}${chapter ? `, ${chapter.title}` : ""}`}
             className="podcast-range absolute inset-0 w-full"

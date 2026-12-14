@@ -11,9 +11,18 @@ const MIN_SECONDS = 10;
 const END_SECONDS = 20;
 const CHANGED = "politicando:ouvir";
 
+/** What's stored for an episode, as text (a stable value for useSyncExternalStore); null when none or storage is blocked. */
+export function storedProgress(slug: string): string | null {
+  try {
+    return localStorage.getItem(PREFIX + slug);
+  } catch {
+    return null;
+  }
+}
+
 export function readProgress(slug: string): Progress | null {
   try {
-    const raw = JSON.parse(localStorage.getItem(PREFIX + slug) ?? "null") as unknown;
+    const raw = JSON.parse(storedProgress(slug) ?? "null") as unknown;
     if (!raw || typeof raw !== "object") return null;
     const { position, duration } = raw as Record<string, unknown>;
     if (typeof position !== "number" || typeof duration !== "number" || !(duration > 0) || !(position >= 0)) return null;

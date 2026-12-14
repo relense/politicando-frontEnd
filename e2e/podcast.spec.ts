@@ -133,6 +133,7 @@ test("the player: plays our own audio, skips, follows the chapters, and remember
   await page.getByRole("button", { name: "Velocidade: 1×. Mudar" }).click();
   await expect(page.getByRole("button", { name: /^Velocidade: 1.25×/ })).toBeVisible();
   await page.getByRole("button", { name: "Pausa: O Orçamento na reta final, explicado" }).click();
+  await expect(page.getByRole("button", { name: "Ouvir: O Orçamento na reta final, explicado" })).toBeVisible();
 
   // Kept in this browser: the list says how much is left.
   await page.goto("/editorial?tipo=podcast");
