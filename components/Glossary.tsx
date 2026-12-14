@@ -8,8 +8,8 @@ export const HOVER_DELAY_MS = 400;
 
 /**
  * A word with its meaning, for anyone to learn as they read. The word is underlined with dots; resting the pointer on it
- * shows what it means, and a tap (on a phone), a click or the keyboard keeps it open until a second press, Escape or a
- * tap elsewhere. The meaning floats under the word, moved left when it would cross the screen's edge.
+ * shows what it means. With a mouse, a click shows it at once and it still closes when the pointer leaves; a tap (on a
+ * phone) or the keyboard keeps it open until a second press, Escape or a tap elsewhere. The meaning floats under the word, moved left when it would cross the screen's edge.
  *
  * `id` takes the meaning from the site's glossary (`lib/glossary.ts`); `explain` gives one directly (the API's, for
  * instance). With no meaning, it's just the word.
@@ -22,6 +22,8 @@ export function Term({ children, id, explain }: { children: ReactNode; id?: Glos
   const box = useRef<HTMLSpanElement>(null);
   const tip = useRef<HTMLSpanElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // What pressed the word last: a mouse click shouldn't leave the meaning stuck open on a desktop.
+  const pressedBy = useRef<string | null>(null);
 
   const cancel = () => {
     if (timer.current) clearTimeout(timer.current);
@@ -75,8 +77,14 @@ export function Term({ children, id, explain }: { children: ReactNode; id?: Glos
         type="button"
         aria-expanded={open !== null}
         aria-describedby={open ? tipId : undefined}
-        onClick={() => {
+        onPointerDown={(event) => {
+          pressedBy.current = event.pointerType;
+        }}
+        onClick={(event) => {
+          const mouse = pressedBy.current === "mouse" && event.detail > 0;
+          pressedBy.current = null;
           cancel();
+          if (mouse) return setOpen((now) => now ?? "hover");
           setOpen((now) => (now === "pinned" ? null : "pinned"));
         }}
         className="cursor-help text-left underline decoration-dotted decoration-from-font underline-offset-4 [color:inherit] [font:inherit] [letter-spacing:inherit] [text-transform:inherit]"

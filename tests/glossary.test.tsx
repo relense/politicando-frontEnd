@@ -57,7 +57,7 @@ describe("a word with its meaning (Term)", () => {
     expect(screen.queryByRole("tooltip")).toBeNull();
   });
 
-  it("a tap or click keeps it open (also after the pointer leaves); again, Escape or a tap elsewhere closes it", () => {
+  it("a tap or the keyboard keeps it open (also after the pointer leaves); again, Escape or a tap elsewhere closes it", () => {
     page(<Term id="promulgada">promulgadas</Term>);
     const word = screen.getByRole("button", { name: "promulgadas" });
     fireEvent.click(word);
@@ -75,12 +75,29 @@ describe("a word with its meaning (Term)", () => {
     expect(screen.queryByRole("tooltip")).toBeNull();
   });
 
-  it("a click while the hover has it open keeps it open, rather than closing it", () => {
+  it("with a mouse, a click shows it at once but doesn't pin it: it closes when the pointer leaves", () => {
     page(<Term id="veto">vetos</Term>);
     const word = screen.getByRole("button", { name: "vetos" });
     fireEvent.pointerEnter(word.parentElement!, { pointerType: "mouse" });
-    act(() => vi.advanceTimersByTime(500));
-    fireEvent.click(word);
+    fireEvent.pointerDown(word, { pointerType: "mouse" });
+    fireEvent.click(word, { detail: 1 });
+    expect(screen.getByRole("tooltip")).toHaveTextContent(GLOSSARY.veto);
+    // A second click doesn't close it under the pointer either.
+    fireEvent.pointerDown(word, { pointerType: "mouse" });
+    fireEvent.click(word, { detail: 1 });
+    expect(screen.getByRole("tooltip")).toBeInTheDocument();
+    fireEvent.pointerLeave(word.parentElement!, { pointerType: "mouse" });
+    expect(screen.queryByRole("tooltip")).toBeNull();
+  });
+
+  it("the keyboard still keeps it open (Enter on the focused word), as a tap does", () => {
+    page(<Term id="veto">vetos</Term>);
+    const word = screen.getByRole("button", { name: "vetos" });
+    fireEvent.pointerDown(word, { pointerType: "mouse" });
+    fireEvent.click(word, { detail: 1 });
+    fireEvent.pointerLeave(word.parentElement!, { pointerType: "mouse" });
+    // A keyboard press is a click with no pointer behind it (detail 0).
+    fireEvent.click(word, { detail: 0 });
     fireEvent.pointerLeave(word.parentElement!, { pointerType: "mouse" });
     expect(screen.getByRole("tooltip")).toBeInTheDocument();
   });
