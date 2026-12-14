@@ -143,7 +143,7 @@ export type Initiative = {
     phase: string | null;
     result: string;
     unanimous: boolean;
-    /** How each party voted; empty until the API sends them in the list (the card then reads the initiative's page). */
+    /** How each party voted; empty from an older API (the card then reads the initiative's page). */
     favor: LastVotePosition[];
     against: LastVotePosition[];
     abstention: LastVotePosition[];

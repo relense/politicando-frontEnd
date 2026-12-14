@@ -216,7 +216,7 @@ export const initiativeSchema = z.object({
       phase: z.string().nullish(),
       result: z.string(),
       unanimous: z.boolean(),
-      /** Asked (docs/api-handoff.md): how each party voted, as on GET /initiatives/:id. Empty until the API sends them. */
+      /** How each party voted, as on GET /initiatives/:id (backend PR #86). Empty from an older API. `deputies` isn't read. */
       favor: list(lastVotePositionSchema),
       against: list(lastVotePositionSchema),
       abstention: list(lastVotePositionSchema),

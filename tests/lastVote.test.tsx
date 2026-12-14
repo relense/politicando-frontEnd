@@ -1,9 +1,13 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
-import { PartyVotes } from "@/components/LastVoteBox";
+import { HttpResponse, http } from "msw";
+import { setupServer } from "msw/node";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { LastVoteBox, PartyVotes } from "@/components/LastVoteBox";
 import { mapInitiative } from "@/lib/api/mappers";
 import { initiativeSchema } from "@/lib/api/schemas";
 import type { Initiative } from "@/lib/types";
+import { API, handlers } from "@/mocks/handlers";
 import { initiatives } from "@/mocks/parliamentFixtures";
 
 const base = initiatives[0]!;
@@ -71,5 +75,74 @@ describe("PartyVotes, the box on an initiative's card", () => {
     box(withVote({ ...vote, result: "Aprovado", unanimous: true, favor: vote.favor, against: [], abstention: [] }));
     expect(screen.getByRole("group", { name: "Como votaram os partidos" })).toHaveTextContent("Aprovado por unanimidade");
     expect(screen.queryByText("A favor")).toBeNull();
+  });
+});
+
+describe("LastVoteBox, when the list sends only the result (an older API)", () => {
+  const server = setupServer(...handlers);
+  beforeAll(() => {
+    server.listen({ onUnhandledFrame: "error" });
+    // Every card is on the screen.
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(private readonly seen: IntersectionObserverCallback) {}
+        observe() {
+          this.seen([{ isIntersecting: true } as IntersectionObserverEntry], this as unknown as IntersectionObserver);
+        }
+        disconnect() {}
+      },
+    );
+  });
+  afterEach(() => server.resetHandlers());
+  afterAll(() => {
+    server.close();
+    vi.unstubAllGlobals();
+  });
+
+  // An initiative of the mocks that was voted and not unanimously, as the list of an older API sends it.
+  const voted = initiatives.find((item) => item.lastVote && !item.lastVote.unanimous)!;
+  const olderApi = () =>
+    mapInitiative(
+      initiativeSchema.parse({ ...voted, lastVote: { ...voted.lastVote!, favor: undefined, against: undefined, abstention: undefined } }),
+    );
+  const show = (initiative: Initiative) =>
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <LastVoteBox initiative={initiative} />
+      </QueryClientProvider>,
+    );
+
+  it("takes the parties from the initiative's page as the card comes into view", async () => {
+    show(olderApi());
+    expect(await screen.findByText("A favor")).toBeInTheDocument();
+  });
+
+  it("when that page fails, the result alone stays", async () => {
+    let asked = false;
+    server.use(
+      http.get(`${API}/initiatives/:id`, () => {
+        asked = true;
+        return HttpResponse.json({ error: { code: "down", message: "down" } }, { status: 503 });
+      }),
+    );
+    show(olderApi());
+    await vi.waitFor(() => expect(asked).toBe(true));
+    expect(screen.getByRole("group", { name: "Como votaram os partidos" })).toHaveTextContent(voted.lastVote!.result);
+    expect(screen.queryByText("A favor")).toBeNull();
+  });
+
+  it("with the lists in the list (today's API), it asks nothing more", async () => {
+    let asked = false;
+    server.use(
+      http.get(`${API}/initiatives/:id`, () => {
+        asked = true;
+        return HttpResponse.json({}, { status: 500 });
+      }),
+    );
+    show(mapInitiative(initiativeSchema.parse(voted)));
+    expect(screen.getByText("A favor")).toBeInTheDocument();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(asked).toBe(false);
   });
 });

@@ -182,7 +182,6 @@ test("initiative cards say how the parties voted the last time: the result, then
   await page.goto("/iniciativas");
   const votes = page.getByRole("group", { name: "Como votaram os partidos" });
   await expect(votes.first()).toBeVisible();
-  // The list sends only the result; the parties come from the initiative's page as the card comes into view.
   const split = votes.filter({ hasNotText: "por unanimidade" }).first();
   await split.scrollIntoViewIfNeeded();
   await expect(split).toContainText("A favor");

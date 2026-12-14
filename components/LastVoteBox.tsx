@@ -78,9 +78,8 @@ const any = (vote: { favor: unknown[]; against: unknown[]; abstention: unknown[]
   vote.favor.length + vote.against.length + vote.abstention.length > 0;
 
 /**
- * The card's last vote by party. The list sends only the result for now (the parties are asked of the API: see
- * docs/api-handoff.md), so the parties come from the initiative's own page, loaded when the card comes near the screen
- * and shared with its news (the same query). When the list sends them, they're used as they come.
+ * The card's last vote by party, as the list sends it. An older API sends only the result: the parties then come from
+ * the initiative's own page, loaded when the card comes near the screen and shared with its news (the same query).
  */
 export function LastVoteBox({ initiative }: { initiative: Initiative }) {
   const { lastVote } = initiative;

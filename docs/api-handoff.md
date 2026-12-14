@@ -26,6 +26,10 @@ only `lib/api/` knows their shape. For local work, run either the mock (`npm run
     this, a seat with `party: null` would have failed the whole page.
   - `leader.verifiedAt` / `verifiedHow` / `verifiedSource` show as «Verificado a …» under the leader.
   - `leader.disputed` shows its note with a source link, and the leader stays shown.
+- **How each party voted, on the initiatives list (backend PR #86):** `lastVote` on `GET /initiatives` carries
+  `favor` / `against` / `abstention` (and `absent`), each entry with `deputies`. Each card's «Como votaram os partidos»
+  box (`components/LastVoteBox.tsx`) reads the lists as they come; with an older API it loads `GET /initiatives/:id`
+  as the card comes into view. `deputies` isn't drawn (the box shows chips, not a bar).
 - **A photo per outlet:** `imageUrl` on each `sources[]` item of `/stories`, `/stories/:id` and `/today` (null when
   that article has none). The frontend already reads it (`storyPhoto` in `lib/api/stories.ts`): a card then shows its
   headline outlet's own photo, and borrows another outlet's, credited, only when it has none.
@@ -107,31 +111,6 @@ On `GET /deputies/:id`, next to `positions`, one entry per current post:
   that file (or the deputy's Parliament page) as `source`.
 - `since: null` (and no `source`) when no source gives the day, as for Isabel Mendes Lopes today: the page then shows
   the post alone. A date is never sent without its source.
-
-## Asked: how each party voted, on the initiatives list (11 Dec 2026; updated 14 Dec 2026)
-
-**Built without it (14 Dec):** each `/iniciativas` card shows its last vote in a box: the result, then «A favor», «Contra»
-and «Abstenção», each with the parties' chips (`components/LastVoteBox.tsx`). Until the list sends the parties, each
-card loads `GET /initiatives/:id` as it comes into view, and takes its last vote (shared with the news «Abrir», kept 5
-minutes). That's up to one extra request per card. When `lastVote` carries the lists, the card uses them and the
-extra request stops, with no other change.
-
-On `GET /initiatives`, inside `lastVote` (still `null` when never voted), add the same lists as `votes` on
-`GET /initiatives/:id`, each entry with its party's `acronym`:
-
-```jsonc
-"lastVote": {
-  "date": "2026-12-04", "phase": "Votação na generalidade", "result": "Rejeitado", "unanimous": false,
-  "favor":      [{ "party": "pan", "acronym": "PAN", "count": null }, { "party": "livre", "acronym": "L", "count": null }],
-  "against":    [{ "party": "psd", "acronym": "PSD", "count": null }, { "party": "chega", "acronym": "CH", "count": null }],
-  "abstention": [{ "party": "ps", "acronym": "PS", "count": null }, { "party": "ps", "acronym": "PS", "count": 1 }]
-}
-```
-
-- `party` and `count` work as on `GET /initiatives/:id` (our slug, or the parliament's acronym for groups we don't
-  list).
-- `acronym`: as on `GET /parties` («L», «B.E.», «CH»…). Without it, the card looks the party up in `GET /parties`.
-- Order within each list: as on `GET /initiatives/:id`.
 
 ## Search, one request per section (10 Dec 2026)
 

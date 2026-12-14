@@ -286,6 +286,12 @@ function plainOf(index: number, type: string, status: string) {
 }
 const day = (offset: number) => new Date(Date.UTC(2026, 10, 12) - offset * 86_400_000).toISOString().slice(0, 10);
 
+/** A whole group's entries, with its seats as the deputies it stands for, most first. */
+const withDeputies = (slugs: string[]) =>
+  slugs
+    .map((slug) => ({ party: slug, count: null, deputies: groups.find((group) => group.party?.slug === slug)?.seats ?? null }))
+    .sort((a, b) => (b.deputies ?? -1) - (a.deputies ?? -1));
+
 export const initiativeDetails: ApiInitiativeDetailInput[] = Array.from({ length: 48 }, (_, index) => {
   const id = 5000 - index;
   const type = TYPES[index % TYPES.length]!;
@@ -323,12 +329,22 @@ export const initiativeDetails: ApiInitiativeDetailInput[] = Array.from({ length
     presidency: presidencyOf(index, type, status),
     // A few initiatives have related news (the handler attaches the articles).
     coverage: index % 5 === 0 ? { articles: 3, sources: 2, lastAt: "2026-11-14T20:20:00.000Z" } : { articles: 0, sources: 0, lastAt: null },
+    // As in docs/parliament-api.md: the latest vote with the same lists as `votes`, each entry with its deputies, most
+    // first (a unanimous vote recorded without a breakdown has empty lists).
     lastVote: voted
       ? {
           date: voteDate,
           phase: status === "approved" ? "Votação final global" : "Votação na generalidade",
           result: status === "approved" ? "Aprovado" : "Rejeitado",
           unanimous: index % 10 === 0,
+          ...(index % 10 === 0
+            ? { favor: [], against: [], abstention: [], absent: [] }
+            : {
+                favor: withDeputies(favor),
+                against: withDeputies(against),
+                abstention: withDeputies(abstain),
+                absent: [],
+              }),
         }
       : null,
     votes: voted
