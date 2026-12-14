@@ -4,13 +4,19 @@ import { isServer, useQueries } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState, type Ref } from "react";
 import { addRecent, browserStorage, clearRecent, readRecent, removeRecent } from "@/lib/recentSearches";
-import { referenceOf, SEARCH_SECTIONS, searchQuery, withoutExact, type SearchHit } from "@/lib/searchSections";
+import { MORE_LIMIT, referenceOf, SEARCH_SECTIONS, searchQuery, withoutExact, type SearchHit } from "@/lib/searchSections";
 
 type Group = { key: string; label: string; hits: SearchHit[]; more: string | null };
 type Answer = { state: "too_short" } | { state: "error" } | { state: "done"; groups: Group[] };
 
 /** How long the words must rest before searching: fewer requests while typing, results still within a moment. */
 const DEBOUNCE_MS = 200;
+
+/** Results a section shows at first; «Mostrar mais» shows up to MORE_LIMIT of that section, in place. */
+const FIRST = 3;
+
+/** A line of the list: a result, or what a section's last line does (show more of it, open its whole list). */
+type Line = { title: string; meta: string | null; group: string; act: { href: string } | { more: string } };
 
 function useDebounced(value: string, ms: number): string {
   const [settled, setSettled] = useState(value);
@@ -21,8 +27,8 @@ function useDebounced(value: string, ms: number): string {
   return settled;
 }
 
-async function askSection(q: string, section: string): Promise<Answer> {
-  const response = await fetch(`/api/procurar?q=${encodeURIComponent(q)}&seccao=${section}`);
+async function askSection(q: string, section: string, limit?: number): Promise<Answer> {
+  const response = await fetch(`/api/procurar?q=${encodeURIComponent(q)}&seccao=${section}${limit ? `&limite=${limit}` : ""}`);
   if (!response.ok) throw new Error(`search ${response.status}`);
   return (await response.json()) as Answer;
 }
@@ -31,6 +37,8 @@ async function askSection(q: string, section: string): Promise<Answer> {
  * The site's search, from the header on every page (⌘K, Ctrl+K or "/" too). Each section is asked on its own
  * (GET /api/procurar), so the first results show as soon as they come; sections keep their fixed order (never by
  * party), an exact number goes first and is chosen already. A native modal dialog gives the focus trap and Esc.
+ * Each section shows 3; «Mostrar mais» asks that section for up to 20 and shows them there, and the section's title
+ * (and, once open, its last line) opens its whole list, when it has one.
  */
 export function SearchPalette({ ref }: { ref: Ref<HTMLDialogElement> }) {
   const router = useRouter();
@@ -45,40 +53,76 @@ export function SearchPalette({ ref }: { ref: Ref<HTMLDialogElement> }) {
 
   // Only the sections that can answer: an exact number only when the words look like one.
   const sections = useMemo(() => SEARCH_SECTIONS.filter((section) => section.key !== "exato" || (q && referenceOf(q))), [q]);
-  const answers = useQueries({
-    queries: sections.map((section) => ({
-      queryKey: ["procurar", q, section.key],
-      queryFn: () => askSection(q!, section.key),
-      enabled: q !== null,
-      staleTime: 5 * 60_000,
-      // Only in the browser: on the server this timer would keep every page's render alive for 10 minutes, which ran the
-      // server out of memory under crawlers (tests/serverMemory.test.ts). Infinity schedules no timer there.
-      gcTime: isServer ? Infinity : 10 * 60_000,
-      retry: false,
-    })),
+  // The sections opened with «Mostrar mais», for these words.
+  const [opened, setOpened] = useState<{ q: string | null; keys: string[] }>({ q: null, keys: [] });
+  const openKeys = opened.q === q ? opened.keys : [];
+  const ask = (key: string, limit?: number) => ({
+    queryKey: ["procurar", q, key, ...(limit ? [limit] : [])],
+    queryFn: () => askSection(q!, key, limit),
+    enabled: q !== null,
+    staleTime: 5 * 60_000,
+    // Only in the browser: on the server this timer would keep every page's render alive for 10 minutes, which ran the
+    // server out of memory under crawlers (tests/serverMemory.test.ts). Infinity schedules no timer there.
+    gcTime: isServer ? Infinity : 10 * 60_000,
+    retry: false,
   });
+  const answers = useQueries({ queries: sections.map((section) => ask(section.key)) });
+  const moreAnswers = useQueries({ queries: openKeys.map((key) => ask(key, MORE_LIMIT)) });
+  const moreOf = new Map(
+    openKeys.map((key, index) => {
+      const data = moreAnswers[index]?.data;
+      return [key, data?.state === "done" ? (data.groups[0]?.hits ?? null) : null] as const;
+    }),
+  );
 
   const groups = withoutExact(
-    answers.flatMap((answer) => (answer.data?.state === "done" ? answer.data.groups.filter((group) => group.hits.length > 0) : [])),
+    answers.flatMap((answer) =>
+      answer.data?.state === "done"
+        ? answer.data.groups
+            .filter((group) => group.hits.length > 0)
+            .map((group) => ({ ...group, hits: moreOf.get(group.key) ?? group.hits }))
+        : [],
+    ),
   );
   const pending = q !== null && answers.some((answer) => answer.isPending);
   const failed = q !== null && answers.length > 0 && answers.every((answer) => answer.isError || answer.data?.state === "error");
   const everything = q ? `/procurar?q=${encodeURIComponent(q)}` : null;
-  const options: { href: string; title: string; meta: string | null; group: string }[] = [
-    ...groups.flatMap((group) => group.hits.map((hit) => ({ ...hit, group: group.key }))),
-    ...(everything ? [{ href: everything, title: "Ver todos os resultados", meta: null, group: "todos" }] : []),
+  // Where a section's whole list is: its own page, or /procurar's, which loads more people in place.
+  const fullList = (group: Group) => group.more ?? (group.key === "pessoas" && everything ? `${everything}#resultados-pessoas` : null);
+  const sectionLines = groups.map((group): Line[] => {
+    const open = openKeys.includes(group.key);
+    const hits = open ? group.hits : group.hits.slice(0, FIRST);
+    const list = fullList(group);
+    const last: Line[] =
+      !open && group.hits.length > FIRST
+        ? [{ title: "Mostrar mais", meta: null, group: group.key, act: { more: group.key } }]
+        : open && list
+          ? [{ title: `Ver todos em ${group.label}`, meta: null, group: group.key, act: { href: list } }]
+          : [];
+    return [...hits.map((hit): Line => ({ title: hit.title, meta: hit.meta, group: group.key, act: { href: hit.href } })), ...last];
+  });
+  const options: Line[] = [
+    ...sectionLines.flat(),
+    ...(everything ? [{ title: "Ver todos os resultados", meta: null, group: "todos", act: { href: everything } }] : []),
   ];
   const exactOnly = groups[0]?.key === "exato" && groups[0].hits.length === 1;
 
   // New words: nothing chosen, unless a single exact number came back, which is chosen for Enter.
   const active = choice.q === q ? choice.index : exactOnly ? 0 : -1;
   // Where each section's options start in the list, for their ids.
-  const starts = groups.map((_, index) => groups.slice(0, index).reduce((sum, group) => sum + group.hits.length, 0));
+  const starts = sectionLines.map((_, index) => sectionLines.slice(0, index).reduce((sum, lines) => sum + lines.length, 0));
 
   const optionId = (index: number) => `${ids}-opcao-${index}`;
 
   function close() {
     input.current?.closest("dialog")?.close();
+  }
+
+  function choose(line: Line) {
+    if ("href" in line.act) return go(line.act.href);
+    // Shows more of that section, where it is: the search stays open, the same line chosen (now the 4th result).
+    setOpened({ q, keys: [...openKeys, line.act.more] });
+    input.current?.focus();
   }
 
   function go(href: string) {
@@ -104,7 +148,7 @@ export function SearchPalette({ ref }: { ref: Ref<HTMLDialogElement> }) {
         return;
       }
       const chosen = options[active];
-      if (chosen) go(chosen.href);
+      if (chosen) choose(chosen);
       else if (everything) go(everything);
     }
   }
@@ -234,21 +278,45 @@ export function SearchPalette({ ref }: { ref: Ref<HTMLDialogElement> }) {
             {groups.map((group, groupIndex) => {
               const start = starts[groupIndex]!;
               const headingId = `${ids}-grupo-${group.key}`;
+              const list = fullList(group);
+              const loading = openKeys.includes(group.key) && !moreOf.get(group.key) && moreAnswers[openKeys.indexOf(group.key)]?.isPending;
               return (
                 <div key={group.key} role="group" aria-labelledby={headingId} className="mb-2">
                   <div id={headingId} className="px-2 pb-1 pt-2 font-mono text-xs font-bold uppercase tracking-widest text-muted">
-                    {group.label}
+                    {list ? (
+                      <>
+                        {/* A list box holds only options: the title is a shortcut for the mouse, and the keyboard has
+                            the same place in the section's last line («Mostrar mais», then «Ver todos em …»). */}
+                        <span className="sr-only">{group.label}</span>
+                        <a
+                          href={list}
+                          aria-hidden="true"
+                          tabIndex={-1}
+                          onClick={(event) => {
+                            event.preventDefault();
+                            go(list);
+                          }}
+                          className="rounded hover:text-ink hover:underline"
+                        >
+                          {group.label} →
+                        </a>
+                      </>
+                    ) : (
+                      group.label
+                    )}
                   </div>
-                  {group.hits.map((hit, index) => (
+                  {sectionLines[groupIndex]!.map((line, index) => (
                     <Option
-                      key={`${hit.href}|${hit.title}|${hit.meta ?? ""}`}
+                      key={`${"href" in line.act ? line.act.href : "mais"}|${line.title}|${line.meta ?? ""}`}
                       id={optionId(start + index)}
                       selected={active === start + index}
-                      title={hit.title}
-                      meta={hit.meta}
-                      onChoose={() => go(hit.href)}
+                      title={line.title}
+                      meta={line.meta}
+                      action={!("href" in line.act) || line.act.href === list}
+                      onChoose={() => choose(line)}
                     />
                   ))}
+                  {loading && <p className="px-2 py-1 font-mono text-xs text-muted">A carregar…</p>}
                 </div>
               );
             })}
@@ -279,12 +347,15 @@ function Option({
   selected,
   title,
   meta,
+  action = false,
   onChoose,
 }: {
   id: string;
   selected: boolean;
   title: string;
   meta: string | null;
+  /** A section's last line (show more, open its whole list): smaller, like a link. */
+  action?: boolean;
   onChoose: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -301,7 +372,14 @@ function Option({
       onClick={onChoose}
       className={`cursor-pointer rounded px-2 py-2 hover:bg-surface ${selected ? "bg-surface outline outline-2 -outline-offset-2 outline-ink" : ""}`}
     >
-      <span className="block text-sm font-bold leading-snug">{title}</span>
+      {action ? (
+        <span className="block font-mono text-xs font-bold underline">
+          {title}
+          <span aria-hidden="true"> {title === "Mostrar mais" ? "↓" : "→"}</span>
+        </span>
+      ) : (
+        <span className="block text-sm font-bold leading-snug">{title}</span>
+      )}
       {meta && <span className="block font-mono text-xs text-muted">{meta}</span>}
     </div>
   );

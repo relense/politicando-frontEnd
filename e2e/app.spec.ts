@@ -1042,6 +1042,24 @@ test("agenda: what is coming by day, filters, how to attend, add to calendar, an
     /openstreetmap/,
   );
   await expect(debate.getByRole("link", { name: /Ver em direto · Canal Parlamento/ })).toBeVisible();
+  // «Como assistir»: the channel, and the Parliament's next sessions on it.
+  const watch = page.getByRole("region", { name: "Como assistir" });
+  await expect(watch.getByRole("link", { name: /Canal Parlamento em direto/ })).toHaveAttribute("href", "https://canal.parlamento.pt/");
+  await expect(watch.getByRole("listitem").filter({ hasText: "Debate quinzenal com o Primeiro-Ministro" })).toContainText(/Amanhã.*15:00/);
+  // The calendar: a day with events opens them under it (on the month's last days, they're next month).
+  const calendar = page.getByRole("region", { name: "Calendário" });
+  const day = calendar.getByRole("button", { name: /\d+ eventos?$/ }).first();
+  // Clicks wait for the page's script: the calendar is drawn on the server first.
+  await expect(async () => {
+    if ((await day.count()) === 0) await calendar.getByRole("button", { name: "Mês seguinte" }).click();
+    if ((await day.getAttribute("aria-expanded")) !== "true") await day.click();
+    await expect(day).toHaveAttribute("aria-expanded", "true", { timeout: 1000 });
+  }).toPass();
+  const opened = calendar.getByRole("region", { name: /^Eventos de / });
+  await expect(opened.getByRole("listitem").first()).toBeVisible();
+  await noSeriousA11yIssues(page);
+  await opened.getByRole("button", { name: "Fechar" }).click();
+  await expect(opened).toHaveCount(0);
   // A cancelled event says so, and can't be added to a calendar.
   const cancelled = page.getByRole("article", { name: "Conselho de Ministros" });
   await expect(cancelled).toContainText("Cancelado");

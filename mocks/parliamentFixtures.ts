@@ -317,6 +317,7 @@ export const initiativeDetails: ApiInitiativeDetailInput[] = Array.from({ length
     submittedAt: day(index * 2 + 40),
     publishedAt: status === "approved" ? day(index * 2) : null,
     textUrl: `http://app.parlamento.pt/webutils/docs/doc.pdf?mock=${id}`,
+    pageUrl: `https://www.parlamento.pt/ActividadeParlamentar/Paginas/DetalheIniciativa.aspx?BID=${id}`,
     authors: government
       ? { parties: [], deputies: [], other: "Governo" }
       : {

@@ -73,7 +73,7 @@ export default async function InitiativePage({ params }: Props) {
                 name: headlineOf(initiative),
                 kind: initiative.plain?.type.label ?? initiative.type,
                 date: initiative.submittedAt?.slice(0, 10),
-                officialUrl: initiative.textUrl,
+                officialUrl: initiative.pageUrl ?? initiative.textUrl,
               }),
               breadcrumbs([
                 { name: "Iniciativas", path: "/iniciativas" },
@@ -194,6 +194,17 @@ export default async function InitiativePage({ params }: Props) {
               className="rounded-full bg-ink px-4 py-2 font-bold text-paper hover:opacity-90"
             >
               Ler o texto oficial ↗<span className="sr-only"> (abre num novo separador)</span>
+            </a>
+          )}
+          {/* Straight to the source, for transparency: the initiative's own page, with its texts, stages and votes. */}
+          {initiative.pageUrl && (
+            <a
+              href={initiative.pageUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="rounded-full border border-ink px-4 py-2 font-bold hover:bg-surface"
+            >
+              Ver no site do Parlamento ↗<span className="sr-only"> (abre num novo separador)</span>
             </a>
           )}
           <Link
