@@ -68,18 +68,24 @@ only `lib/api/` knows their shape. For local work, run either the mock (`npm run
   on a parish `juntaPresident` (`{ name, list, label, parties, election }`). The frontend reads them already
   (`lib/api/places.ts`); without them the page keeps the seats only.
 
-## Asked: podcast episode pages (14 Dec 2026)
+## Asked: podcast episode pages, round 2 (14 Dec 2026)
 
-The frontend reads `GET /podcast/episodes` and `GET /podcast/episodes/:slug` as the backend described them: every
-episode on the blog's Podcasts filter (`/podcast` redirects there), and `/podcast/[slug]` for each one. Until the
-endpoints answer, the filter keeps Spotify's latest episodes. Three things are asked:
+`GET /podcast/episodes` and `/podcast/episodes/:slug` are live and read. The pages follow the owner's designs; these
+fields fill them in. All optional; each is read already (`lib/api/podcast.ts`) and shows nothing until it comes:
 
-- **`slug` on `GET /podcast/latest`:** the play bar's title links to that episode's page. Read already
-  (`lib/api/podcast.ts`); until it comes, the title isn't a link.
-- **`spotifyUrl` on each episode** (list and detail): the exact episode on Spotify, null until it's there. Read already;
-  until then «Ouvir no Spotify» opens the show.
-- **Which episodes are listed:** only those published through Studio, or also the ones read from Spotify since
-  2026-11-18? Each needs a slug and an `audioUrl`, or it can't have a page.
+- **Chips (list and detail):** `parties: [{ slug, acronym }]`, `topics: [{ slug, label }]`; `[]` when none.
+- **Chapters (detail; also the list):** `chapters: [{ start: 70, title: "Reações à reforma da Educação" }]`, seconds, in
+  order, the first at 0. They mark the player's bar and make «Neste episódio».
+- **The script (detail):** `scriptHtml`, same tags as `descriptionHtml`; null when none («Ler o guião do episódio»).
+- **Related reading (detail):** `related: { kind: "editorial", slug, title, excerpt, readingMinutes } | null` («Ler mais»).
+- **`slug` on `GET /podcast/latest`:** the home play bar's title links to the episode's page.
+- **`spotifyUrl` on each episode:** the exact episode; until then «Spotify» opens the show.
+- **Email when a new episode is out:** the owner wants it (a newsletter list or option, same double opt-in). Until there's
+  a contract, the pages say «Segue o podcast na tua app» instead of «Avisar-me de novos episódios».
+- **Which episodes are listed:** only Studio's, or also the Spotify-era ones since 2026-11-18?
+
+Other apps (Apple Podcasts, YouTube Music, Pocket Casts, Amazon Music): not on them yet. When the show is, fill its
+address in `PODCAST_APPS` (`lib/site.ts`) and the icon appears everywhere.
 
 ## Open, not confirmed
 
