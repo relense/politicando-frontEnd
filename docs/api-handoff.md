@@ -68,6 +68,19 @@ only `lib/api/` knows their shape. For local work, run either the mock (`npm run
   on a parish `juntaPresident` (`{ name, list, label, parties, election }`). The frontend reads them already
   (`lib/api/places.ts`); without them the page keeps the seats only.
 
+## Asked: podcast episode pages (14 Dec 2026)
+
+The frontend reads `GET /podcast/episodes` and `GET /podcast/episodes/:slug` as the backend described them: every
+episode on the blog's Podcasts filter (`/podcast` redirects there), and `/podcast/[slug]` for each one. Until the
+endpoints answer, the filter keeps Spotify's latest episodes. Three things are asked:
+
+- **`slug` on `GET /podcast/latest`:** the play bar's title links to that episode's page. Read already
+  (`lib/api/podcast.ts`); until it comes, the title isn't a link.
+- **`spotifyUrl` on each episode** (list and detail): the exact episode on Spotify, null until it's there. Read already;
+  until then «Ouvir no Spotify» opens the show.
+- **Which episodes are listed:** only those published through Studio, or also the ones read from Spotify since
+  2026-11-18? Each needs a slug and an `audioUrl`, or it can't have a page.
+
 ## Open, not confirmed
 
 These were asked before and may already be done; check with the backend before building on them.
