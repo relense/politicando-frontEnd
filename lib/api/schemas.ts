@@ -192,6 +192,8 @@ export const parliamentSchema = z.object({
   initiativeCounts: z.record(z.string(), z.number()).nullish(),
 });
 
+const lastVotePositionSchema = z.object({ party: z.string(), acronym: z.string().nullish().catch(null), count: z.number().nullish() });
+
 export const initiativeSchema = z.object({
   id: z.number(),
   type: z.string(),
@@ -208,7 +210,18 @@ export const initiativeSchema = z.object({
     deputies: list(z.object({ id: z.number(), name: z.string(), party: z.string().nullable() })),
     other: z.string().nullish(),
   }),
-  lastVote: z.object({ date: z.string().nullish(), phase: z.string().nullish(), result: z.string(), unanimous: z.boolean() }).nullish(),
+  lastVote: z
+    .object({
+      date: z.string().nullish(),
+      phase: z.string().nullish(),
+      result: z.string(),
+      unanimous: z.boolean(),
+      /** How each party voted, as on GET /initiatives/:id (backend PR #86). Empty from an older API. `deputies` isn't read. */
+      favor: list(lastVotePositionSchema),
+      against: list(lastVotePositionSchema),
+      abstention: list(lastVotePositionSchema),
+    })
+    .nullish(),
   /** How much news we found about it. Approximate: matched by keywords from the title. */
   coverage: z
     .object({
