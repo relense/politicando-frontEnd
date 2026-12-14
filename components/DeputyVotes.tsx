@@ -1,10 +1,13 @@
 "use client";
 
 import { useInfiniteQuery } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 import Link from "next/link";
+import { AsOf } from "@/components/AsOf";
 import { getDeputyVotes } from "@/lib/api/client";
 import { formatDate } from "@/lib/format";
 import { initiativePath } from "@/lib/initiatives";
+import { caucusText } from "@/lib/personSummary";
 import type { DeputyVote, DeputyVotesPage } from "@/lib/types";
 
 const POSITIONS: Record<NonNullable<DeputyVote["position"]>, string> = { favor: "A favor", against: "Contra", abstention: "Abstenção" };
@@ -15,7 +18,7 @@ function basisLabel(vote: DeputyVote, group: string): string {
     case "named":
       return "votou diferente da bancada";
     case "group":
-      return `com a bancada do ${group}`;
+      return `voto da bancada do ${group}`;
     case "unanimous":
       return "por unanimidade";
     case "absent":
@@ -53,16 +56,20 @@ export function DeputyVotes({ deputyId, group, compact = false, initialPage = nu
 
   return (
     <div>
-      <dl className="grid grid-cols-4 gap-2 text-center">
+      <dl className="grid grid-cols-3 gap-2 text-center">
         <Count value={summary.favor} label="a favor" />
         <Count value={summary.against} label="contra" />
         <Count value={summary.abstention} label="abstenções" />
-        <Count value={summary.brokeRanks} label="contra a bancada" />
       </dl>
+      {/* Counted over the individual records only, and hidden when there are none. */}
+      {summary.caucus && summary.caucus.recorded > 0 && (
+        <p className="mt-2 text-sm font-semibold">{`${caucusText(summary.caucus).replace(/^c/, "C")}.`}</p>
+      )}
       <p className="mt-2 text-xs text-muted">
         O Parlamento regista os votos por bancada. Cada voto vem da posição da bancada do deputado, a não ser quando o registo o nomeia por
         ter votado de outra forma.
       </p>
+      <AsOf value={data.pages[0]!.asOf} className="mt-1" />
 
       {votes.length === 0 ? (
         <p className="mt-3 text-sm text-muted">Sem votações registadas.</p>
@@ -111,7 +118,7 @@ export function DeputyVotes({ deputyId, group, compact = false, initialPage = nu
   );
 }
 
-function Count({ value, label }: { value: number; label: string }) {
+function Count({ value, label }: { value: number; label: ReactNode }) {
   return (
     <div className="flex flex-col-reverse rounded-lg bg-surface px-1 py-2">
       <dt className="font-mono text-[10px] leading-tight text-muted">{label}</dt>

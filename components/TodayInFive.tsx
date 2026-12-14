@@ -65,6 +65,8 @@ export function TodayInFive({ stories, headingId = "hoje-em-5" }: { stories: Sto
   const current = Math.min(picked ?? Math.max(0, firstUnread), Math.max(0, stories.length - 1));
   const story = stories[current];
   const seen = story ? knowsStory(opened, story) : false;
+  // One story is no set to step through.
+  if (stories.length < 2) return null;
   return (
     <section
       aria-labelledby={headingId}
@@ -75,7 +77,7 @@ export function TodayInFive({ stories, headingId = "hoje-em-5" }: { stories: Sto
           Hoje em {stories.length}
         </h2>
         <span className="font-mono text-[11px] font-bold" suppressHydrationWarning>
-          {all ? "Estás em dia ✓" : `${done} de ${stories.length}`}
+          {all ? "Estás em dia ✓" : done === 0 ? `${stories.length} por ler` : `${done} de ${stories.length} lidas`}
         </span>
       </div>
       <p className="font-mono text-[11px] text-muted">o essencial das últimas 24 horas</p>

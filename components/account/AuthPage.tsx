@@ -3,13 +3,15 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { adoptAccount, useReader } from "@/lib/account";
 import { accountErrorMessage, emailProblem, logIn, register } from "@/lib/api/account";
 import { ApiError } from "@/lib/api/client";
 import { Captcha, isCaptchaConfigured, isCaptchaOff, type CaptchaHandle } from "../Captcha";
 import { GOLD, OUTLINE } from "./ui";
-import { track } from "@/lib/analytics";
+import { GoogleButton } from "./GoogleButton";
+import { FEATURES } from "@/lib/features";
+import { pathOnly, track, trackWhenReady } from "@/lib/analytics";
 
 type Mode = "login" | "register";
 
@@ -159,8 +161,9 @@ function Why({ className = "", compact = false }: { className?: string; compact?
         <span aria-hidden="true" className="font-bold text-brand">
           i
         </span>
-        Ler é sempre livre, sem conta. A conta é um nome público e uma palavra-passe; o email é opcional e privado, e nunca pedimos o teu
-        nome verdadeiro.
+        {FEATURES.googleLogin
+          ? "Ler é sempre livre, sem conta. A conta é um nome público e uma palavra-passe, ou entras com Google (recebemos só o email). O email é privado, e nunca pedimos o teu nome verdadeiro."
+          : "Ler é sempre livre, sem conta. A conta é um nome público e uma palavra-passe; o email é opcional e privado, e nunca pedimos o teu nome verdadeiro."}
       </p>
     </div>
   );
@@ -236,6 +239,11 @@ function AuthForm({ mode, back, onCreated }: { mode: Mode; back: string; onCreat
   const register_ = mode === "register";
   const captchaOff = isCaptchaOff();
 
+  // The sign-up funnel: the page opened, and the page they came from (where they go back to).
+  useEffect(() => {
+    if (register_) trackWhenReady("signup-view", { from: pathOnly(back) });
+  }, [register_, back]);
+
   const submit = useMutation({
     mutationFn: async ({ name, given, captchaToken }: { name: string; given: string; captchaToken: string }) => {
       if (!register_) return { user: await logIn({ username: name, password, captchaToken }), emailSent: false, newsletter: null };
@@ -244,6 +252,7 @@ function AuthForm({ mode, back, onCreated }: { mode: Mode; back: string; onCreat
     onSuccess: async (answer) => {
       if (register_) {
         track("register", { email: Boolean(answer.user.email) });
+        track("signup-done", { from: pathOnly(back) });
         if (answer.newsletter === "pending") track("newsletter-subscribe", { where: "register" });
       } else track("login");
       if (register_ && answer.user.email) onCreated({ sent: answer.emailSent, newsletter: answer.newsletter === "pending" });
@@ -294,9 +303,15 @@ function AuthForm({ mode, back, onCreated }: { mode: Mode; back: string; onCreat
           {register_ ? "Cria a tua conta" : "Entra na tua conta"}
         </h1>
         <p className="mt-1 text-sm text-muted">
-          {register_ ? "Grátis. Demora um minuto." : "Com o nome público e a palavra-passe da tua conta."}
+          {register_
+            ? "Grátis. Demora um minuto."
+            : FEATURES.googleLogin
+              ? "Com Google, ou com o nome público e a palavra-passe da tua conta."
+              : "Com o nome público e a palavra-passe da tua conta."}
         </p>
       </div>
+
+      <GoogleButton back={back} register={register_} />
 
       <Field
         id={`${id}-name`}

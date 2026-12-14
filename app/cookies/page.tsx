@@ -37,10 +37,22 @@ const STORED: [string, string, string][] = [
     "30 dias, renovados quando usas o site, ou até terminares a sessão",
   ],
   [
+    "politicando_google",
+    "Só ao entrares com Google: confirma que quem volta da Google é quem começou a entrar, neste navegador. Não é lido pelas páginas (é httpOnly).",
+    "10 minutos",
+  ],
+  ["google-return", "Só ao entrares com Google: a página para onde voltas se tiveres de tentar outra vez.", "Até fechares o separador"],
+  [
+    "google-unavailable",
+    "Só ao entrares com Google: lembra que o botão da Google está indisponível, para não o mostrar.",
+    "Até fechares o separador",
+  ],
+  [
     "story-importa",
     "Lembra as histórias que marcaste como “Importa”, para o botão ficar marcado. Com conta, vêm da conta.",
     "Até o apagares",
   ],
+  ["recent-searches", "As tuas últimas 5 pesquisas, para as voltares a abrir. Podes apagá-las na própria pesquisa.", "Até o apagares"],
   ["comment-likes", "Lembra os comentários de que gostaste. Com conta, vêm da conta.", "Até o apagares"],
   ["stories-read", "Lembra as histórias que já abriste, para os vistos no “Hoje em 5”. Com conta, vêm da conta.", "Até o apagares"],
   [

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArticleKindLabel } from "@/components/ArticleKind";
-import { excerpt, formatCardWhen, formatDateTime, formatNumber, readsLabel } from "@/lib/format";
+import { formatCardWhen, formatDateTime, formatNumber, readsLabel } from "@/lib/format";
 import type { Article } from "@/lib/types";
 import { ArticleImage } from "./ArticleImage";
 import { ArticleMenu } from "./ArticleMenu";
@@ -25,7 +25,8 @@ export function ArticleCard({
   /** "Porque vejo isto?", which also turns the menu on. */ why?: string;
 }) {
   const articlePath = `/article/${article.id}`;
-  const text = excerpt(article.excerpt);
+  // Already short: the mapper cut it (EXCERPT_LENGTH).
+  const text = article.excerpt;
 
   return (
     <article className={cardBox}>
@@ -92,10 +93,14 @@ export function ArticleCard({
         <Link prefetch={false} href={`${articlePath}#comentarios`} className={cardAction}>
           <CommentIcon />
           {/* On a phone the number alone, so the row fits; the word stays for screen readers. */}
-          <span>
-            <span className="tabular-nums">{formatNumber(article.commentsCount)}</span>{" "}
-            <span className="max-sm:sr-only">{article.commentsCount === 1 ? "comentário" : "comentários"}</span>
-          </span>
+          {article.commentsCount === 0 ? (
+            <span className="max-sm:sr-only">Comentar</span>
+          ) : (
+            <span>
+              <span className="tabular-nums">{formatNumber(article.commentsCount)}</span>{" "}
+              <span className="max-sm:sr-only">{article.commentsCount === 1 ? "comentário" : "comentários"}</span>
+            </span>
+          )}
         </Link>
         <CardShare path={articlePath} title={article.title} className={cardAction} compact />
         {article.url && (

@@ -5,6 +5,7 @@ import { partyColor, STATUS_LABELS } from "@/lib/parliament";
 import type { Initiative, InitiativePresidency, PlainStage } from "@/lib/types";
 import type { Prediction } from "@/lib/api/engagement";
 import { NewsLine, POLL_LINE, POLL_TEXT, PollStrip } from "./InitiativeExtras";
+import { LastVoteBox } from "./LastVoteBox";
 import { StageProgress } from "./StageProgress";
 
 /** On the card, the official title only when it says more than the headline: not its first words repeated. */
@@ -127,6 +128,7 @@ export function InitiativeItem({
 
       {poll && <PollStrip initiativeId={initiative.id} poll={poll} />}
       <NewsLine initiative={initiative} />
+      <LastVoteBox initiative={initiative} />
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
         <ul aria-label="Autores e temas" className="flex flex-wrap gap-1.5">

@@ -28,4 +28,9 @@ export const FEATURES = {
    */
   // Off until the API with /stories is in production. To try it locally: NEXT_PUBLIC_FEATURE_STORIES=1 in .env.local.
   stories: process.env.NEXT_PUBLIC_FEATURE_STORIES === "1",
+  /**
+   * "Entrar com Google" on /entrar and /criar-conta (backend accounts-api.md). On once Google is set up on the API:
+   * NEXT_PUBLIC_GOOGLE_LOGIN=1. Even on, the button hides for the session when the API answers 503 google_unavailable.
+   */
+  googleLogin: process.env.NEXT_PUBLIC_GOOGLE_LOGIN === "1",
 } as const;

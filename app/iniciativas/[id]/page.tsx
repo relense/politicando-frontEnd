@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
+import { Explained, Term } from "@/components/Glossary";
 import { PartyChips } from "@/components/PartyChips";
 import { InitiativePredictionBox } from "@/components/Predictions";
 import { ProposalNews } from "@/components/RelatedArticles";
@@ -72,7 +73,7 @@ export default async function InitiativePage({ params }: Props) {
                 name: headlineOf(initiative),
                 kind: initiative.plain?.type.label ?? initiative.type,
                 date: initiative.submittedAt?.slice(0, 10),
-                officialUrl: initiative.textUrl,
+                officialUrl: initiative.pageUrl ?? initiative.textUrl,
               }),
               breadcrumbs([
                 { name: "Iniciativas", path: "/iniciativas" },
@@ -109,7 +110,7 @@ export default async function InitiativePage({ params }: Props) {
           <p className="mt-2 text-lg font-bold">{plain?.status.label ?? STATUS_LABELS[initiative.status]}</p>
           {initiative.phase && (
             <p className="text-sm text-muted">
-              {initiative.phase}
+              <Explained>{initiative.phase}</Explained>
               {/* A day still to come is the one the Parliament scheduled (lib/initiatives stageDate). */}
               {stage && `, ${stage.scheduled ? "marcada para " : ""}${formatDate(stage.date)}`}
             </p>
@@ -195,6 +196,17 @@ export default async function InitiativePage({ params }: Props) {
               Ler o texto oficial ↗<span className="sr-only"> (abre num novo separador)</span>
             </a>
           )}
+          {/* Straight to the source, for transparency: the initiative's own page, with its texts, stages and votes. */}
+          {initiative.pageUrl && (
+            <a
+              href={initiative.pageUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="rounded-full border border-ink px-4 py-2 font-bold hover:bg-surface"
+            >
+              Ver no site do Parlamento ↗<span className="sr-only"> (abre num novo separador)</span>
+            </a>
+          )}
           <Link
             href={`/forum/geral?iniciativa=${initiative.id}#nova`}
             className="rounded-full border border-line px-4 py-2 font-bold hover:bg-surface"
@@ -221,11 +233,16 @@ export default async function InitiativePage({ params }: Props) {
                   : []
               ).map((veto, index) => (
                 <li key={`${veto.date}-${index}`}>
-                  {veto.kind === "unconstitutionality" ? "Vetada por inconstitucionalidade" : "Vetada"}
+                  {veto.kind === "unconstitutionality" ? (
+                    <Term id="veto por inconstitucionalidade">Vetada por inconstitucionalidade</Term>
+                  ) : (
+                    <Term id={veto.kind === "political" ? "veto político" : "veto"}>Vetada</Term>
+                  )}
                   {veto.date && ` a ${formatDate(veto.date)}`}
                   {veto.constitutionalCourt.length > 0 && (
                     <>
-                      , depois {veto.constitutionalCourt.length === 1 ? "do acórdão" : "dos acórdãos"} do Tribunal Constitucional{" "}
+                      , depois {veto.constitutionalCourt.length === 1 ? "do acórdão" : "dos acórdãos"} do{" "}
+                      <Term id="Tribunal Constitucional">Tribunal Constitucional</Term>{" "}
                       {veto.constitutionalCourt.map((item, at) => (
                         <span key={item.ruling}>
                           {at > 0 && ", "}
@@ -243,7 +260,11 @@ export default async function InitiativePage({ params }: Props) {
                   )}
                 </li>
               ))}
-              {presidency.promulgatedAt && <li>Promulgada a {formatDate(presidency.promulgatedAt)}</li>}
+              {presidency.promulgatedAt && (
+                <li>
+                  <Term id="promulgada">Promulgada</Term> a {formatDate(presidency.promulgatedAt)}
+                </li>
+              )}
               {presidency.status === "promulgated" && !presidency.promulgationRecorded && (
                 <li>
                   Promulgada{initiative.publishedAt && <>; publicada em Diário da República a {formatDate(initiative.publishedAt)}</>}
@@ -295,7 +316,7 @@ function VoteCard({ vote, acronym }: { vote: Vote; acronym: (slug: string) => st
   return (
     <div className="rounded-2xl border border-line p-4">
       <p className="font-mono text-xs text-muted">
-        {vote.phase ?? "Votação"}
+        {vote.phase ? <Explained>{vote.phase}</Explained> : "Votação"}
         {vote.date && `, ${formatDate(vote.date)}`}
       </p>
       <p className="mt-1 font-bold">
@@ -325,7 +346,7 @@ function VoteRow({ label, positions, acronym }: { label: string; positions: Vote
   if (positions.length === 0) return null;
   return (
     <div className="flex flex-wrap items-center gap-1.5">
-      <dt className="w-24 shrink-0 font-mono text-xs text-muted">{label}</dt>
+      <dt className="w-24 shrink-0 font-mono text-xs text-muted">{label === "Abstenção" ? <Term id="abstenção">{label}</Term> : label}</dt>
       {positions.map(({ partySlug, count }) => (
         <dd
           key={`${partySlug}-${count}`}

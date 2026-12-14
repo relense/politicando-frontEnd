@@ -188,6 +188,37 @@ export default function AboutPage() {
           </li>
         </ul>
 
+        <h2 id="noticias">Como escolhemos e agrupamos as notícias</h2>
+        <ul>
+          <li>
+            Lemos as secções de política dos principais meios portugueses a cada 15 minutos. Só entram notícias de política portuguesa, e
+            uma notícia que o mesmo meio volta a publicar conta uma vez.
+          </li>
+          <li>
+            Notícias de meios diferentes juntam-se numa só história quando saem com pouco tempo de diferença, partilham palavras pouco
+            comuns e falam dos mesmos partidos. Um modelo de inteligência artificial confirma se se trata do mesmo acontecimento e separa as
+            que não pertencem. Na dúvida, ficam separadas.
+          </li>
+          <li>O título de cada história é o de um dos jornais, o mais parecido com os outros. Não reescrevemos títulos nem excertos.</li>
+          <li>
+            «Hoje em 5» mostra as histórias das últimas 24 horas contadas por mais meios, com mais peso para as mais recentes; o «Importa»
+            dos leitores conta um pouco. O que vês não depende de quem és: não há escolha personalizada.
+          </li>
+          <li>
+            As regras do «Passa ou chumba?» estão na <Link href="/previsoes">página das previsões</Link>.
+          </li>
+        </ul>
+
+        <h2 id="inteligencia-artificial">Onde usamos inteligência artificial</h2>
+        <p>
+          O artigo diário do blog assinado pela Redação Politicando, o podcast diário (guião e voz) e a newsletter são gerados por
+          inteligência artificial a partir das notícias e dos dados oficiais do dia. No Orçamento do Estado, os resumos das propostas são
+          escritos a partir do PDF oficial e as declarações em «O que disseram» são recolhidas das notícias, também com inteligência
+          artificial. Nada disto é revisto por uma pessoa antes de ser publicado: por isso dizemo-lo junto ao próprio texto, com a nota
+          «Gerado por IA», e ligamos sempre à fonte oficial ou à notícia original. Os títulos simples das iniciativas são feitos por regras
+          fixas, sem inteligência artificial. Se encontrares um erro, <Link href="/feedback">diz-nos</Link>.
+        </p>
+
         <h2>Erros e correções</h2>
         <p>
           Fazemos o possível para que tudo esteja certo e atualizado, mas pode haver erros ou atrasos. Quando corrigimos, fica no{" "}

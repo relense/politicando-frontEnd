@@ -3,13 +3,14 @@ import { ArticleKindLabel } from "@/components/ArticleKind";
 import type { ArticleKind } from "@/lib/types";
 import type { ReactNode } from "react";
 import { storyPhoto, storyPath, type Story } from "@/lib/api/stories";
-import { excerpt, formatCardWhen, formatDateTime, formatNumber } from "@/lib/format";
+import { formatCardWhen, formatDateTime, formatNumber } from "@/lib/format";
 import { partyPath } from "@/lib/parties";
 import type { Article, ArticleParty } from "@/lib/types";
 import { ArticleImage } from "./ArticleImage";
 import { ArticleMenu } from "./ArticleMenu";
 import { CommentIcon } from "./icons";
 import { ImportaButton } from "./ImportaButton";
+import { StoryCommentCount } from "./StoryCommentCount";
 import { PartyLogo } from "./PartyLogo";
 import { SaveButton } from "./SaveButton";
 import { SourceLogo } from "./SourceLogo";
@@ -30,6 +31,8 @@ type RowProps = {
   others: number;
   parties: ArticleParty[];
   commentCount: number;
+  /** A story's id: its comment number is then kept live (the page may be a cached copy). */
+  storyId?: number;
   /** An article's kind, in gray under the outlet; a story's only when it isn't news. */
   kind?: ArticleKind | null;
   /** Before the comments: the story's Importa, or nothing. */
@@ -51,6 +54,7 @@ function Row({
   others,
   parties,
   commentCount,
+  storyId,
   kind,
   lead,
   extra,
@@ -88,8 +92,14 @@ function Row({
           {lead}
           <Link prefetch={false} href={`${path}#comentarios`} className="inline-flex items-center gap-1 hover:text-ink [&_svg]:size-3.5">
             <CommentIcon />
-            <span className="tabular-nums">{formatNumber(commentCount)}</span>
-            <span className="sr-only">{commentCount === 1 ? " comentário" : " comentários"}</span>
+            {storyId === undefined ? (
+              <>
+                <span className="tabular-nums">{formatNumber(commentCount)}</span>
+                <span className="sr-only">{commentCount === 1 ? " comentário" : " comentários"}</span>
+              </>
+            ) : (
+              <StoryCommentCount id={storyId} count={commentCount} labelClassName="sr-only" />
+            )}
           </Link>
           {parties.length > 0 && (
             <ul aria-label="Partidos mencionados" className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
@@ -135,7 +145,7 @@ export function StoryRow({ story, why }: { story: Story; why: string }) {
     <Row
       path={storyPath(story)}
       title={story.title}
-      text={story.excerpt ? excerpt(story.excerpt) : ""}
+      text={story.excerpt ?? ""}
       imageUrl={storyPhoto(story)?.url ?? null}
       source={lead.source}
       sourceDomain={lead.sourceDomain}
@@ -143,6 +153,7 @@ export function StoryRow({ story, why }: { story: Story; why: string }) {
       others={story.sourceCount - 1}
       parties={story.parties}
       commentCount={story.commentCount}
+      storyId={story.id}
       kind={storyKind(story)}
       lead={
         <ImportaButton
@@ -188,7 +199,7 @@ export function ArticleRow({ article, why }: { article: Article; why: string }) 
     <Row
       path={`/article/${article.id}`}
       title={article.title}
-      text={excerpt(article.excerpt)}
+      text={article.excerpt}
       imageUrl={article.imageUrl}
       source={article.source}
       sourceDomain={article.sourceDomain}

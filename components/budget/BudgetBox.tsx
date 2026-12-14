@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Term } from "@/components/Glossary";
 import {
   getBudgetProposals,
   getBudgets,
@@ -11,7 +12,7 @@ import { authorsShort, budgetBox, budgetTally, partyShort, resultsAwaited, sessi
 import { formatDate, formatLongDate, formatNumber, lisbonDay } from "@/lib/format";
 import { partyColor } from "@/lib/parliament";
 import { ProgressBar, ResultBadge, ToneBadge, VoteChips } from "./BudgetParts";
-import { latestVote, proposalPath } from "./ProposalItem";
+import { latestVote, phaseName, proposalPath } from "./ProposalItem";
 import { ProvisionalNote } from "./ProvisionalNote";
 
 export type BudgetBoxData = { year: BudgetYear; summary: BudgetSummary; latest: BudgetProposal | null };
@@ -141,7 +142,9 @@ export function BudgetBox({
       {box.state === "final" ? (
         <div className="mt-4 border-t border-line pt-3">
           <p className="flex items-center justify-between gap-2">
-            <span className={`${label} text-muted`}>Votação final global</span>
+            <span className={`${label} text-muted`}>
+              <Term id="votação final global">Votação final global</Term>
+            </span>
             <ToneBadge tone={/^aprovad/i.test(box.final.result) ? "approved" : "rejected"}>{box.final.result}</ToneBadge>
           </p>
           <ProvisionalNote vote={box.final} className="mt-1" />
@@ -192,6 +195,7 @@ export function BudgetBox({
             </Link>
             <p className="mb-2 font-mono text-[11px] text-muted">
               {authorsShort(latest.authors) ? `${authorsShort(latest.authors)} · ` : ""}n.º {latest.number}
+              {latestVote(latest) && phaseName(latestVote(latest)!) ? ` · votação em ${phaseName(latestVote(latest)!)!.toLowerCase()}` : ""}
             </p>
             {latestVote(latest) && <VoteChips vote={latestVote(latest)!} label={`Como votou cada partido na proposta ${latest.number}`} />}
             <Link

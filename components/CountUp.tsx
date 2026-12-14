@@ -12,11 +12,11 @@ type Props = {
 
 const DURATION = 1400;
 
-const oneDecimal = new Intl.NumberFormat("pt-PT", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const oneDecimal = new Intl.NumberFormat("pt-PT", { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: "always" });
 
 /**
  * A number that counts up once it is on screen. The server renders the final value, so it is right without
- * JavaScript and for screen readers; people who prefer less motion just see it.
+ * JavaScript; people who prefer less motion just see it.
  */
 export function CountUp({ value, divisor = 1, className }: Props) {
   const [shown, setShown] = useState(value);
@@ -47,12 +47,11 @@ export function CountUp({ value, divisor = 1, className }: Props) {
     };
   }, [value]);
 
+  // One copy of the number, not a visible one plus a hidden one: the page's text (a copy, a text-only view, a search
+  // snippet) reads it once. The server and a reader who arrives after the count-up get the final value.
   return (
-    <span className={className}>
-      <span className="sr-only">{text(value)}</span>
-      <span ref={element} aria-hidden="true" className="tabular-nums">
-        {text(shown)}
-      </span>
+    <span ref={element} className={`tabular-nums ${className ?? ""}`}>
+      {text(shown)}
     </span>
   );
 }

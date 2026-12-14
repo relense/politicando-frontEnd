@@ -1,3 +1,4 @@
+import { Term } from "@/components/Glossary";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -17,7 +18,7 @@ import {
   type PlaceDetail,
   type PlaceSummary,
 } from "@/lib/api/places";
-import { electionPath, listColor, ORGAN_LABELS, tidyName } from "@/lib/elections";
+import { electionPath, linkOrgan, listColor, ORGAN_LABELS, tidyName } from "@/lib/elections";
 import { formatDate, formatLongDate, formatNumber, formatPercent } from "@/lib/format";
 import { placeMap } from "@/lib/maps";
 import { partyPath } from "@/lib/parties";
@@ -219,7 +220,14 @@ export default async function PlacePage({ params }: Props) {
 
       {place.level === "parish" && place.juntaPresident && (
         <Section id="presidente" title={`Quem preside à Junta de Freguesia de ${place.name}`}>
-          <MayorCard mayor={place.juntaPresident} placeKey={place.key} parties={parties} imported={imported} role="Presidente da junta" />
+          <MayorCard
+            mayor={place.juntaPresident}
+            placeKey={place.key}
+            organ="AF"
+            parties={parties}
+            imported={imported}
+            role="Presidente da junta"
+          />
         </Section>
       )}
 
@@ -253,7 +261,15 @@ export default async function PlacePage({ params }: Props) {
       {place.level !== "district" && place.council && (
         <Section
           id="orgaos"
-          title={place.level === "parish" ? "Assembleia de freguesia" : "Vereadores e assembleia municipal"}
+          title={
+            place.level === "parish" ? (
+              "Assembleia de freguesia"
+            ) : (
+              <>
+                Vereadores e <Term id="assembleia municipal">assembleia municipal</Term>
+              </>
+            )
+          }
           note={`resultados das ${electionName(place.council.election)}`}
         >
           <div className="grid gap-6 md:grid-cols-2">
@@ -276,7 +292,9 @@ export default async function PlacePage({ params }: Props) {
 
       {place.children.length > 0 && place.level === "municipality" && (
         <Section id="freguesias" title={`Freguesias de ${place.name}`} note={`${place.children.length}`}>
-          <p className="mb-3 text-sm text-muted">Abre uma freguesia para ver quem preside à junta e quem foi eleito para a assembleia.</p>
+          <p className="mb-3 text-sm text-muted">
+            Abre uma <Term id="freguesia">freguesia</Term> para ver quem preside à junta e quem foi eleito para a assembleia.
+          </p>
           <ul className="grid gap-x-6 sm:grid-cols-2 lg:grid-cols-3">
             {place.children.map((child) => (
               <li key={child.key}>
@@ -293,7 +311,8 @@ export default async function PlacePage({ params }: Props) {
         <Section id="deputados" title="Deputados à Assembleia da República" note={`círculo eleitoral: ${place.deputies.circle.name}`}>
           <p className="mb-4 max-w-2xl text-sm leading-relaxed text-muted">
             {place.level === "district" ? "" : `${place.name} não elege deputados próprios. `}
-            Os deputados são eleitos por círculo eleitoral (os distritos, as regiões autónomas e a emigração) e representam todo o país.
+            Os deputados são eleitos por <Term id="círculo">círculo eleitoral</Term> (os distritos, as regiões autónomas e a emigração) e
+            representam todo o país.
           </p>
           {place.level === "district" ? (
             <DeputyList deputies={place.deputies.items} parties={parties} />
@@ -318,7 +337,7 @@ export default async function PlacePage({ params }: Props) {
             {place.elections.map((item) => (
               <li key={`${item.election}-${item.organ}`}>
                 <Link
-                  href={electionPath(item.election, place.key)}
+                  href={electionPath(item.election, place.key, linkOrgan(item.organ))}
                   className="-mx-2 grid grid-cols-1 items-baseline gap-x-3 rounded px-2 py-2.5 hover:bg-surface sm:grid-cols-[minmax(0,1fr)_auto]"
                 >
                   <span className="min-w-0">
@@ -352,7 +371,7 @@ export default async function PlacePage({ params }: Props) {
 
       <p className="mt-12 border-t border-line pt-4 font-mono text-xs text-muted">
         Fontes: resultados eleitorais do Ministério da Administração Interna; deputados da Assembleia da República; contratos do Portal BASE
-        / IMPIC.
+        (IMPIC), através do dados.gov.pt.
       </p>
     </div>
   );
@@ -427,7 +446,7 @@ function DeputyList({ deputies, parties }: { deputies: PlaceDeputies; parties: P
   );
 }
 
-function Section({ id, title, note, children }: { id: string; title: string; note?: string; children: ReactNode }) {
+function Section({ id, title, note, children }: { id: string; title: ReactNode; note?: string; children: ReactNode }) {
   return (
     <section aria-labelledby={id} className="mb-12">
       <h2 id={id} className="mb-4 border-b-2 border-ink pb-2 font-mono text-sm font-bold uppercase tracking-widest">
@@ -455,12 +474,15 @@ function Initials({ mayor, size }: { mayor: Mayor; size: "sm" | "lg" }) {
 function MayorCard({
   mayor,
   placeKey,
+  organ,
   parties,
   imported,
   role = "Presidente da câmara",
 }: {
   mayor: Mayor;
   placeKey: string;
+  /** The body the results link opens when it isn't the election's main one: AF for a junta (a parish has no câmara). */
+  organ?: string;
   parties: Party[];
   imported: Set<string>;
   role?: string;
@@ -505,7 +527,7 @@ function MayorCard({
         )}
       </div>
       {mayor.election && imported.has(mayor.election) && (
-        <Link href={electionPath(mayor.election, placeKey)} className="shrink-0 font-mono text-sm text-link underline">
+        <Link href={electionPath(mayor.election, placeKey, organ)} className="shrink-0 font-mono text-sm text-link underline">
           Resultados das {electionName(mayor.election)} →
         </Link>
       )}
@@ -680,7 +702,8 @@ function ContractsBox({ place }: { place: PlaceDetail }) {
         </div>
       )}
       <p className="font-mono text-[11px] text-muted md:col-span-2">
-        Desde 2024, valores sem IVA. Um ajuste direto é legal dentro dos limites da lei. Fonte: Portal BASE / IMPIC.
+        Desde 2024, valores sem IVA. Um ajuste direto é legal dentro dos limites da lei. Fonte: Portal BASE (IMPIC), através do
+        dados.gov.pt.
       </p>
     </div>
   );

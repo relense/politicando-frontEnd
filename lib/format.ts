@@ -34,6 +34,16 @@ export function formatDate(value: string | null | undefined): string | null {
   return `${p.day}-${p.month}-${p.year}`;
 }
 
+/** "09/12/2026": a sync time read in Lisbon, a plain "YYYY-MM-DD" day as itself. */
+export function formatSlashDate(value: string | null | undefined): string | null {
+  const day = value?.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (day) return `${day[3]}/${day[2]}/${day[1]}`;
+  const date = parse(value);
+  if (!date) return null;
+  const p = parts(date);
+  return `${p.day}/${p.month}/${p.year}`;
+}
+
 /** "há 5 min", "há 3 h", "há 2 dias"; a plain date after a week. */
 export function formatRelative(value: string | null | undefined, now: number): string | null {
   const date = parse(value);
@@ -51,6 +61,21 @@ export function formatRelative(value: string | null | undefined, now: number): s
 export function excerpt(content: string, length = 210): string {
   if (content.length <= length) return content;
   return `${content.slice(0, length).trimEnd()}…`;
+}
+
+/** How much of an outlet's text we show: a short teaser, so the article itself stays the outlet's (their rights over it). */
+export const EXCERPT_LENGTH = 150;
+
+/**
+ * An outlet's excerpt cut to {@link EXCERPT_LENGTH} characters at most, "…" included, at a word boundary (a hard cut
+ * only when one word fills most of it). Applied in the mappers, so the full text never reaches a page or its payload.
+ */
+export function newsExcerpt(text: string, length = EXCERPT_LENGTH): string {
+  if (text.length <= length) return text;
+  const cut = text.slice(0, length);
+  const space = cut.lastIndexOf(" ");
+  const head = space >= length * 0.6 ? cut.slice(0, space) : cut.slice(0, length - 1);
+  return `${head.replace(/[\s,;:.\-–—]+$/u, "")}…`;
 }
 
 export function commentsLabel(count: number): string {
@@ -161,6 +186,31 @@ export function formatLongDate(value: string | null | undefined): string | null 
   if (!date) return null;
   const p = dayParts(date);
   return `${p.day} de ${p.month} de ${p.year}`;
+}
+
+/** "maio de 2022": a day read as its month and year. */
+export const formatMonthYear = (value: string | null | undefined) => formatLongDate(value)?.replace(/^\d+ de /, "") ?? null;
+
+/**
+ * How long a post has been held, from its first day ("YYYY-MM-DD") to `today`: "4 meses", "1 ano e 3 meses",
+ * "menos de um mês". Whole months, rounded down, so it's never overstated. Null for a missing, broken or future date.
+ */
+export function formatTenure(since: string | null | undefined, today: Date): string | null {
+  const match = since ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(since) : null;
+  if (!match) return null;
+  const [year, month, day] = match.slice(1).map(Number) as [number, number, number];
+  // Lisbon's date, not the server's.
+  const [nowYear, nowMonth, nowDay] = lisbonDayFrom(today.getTime(), 0).split("-").map(Number) as [number, number, number];
+  let months = (nowYear - year) * 12 + (nowMonth - month);
+  if (nowDay < day) months--;
+  if (months < 0 || (months === 0 && Date.UTC(year, month - 1, day) > Date.UTC(nowYear, nowMonth - 1, nowDay))) return null;
+  if (months === 0) return "menos de um mês";
+  const years = Math.floor(months / 12);
+  const rest = months % 12;
+  const yearsText = years === 1 ? "1 ano" : `${years} anos`;
+  const monthsText = rest === 1 ? "1 mês" : `${rest} meses`;
+  if (years === 0) return monthsText;
+  return rest === 0 ? yearsText : `${yearsText} e ${monthsText}`;
 }
 
 const numberFormatter = new Intl.NumberFormat("pt-PT", { useGrouping: "always" });

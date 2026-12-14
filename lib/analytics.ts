@@ -26,6 +26,25 @@ export function track(name: string, details?: Details) {
   }
 }
 
+const WAIT_STEP = 250;
+const WAIT_TRIES = 40;
+
+/**
+ * An event as a page opens (a sign-up page viewed): Umami's script is deferred and may not be there yet, so this waits
+ * for it, up to 10 seconds, then sends once. Without it (blocked, not set up) it gives up quietly.
+ */
+export function trackWhenReady(name: string, details?: Details) {
+  let tries = 0;
+  const attempt = () => {
+    if (window.umami) return track(name, details);
+    if (++tries < WAIT_TRIES) setTimeout(attempt, WAIT_STEP);
+  };
+  attempt();
+}
+
+/** A page to report where someone came from: the path only, never its query (a search may hold what they typed). */
+export const pathOnly = (path: string) => path.split(/[?#]/)[0] || "/";
+
 /** Attributes for a button or link, counted by Umami when pressed: `<a {...umamiEvent("outlet-click", { domain })}>`. */
 export function umamiEvent(name: string, details: Details = {}): Record<string, string> {
   const attributes: Record<string, string> = { "data-umami-event": name };

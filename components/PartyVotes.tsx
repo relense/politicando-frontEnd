@@ -3,7 +3,13 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState } from "react";
-import { getPartyVotes, type PartyVoteFilter, type PartyVotePosition, type PartyVoteSummary } from "@/lib/api/partyVotes";
+import {
+  getPartyVotes,
+  type PartyVoteFilter,
+  type PartyVotesPage,
+  type PartyVotePosition,
+  type PartyVoteSummary,
+} from "@/lib/api/partyVotes";
 import { formatDate, formatNumber } from "@/lib/format";
 import { headlineOf, initiativePath } from "@/lib/initiatives";
 
@@ -34,6 +40,8 @@ type Props = {
   summary?: PartyVoteSummary | null;
   /** A few of the latest, for the side panel. */
   compact?: boolean;
+  /** The first page with no filter, fetched with the page so the votes are in its HTML before any script runs. */
+  initialPage?: PartyVotesPage | null;
 };
 
 const PAGE = 20;
@@ -42,7 +50,7 @@ const PAGE = 20;
  * How the party's group voted, newest first, with filters by position. The Parliament records votes by group, so this
  * is the group's position; when part of it voted otherwise, it says so.
  */
-export function PartyVotes({ slug, acronym, summary, compact = false }: Props) {
+export function PartyVotes({ slug, acronym, summary, compact = false, initialPage = null }: Props) {
   const [filter, setFilter] = useState<PartyVoteFilter | null>(null);
   const limit = compact ? 3 : PAGE;
   const { data, isPending, isError, fetchNextPage, hasNextPage, isFetchingNextPage } = useInfiniteQuery({
@@ -50,6 +58,7 @@ export function PartyVotes({ slug, acronym, summary, compact = false }: Props) {
     queryFn: ({ pageParam }) => getPartyVotes(slug, { filter, page: pageParam, limit }),
     initialPageParam: 1,
     getNextPageParam: (last) => (last.page < last.pages ? last.page + 1 : undefined),
+    ...(initialPage && filter === null ? { initialData: { pages: [initialPage], pageParams: [1] } } : {}),
   });
 
   const filters: { key: PartyVoteFilter | null; label: string; count: number | null }[] = [

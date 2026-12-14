@@ -464,7 +464,10 @@ export async function getElectionsMenu(): Promise<{ elections: Election[]; upcom
 export async function getElectionResult(id: string, { place, organ }: { place?: string; organ?: string } = {}): Promise<ElectionResult> {
   const path = place ? `/elections/${encodeURIComponent(id)}/places/${encodeURIComponent(place)}` : `/elections/${encodeURIComponent(id)}`;
   const query = organ ? `?organ=${encodeURIComponent(organ)}` : "";
-  return mapElectionResult(await request(`${path}${query}`, electionResultSchema, hourly));
+  const result = mapElectionResult(await request(`${path}${query}`, electionResultSchema, hourly));
+  // A kind of election this site doesn't know yet: as if it weren't there.
+  if (!result) throw new ApiError(`Unknown election type for ${id}`, 404, "not_found");
+  return result;
 }
 
 /**
@@ -500,6 +503,8 @@ export async function getTimeline(kinds: ("election" | "president")[] = ["electi
 }
 
 export type EditorialQuery = {
+  /** Words in the title, subtitle or text (2–200 characters; backend docs/editorial-api.md). */
+  q?: string;
   featured?: boolean;
   kind?: EditorialKind;
   tag?: string;
@@ -511,8 +516,8 @@ export type EditorialQuery = {
 };
 
 /** Our own posts, newest first. */
-export async function getEditorial({ featured, kind, tag, page, limit, sort, days }: EditorialQuery = {}): Promise<EditorialPage> {
-  const query = searchOf({ featured: featured === undefined ? undefined : String(featured), kind, tag, page, limit, sort, days });
+export async function getEditorial({ q, featured, kind, tag, page, limit, sort, days }: EditorialQuery = {}): Promise<EditorialPage> {
+  const query = searchOf({ q, featured: featured === undefined ? undefined : String(featured), kind, tag, page, limit, sort, days });
   const result = await request(`/editorial${query}`, editorialPageSchema, cached);
   return { items: result.items.map(mapEditorialPost), total: result.total };
 }

@@ -4,10 +4,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useState, type FormEvent, type ReactNode } from "react";
-import { forgetAccount, signOut, useReader } from "@/lib/account";
+import { forgetAccount, READER_KEY, signOut, useReader } from "@/lib/account";
 import {
   accountErrorMessage,
   changeReaderPassword,
+  changeUsername,
   deleteReader,
   EXPORT_URL,
   getActivity,
@@ -18,6 +19,7 @@ import { ApiError } from "@/lib/api/client";
 import { excerpt, formatDateTime, formatLongDate } from "@/lib/format";
 import { AccountEmail } from "./AccountEmail";
 import { Avatar } from "./AccountMenu";
+import { USERNAME_RULE } from "./AuthPage";
 
 const BUTTON =
   "inline-flex min-h-10 items-center rounded-full border border-line px-4 font-mono text-xs font-bold hover:bg-surface disabled:opacity-50";
@@ -86,6 +88,7 @@ function Signed({ reader }: { reader: Reader }) {
           <p className="text-sm text-muted">
             Conta criada a {formatLongDate(reader.createdAt)}. O nome é público: aparece nos teus comentários.
           </p>
+          {reader.google && <p className="text-sm text-muted">Entras com a tua conta Google.</p>}
         </div>
         <button
           type="button"
@@ -99,16 +102,21 @@ function Signed({ reader }: { reader: Reader }) {
         </button>
       </header>
 
+      <Section id="nome" title="Nome público">
+        <UsernameForm reader={reader} />
+      </Section>
+
       <AccountEmail reader={reader} />
 
-      <Section id="palavra-passe" title="Mudar a palavra-passe">
-        <PasswordForm />
+      <Section id="palavra-passe" title={reader.hasPassword ? "Mudar a palavra-passe" : "Definir uma palavra-passe"}>
+        <PasswordForm reader={reader} />
       </Section>
 
       <Section id="dados" title="Os teus dados">
         <p className="text-sm text-muted">
-          Guardamos o teu nome público, a palavra-passe cifrada (nunca a vemos), o email se o juntaste (só tu o vês), as notícias que
-          guardaste ou escondeste, as histórias que leste, os teus votos e o que escreveste. Podes descarregar tudo num ficheiro.
+          Guardamos o teu nome público, {reader.hasPassword ? "a palavra-passe cifrada (nunca a vemos), " : ""}
+          {reader.google ? "o identificador da tua conta Google, " : ""}o email se o juntaste (só tu o vês), as notícias que guardaste ou
+          escondeste, as histórias que leste, os teus votos e o que escreveste. Podes descarregar tudo num ficheiro.
         </p>
         <a href={EXPORT_URL} download="politicando-os-meus-dados.json" className={`${BUTTON} mt-3`}>
           Descarregar os meus dados (JSON)
@@ -116,7 +124,7 @@ function Signed({ reader }: { reader: Reader }) {
       </Section>
 
       <Section id="apagar" title="Apagar a conta">
-        <DeleteForm />
+        <DeleteForm reader={reader} />
       </Section>
     </div>
   );
@@ -189,19 +197,98 @@ export function itemsOf(activity: Activity) {
   ].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
-function PasswordForm() {
+/** The public name: a Google account's random leitor_… one is changed here. It changes on everything they've posted. */
+function UsernameForm({ reader }: { reader: Reader }) {
   const id = useId();
   const client = useQueryClient();
+  const [username, setUsername] = useState(reader.username);
+  const [checked, setChecked] = useState(false);
+  const change = useMutation({
+    mutationFn: (name: string) => changeUsername(name),
+    onSuccess: (user) => client.setQueryData(READER_KEY, user),
+    onError: (error) => {
+      if (error instanceof ApiError && error.code === "unauthenticated") forgetAccount(client);
+    },
+  });
+  const name = username.trim();
+  const taken = change.error instanceof ApiError && change.error.code === "username_taken" && change.variables === name;
+  const problem = !USERNAME_RULE.test(name)
+    ? "Entre 3 e 20 letras sem acentos, números ou _ (sem espaços)."
+    : taken
+      ? "Esse nome já está a ser usado. Escolhe outro."
+      : null;
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    setChecked(true);
+    change.reset();
+    if (!USERNAME_RULE.test(name) || name === reader.username) return;
+    change.mutate(name);
+  }
+
+  const showProblem = (checked && problem) || taken;
+  return (
+    <form onSubmit={submit} noValidate className="grid max-w-md gap-3">
+      <div>
+        <label htmlFor={`${id}-name`} className="mb-1 block font-mono text-xs font-bold">
+          Nome
+        </label>
+        <input
+          id={`${id}-name`}
+          value={username}
+          onChange={(event) => setUsername(event.target.value.replace(/\s+/g, ""))}
+          aria-describedby={[`${id}-hint`, showProblem ? `${id}-error` : null].filter(Boolean).join(" ")}
+          aria-invalid={showProblem ? true : undefined}
+          autoComplete="username"
+          autoCapitalize="none"
+          spellCheck={false}
+          maxLength={20}
+          className={`${INPUT} aria-[invalid=true]:border-danger`}
+        />
+        {showProblem && (
+          <p id={`${id}-error`} className="mt-1 text-xs text-danger">
+            {problem}
+          </p>
+        )}
+        <p id={`${id}-hint`} className="mt-1.5 font-mono text-[11px] leading-relaxed text-muted">
+          3 a 20 letras sem acentos, números ou _. O nome muda em tudo o que já escreveste.
+        </p>
+      </div>
+      {change.error && !taken && (
+        <p role="alert" className="text-sm text-danger">
+          {accountErrorMessage(change.error)}
+        </p>
+      )}
+      {change.isSuccess && (
+        <p role="status" className="text-sm">
+          Nome mudado.
+        </p>
+      )}
+      <div>
+        <button type="submit" disabled={change.isPending || name === reader.username} className={BUTTON}>
+          Mudar o nome
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/** Change it, or, for an account made with Google that has none, set the first one (no current password to ask for). */
+function PasswordForm({ reader }: { reader: Reader }) {
+  const id = useId();
+  const client = useQueryClient();
+  const setting = !reader.hasPassword;
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [again, setAgain] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const change = useMutation({
-    mutationFn: () => changeReaderPassword(current, next),
+    mutationFn: (given: string | null) => changeReaderPassword(given, next),
     onSuccess: () => {
       setCurrent("");
       setNext("");
       setAgain("");
+      if (setting) client.setQueryData<Reader | null>(READER_KEY, (old) => (old ? { ...old, hasPassword: true } : old));
     },
     onError: (error) => {
       if (error instanceof ApiError && error.code === "unauthenticated") forgetAccount(client);
@@ -214,19 +301,25 @@ function PasswordForm() {
     if (next.length < 8) return setProblem("A nova palavra-passe precisa de pelo menos 8 caracteres.");
     if (next !== again) return setProblem("As duas novas palavras-passe não são iguais.");
     setProblem(null);
-    change.mutate();
+    change.mutate(setting ? null : current);
   }
 
   const wrongCurrent = change.error instanceof ApiError && change.error.code === "invalid_credentials";
   return (
     <form onSubmit={submit} noValidate className="grid max-w-md gap-3">
-      <PasswordField
-        id={`${id}-current`}
-        label="Palavra-passe atual"
-        value={current}
-        onChange={setCurrent}
-        autoComplete="current-password"
-      />
+      {setting ? (
+        <p className="text-sm text-muted">
+          A tua conta foi criada com Google. Com uma palavra-passe, também podes entrar com o nome e a palavra-passe.
+        </p>
+      ) : (
+        <PasswordField
+          id={`${id}-current`}
+          label="Palavra-passe atual"
+          value={current}
+          onChange={setCurrent}
+          autoComplete="current-password"
+        />
+      )}
       <PasswordField id={`${id}-next`} label="Nova palavra-passe" value={next} onChange={setNext} autoComplete="new-password" />
       <PasswordField id={`${id}-again`} label="Repete a nova palavra-passe" value={again} onChange={setAgain} autoComplete="new-password" />
       {(problem || change.error) && (
@@ -236,12 +329,14 @@ function PasswordForm() {
       )}
       {change.isSuccess && (
         <p role="status" className="text-sm">
-          Palavra-passe mudada. As sessões noutros dispositivos foram terminadas.
+          {change.variables === null
+            ? "Palavra-passe definida. Já podes entrar também com o nome e a palavra-passe."
+            : "Palavra-passe mudada. As sessões noutros dispositivos foram terminadas."}
         </p>
       )}
       <div>
-        <button type="submit" disabled={change.isPending || !current || !next} className={BUTTON}>
-          Mudar a palavra-passe
+        <button type="submit" disabled={change.isPending || (!setting && !current) || !next} className={BUTTON}>
+          {setting ? "Definir a palavra-passe" : "Mudar a palavra-passe"}
         </button>
       </div>
     </form>
@@ -279,14 +374,15 @@ function PasswordField({
   );
 }
 
-function DeleteForm() {
+/** Confirmed with the password, or, for an account without one (made with Google), by typing the username. */
+function DeleteForm({ reader }: { reader: Reader }) {
   const id = useId();
   const client = useQueryClient();
   const router = useRouter();
   const [password, setPassword] = useState("");
   const [asking, setAsking] = useState(false);
   const remove = useMutation({
-    mutationFn: () => deleteReader(password),
+    mutationFn: () => deleteReader(reader.hasPassword ? { password } : { username: password.trim() }),
     onSuccess: () => {
       forgetAccount(client);
       router.push("/?conta=apagada");
@@ -304,13 +400,31 @@ function DeleteForm() {
         <li>as notícias guardadas, escondidas e lidas são apagadas.</li>
       </ul>
       <div className="max-w-md">
-        <PasswordField
-          id={`${id}-password`}
-          label="A tua palavra-passe, para confirmar"
-          value={password}
-          onChange={setPassword}
-          autoComplete="current-password"
-        />
+        {reader.hasPassword ? (
+          <PasswordField
+            id={`${id}-password`}
+            label="A tua palavra-passe, para confirmar"
+            value={password}
+            onChange={setPassword}
+            autoComplete="current-password"
+          />
+        ) : (
+          <div>
+            <label htmlFor={`${id}-username`} className="mb-1 block font-mono text-xs font-bold">
+              Escreve o teu nome ({reader.username}) para confirmar
+            </label>
+            <input
+              id={`${id}-username`}
+              value={password}
+              maxLength={20}
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              onChange={(event) => setPassword(event.target.value)}
+              className={INPUT}
+            />
+          </div>
+        )}
       </div>
       {remove.error && (
         <p role="alert" className="text-danger">

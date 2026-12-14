@@ -1,5 +1,7 @@
+import { Term } from "@/components/Glossary";
 import type { Metadata } from "next";
 import { connection } from "next/server";
+import { DeputyIndex } from "@/components/DeputyIndex";
 import { ParliamentView, type Selection } from "@/components/ParliamentView";
 import { ApiError, getParliament } from "@/lib/api/client";
 import { formatDate } from "@/lib/format";
@@ -39,7 +41,12 @@ export default async function ParliamentPage({ searchParams }: Props) {
     <header key="header" className="mb-3">
       <p className="mb-2 font-mono text-xs uppercase tracking-widest text-muted">
         Assembleia da República
-        {parliament && ` · ${parliament.legislature} Legislatura`}
+        {parliament && (
+          <>
+            {" "}
+            · {parliament.legislature} <Term id="legislatura">Legislatura</Term>
+          </>
+        )}
       </p>
       <h1 className="text-3xl font-bold leading-tight sm:text-4xl">
         Quem está sentado{" "}
@@ -53,7 +60,10 @@ export default async function ParliamentPage({ searchParams }: Props) {
     <div data-wide>
       {parliament ? (
         // The title sits in the map's column, so the card beside it can run from the title down.
-        <ParliamentView parliament={parliament} initialSelection={selection} header={header} />
+        <>
+          <ParliamentView parliament={parliament} initialSelection={selection} header={header} />
+          <DeputyIndex parliament={parliament} />
+        </>
       ) : (
         <>
           {header}

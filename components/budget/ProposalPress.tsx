@@ -15,7 +15,9 @@ export function ProposalStatements({ statements }: { statements: BudgetStatement
       <h2 id="disseram" className={heading}>
         O que disseram
       </h2>
-      <p className="mt-2 font-mono text-[11px] text-muted">Declarações recolhidas das notícias, não do registo do Parlamento.</p>
+      <p className="mt-2 font-mono text-[11px] text-muted">
+        Declarações recolhidas das notícias por inteligência artificial, não do registo do Parlamento. Confirma na notícia ligada.
+      </p>
       <div className="mt-3 flex flex-col gap-5">
         {groups.map(({ party, statements: said }) => (
           <div key={party.slug}>

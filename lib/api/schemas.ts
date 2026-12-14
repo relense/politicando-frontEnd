@@ -1,24 +1,70 @@
 import { z } from "zod";
 
+/** A party's leader (see the backend's docs/parties-api.md). */
+export const leaderSchema = z.object({
+  name: z.string(),
+  title: z.string().nullish(),
+  deputyId: z.number().nullish().catch(null),
+  governmentMemberId: z.string().nullish().catch(null),
+  /** When they were elected to the post, "YYYY-MM-DD"; null when no source gives the day. */
+  since: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .nullish()
+    .catch(null),
+  /** The news report that gives `since`. */
+  sinceSource: z.string().nullish().catch(null),
+  /** When the leadership was last confirmed, and how: our check of the list, the party's own page, or a news report. */
+  verifiedAt: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .nullish()
+    .catch(null),
+  verifiedHow: z.enum(["list", "site", "news"]).nullish().catch(null),
+  verifiedSource: z.string().nullish().catch(null),
+  /** Who leads is in question (today only the PAN): a sentence in Portuguese and its source. */
+  disputed: z.object({ note: z.string(), source: z.string().nullish() }).nullish().catch(null),
+});
+
+/** When the data was last synced from Parliament (ISO time); null before the first sync or from an older API. */
+export const asOfSchema = z.string().nullish().catch(null);
+
+/** One list a party ran in at the latest legislativas, and who ran in it (`lastElection.byList`). */
+export const partyElectionListSchema = z.object({
+  list: z.string(),
+  votes: z.number(),
+  validPct: z.number().nullish().catch(null),
+  mandates: z.number().nullish().catch(null),
+  parties: z.array(z.string()).catch([]),
+});
+
 export const partySchema = z.object({
   slug: z.string(),
   acronym: z.string(),
   name: z.string(),
-  website: z.string().nullable(),
+  website: z.string().nullish(),
   /** Seats now and the latest legislativas; only in the list of parties. */
   assemblySeats: z.number().nullish(),
   lastElection: z
-    .object({ id: z.string(), votes: z.number(), validPct: z.number().nullable(), mandates: z.number().nullable(), coalition: z.boolean() })
+    .object({
+      id: z.string(),
+      votes: z.number(),
+      validPct: z.number().nullish().catch(null),
+      mandates: z.number().nullish().catch(null),
+      coalition: z.boolean().catch(false),
+      /** Each list's own result; read one by one in the mapper; [] from an older API. */
+      byList: z.array(z.unknown()).nullish().catch(null),
+    })
     .nullish(),
+  /** Seats and votes as of the last parliament sync. */
+  asOf: asOfSchema,
   /** People in office whose deputy record belongs to the party: a lower bound. */
   governmentMembers: z.number().nullish(),
   /** Curated by hand, for the parties with seats. */
-  leader: z
-    .object({
-      name: z.string(),
-      title: z.string().nullish(),
-      deputyId: z.number().nullish(),
-      governmentMemberId: z.string().nullish(),
+  leader: leaderSchema
+    .extend({
+      /** Who shares the post (Livre's two spokespeople); [] for every other party. */
+      coLeaders: z.array(z.unknown()).nullish().catch(null),
     })
     .nullish(),
 });
@@ -30,6 +76,8 @@ const personMentionSchema = z.object({
   kind: z.enum(["deputy", "government", "president", "local"]),
   id: z.union([z.string(), z.number()]).transform(String),
   name: z.string(),
+  /** Where the name was found; null for links made by hand or before the API said. */
+  matchedOn: z.enum(["title", "excerpt"]).nullish().catch(null),
 });
 /** Each mention on its own: one we can't read is dropped, the rest still link. */
 export const peopleSchema = z
@@ -86,10 +134,21 @@ export const commentSchema = z.object({
 });
 
 const statusSchema = z.enum(["approved", "in_progress", "rejected", "withdrawn"]);
-// Optional extras default to empty, so a missing detail never takes the whole page down.
-const list = <T extends z.ZodType>(item: T) =>
+/** A list whose items are read one by one: one the site can't read (a new status, say) is left out, not the whole page. */
+export const readable = <T extends z.ZodType>(item: T) =>
+  // Typed as the item's input for whoever builds one (the mocks); any array is read.
   z
-    .array(item)
+    .custom<z.input<T>[]>((value) => Array.isArray(value))
+    .transform((items): z.output<T>[] =>
+      items.flatMap((entry) => {
+        const parsed = item.safeParse(entry);
+        return parsed.success ? [parsed.data] : [];
+      }),
+    );
+
+// Optional extras default to empty, so a missing detail never takes the whole page down.
+export const list = <T extends z.ZodType>(item: T) =>
+  readable(item)
     .nullish()
     .transform((value) => value ?? []);
 
@@ -118,7 +177,8 @@ export const parliamentSchema = z.object({
       z.object({
         number: z.number(),
         group: z.string(),
-        party: z.string(),
+        /** Null for a deputy outside any group (`group: "Ninsc"`). */
+        party: z.string().nullish(),
         x: z.number(),
         y: z.number(),
         deputyId: z.number().nullish(),
@@ -126,10 +186,13 @@ export const parliamentSchema = z.object({
       }),
     ),
   }),
-  groups: z.array(z.object({ group: z.string(), party: articlePartySchema, seats: z.number() })),
+  /** Ninsc (não inscritos, `party: null`) last, when there are any. */
+  groups: z.array(z.object({ group: z.string(), party: articlePartySchema.nullish(), seats: z.number() })),
   deputies: z.array(deputySummarySchema),
   initiativeCounts: z.record(z.string(), z.number()).nullish(),
 });
+
+const lastVotePositionSchema = z.object({ party: z.string(), acronym: z.string().nullish().catch(null), count: z.number().nullish() });
 
 export const initiativeSchema = z.object({
   id: z.number(),
@@ -142,12 +205,25 @@ export const initiativeSchema = z.object({
   submittedAt: z.string().nullish(),
   publishedAt: z.string().nullish(),
   textUrl: z.string().nullish(),
+  /** The initiative's page on parlamento.pt, always set by the backend since its initiative-links change; absent before. */
+  pageUrl: z.string().nullish().catch(null),
   authors: z.object({
     parties: list(articlePartySchema),
     deputies: list(z.object({ id: z.number(), name: z.string(), party: z.string().nullable() })),
     other: z.string().nullish(),
   }),
-  lastVote: z.object({ date: z.string().nullish(), phase: z.string().nullish(), result: z.string(), unanimous: z.boolean() }).nullish(),
+  lastVote: z
+    .object({
+      date: z.string().nullish(),
+      phase: z.string().nullish(),
+      result: z.string(),
+      unanimous: z.boolean(),
+      /** How each party voted, as on GET /initiatives/:id (backend PR #86). Empty from an older API. `deputies` isn't read. */
+      favor: list(lastVotePositionSchema),
+      against: list(lastVotePositionSchema),
+      abstention: list(lastVotePositionSchema),
+    })
+    .nullish(),
   /** How much news we found about it. Approximate: matched by keywords from the title. */
   coverage: z
     .object({
@@ -218,11 +294,22 @@ export const initiativeDetailSchema = initiativeSchema.extend({
 });
 
 export const initiativePageSchema = z.object({
-  items: z.array(initiativeSchema),
+  items: readable(initiativeSchema),
   nextCursor: z.string().nullable(),
   /** How many match the filters, when the API counts them. */
   total: z.number().nullish(),
   stages: z.array(z.object({ key: z.string(), label: z.string(), plain: z.string().nullish(), count: z.number() })).nullish(),
+});
+
+/** One entry of a deputy's `positionDates`. */
+export const positionDateSchema = z.object({
+  title: z.string(),
+  since: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .nullish()
+    .catch(null),
+  source: z.string().nullish().catch(null),
 });
 
 export const deputyDetailSchema = deputySummarySchema.extend({
@@ -238,10 +325,20 @@ export const deputyDetailSchema = deputySummarySchema.extend({
     z.object({ name: z.string(), acronym: z.string().nullish(), membership: z.string().nullish(), role: z.string().nullish() }),
   ),
   pastLegislatures: list(z.string()),
+  /**
+   * When each current post began, with the source that gives the day: the party post from the curated leaders list,
+   * group and committee roles from Parliament's own data. Read one by one in the mapper; [] from an older API.
+   */
+  positionDates: z
+    .array(z.unknown())
+    .nullish()
+    .catch([])
+    .transform((value) => value ?? []),
   /** Official site, Wikipedia, social accounts and Wikidata: for the page and the structured data's sameAs. */
   links: list(z.object({ network: z.string(), url: z.string() })),
   initiatives: z.object({ total: z.number(), approved: z.number(), latest: list(initiativeSchema) }),
   articles: list(articleSchema),
+  asOf: asOfSchema,
 });
 
 const voteBasisSchema = z.enum(["named", "group", "unanimous", "absent", "unknown"]);
@@ -254,8 +351,13 @@ export const deputyVotesPageSchema = z.object({
     absent: z.number(),
     unknown: z.number(),
     brokeRanks: z.number(),
+    // Votes with an individual record, positions taken from the group, and the recorded ones that differ from the group.
+    votesRecorded: z.number().nullish().catch(null),
+    votesInferred: z.number().nullish().catch(null),
+    againstCaucus: z.number().nullish().catch(null),
   }),
-  items: z.array(
+  asOf: asOfSchema,
+  items: readable(
     z.object({
       initiative: z.object({ id: z.number(), type: z.string(), number: z.string().nullish(), title: z.string(), status: statusSchema }),
       vote: z.object({ id: z.string(), date: z.string().nullish(), phase: z.string().nullish(), result: z.string() }),
@@ -327,7 +429,8 @@ export const governmentMemberDetailSchema = z.object({
   articles: list(articleSchema),
 });
 
-const electionTypeSchema = z.enum(["legislativas", "europeias", "presidenciais", "autarquicas"]);
+/** Any string: a kind this site doesn't know yet is left out by the mapper, never failing the whole list. */
+const electionTypeSchema = z.string();
 const placeLevelSchema = z.enum(["global", "national", "foreign", "district", "municipality", "parish"]);
 
 const turnoutSchema = z.object({
@@ -365,6 +468,8 @@ const electionSummarySchema = z.object({
   deepestLevel: z.enum(["country", "district", "municipality", "parish"]).nullish().catch(null),
   /** Presidenciais: 1 or 2. */
   round: z.number().int().nullish().catch(null),
+  /** Referendums: the question asked, by organ (`{ "RN": "Concorda com…?" }`). */
+  questions: z.record(z.string(), z.string()).nullish().catch(null),
 });
 
 export const electionsSchema = z.object({
@@ -372,6 +477,8 @@ export const electionsSchema = z.object({
     electionSummarySchema.extend({
       turnout: turnoutSchema.nullish(),
       winner: electionListSchema.nullish(),
+      /** The top three, winner first. */
+      podium: z.array(electionListSchema).nullish().catch(null),
       imported: z.boolean().nullish(),
     }),
   ),
@@ -409,6 +516,7 @@ export const errorSchema = z.object({
 });
 
 export type ApiParty = z.infer<typeof partySchema>;
+export type ApiLeader = z.infer<typeof leaderSchema>;
 export type ApiArticle = z.infer<typeof articleSchema>;
 export type ApiComment = z.infer<typeof commentSchema>;
 export type ApiDeputySummary = z.infer<typeof deputySummarySchema>;
@@ -422,7 +530,6 @@ export type ApiInitiativeInput = z.input<typeof initiativeSchema>;
 export type ApiInitiativeDetailInput = z.input<typeof initiativeDetailSchema>;
 export type ApiDeputyDetailInput = z.input<typeof deputyDetailSchema>;
 export type ApiDeputyVotesPage = z.infer<typeof deputyVotesPageSchema>;
-export type ApiDeputyVotesPageInput = z.input<typeof deputyVotesPageSchema>;
 export type ApiGovernment = z.infer<typeof governmentSchema>;
 export type ApiGovernmentInput = z.input<typeof governmentSchema>;
 export type ApiGovernmentMember = z.infer<typeof governmentMemberSchema>;
@@ -484,7 +591,7 @@ export const editorialPostSchema = z.object({
   tags: z.array(z.string()).nullish(),
   featured: z.boolean().nullish(),
   publishedAt: z.string(),
-  readingMinutes: z.number().int().positive().nullish(),
+  readingMinutes: z.number().int().positive().nullish().catch(null),
   /** Reads since publication. */
   views: z.number().nullish(),
   /** Reads over the asked period, only with `sort=popular` (which is ordered by it). */
@@ -500,6 +607,5 @@ export const editorialPageSchema = z.object({ items: z.array(editorialPostSchema
 export const editorialDetailSchema = editorialPostSchema.extend({ body: z.string() });
 
 export type ApiEditorialPost = z.infer<typeof editorialPostSchema>;
-export type ApiEditorialPageInput = z.input<typeof editorialPageSchema>;
 export type ApiEditorialDetail = z.infer<typeof editorialDetailSchema>;
 export type ApiEditorialDetailInput = z.input<typeof editorialDetailSchema>;

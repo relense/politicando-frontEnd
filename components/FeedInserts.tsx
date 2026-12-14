@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { KIND_LABELS as AGENDA_KINDS, type AgendaItem } from "@/lib/agenda";
+import { aiPost } from "@/lib/ai";
 import { editorialPath, KIND_LABELS, readingLabel } from "@/lib/editorial";
 import { formatDayHeading, formatTime } from "@/lib/format";
 import type { EditorialPost } from "@/lib/types";
@@ -21,7 +22,9 @@ export function BlogRow({ post }: { post: EditorialPost }) {
             {post.title}
           </Link>
         </h2>
-        {reading && <p className="mt-1 font-mono text-[11px] text-muted">{reading}</p>}
+        {(reading || aiPost(post)) && (
+          <p className="mt-1 font-mono text-[11px] text-muted">{[reading, aiPost(post) && "Gerado por IA"].filter(Boolean).join(" · ")}</p>
+        )}
       </div>
       <span aria-hidden="true" className="font-mono text-lg text-[color:var(--stage-debate)]">
         →

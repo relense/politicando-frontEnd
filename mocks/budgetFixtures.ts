@@ -592,6 +592,28 @@ export const budgetHandlers = [
     const search = new URL(request.url).searchParams;
     return HttpResponse.json(summaryOf(year, search.get("votedFrom"), search.get("votedTo")));
   }),
+  // Every year at once, the site search's Budget section (docs/budget-api.md, "GET /budget/proposals"): an exact number
+  // first (also typed "1260-c" or "1260 C"), then the newest year first, then the latest vote. `q` is required.
+  http.get(`${API}/budget/proposals`, ({ request }) => {
+    const search = new URL(request.url).searchParams;
+    const q = (search.get("q") ?? "").trim();
+    if (!q) return HttpResponse.json({ error: { code: "invalid_query" } }, { status: 400 });
+    const limit = Number(search.get("limit") ?? 5);
+    const start = Number(search.get("cursor") ?? 0);
+    const number = q.replace(/[\s-]+/g, "").toUpperCase();
+    const all = [...proposalsOf(2027), ...proposalsOf(2026)].filter(
+      (item) =>
+        item.number === number || ascii(`${item.number} ${item.title} ${item.article ?? ""} ${item.topics.join(" ")}`).includes(ascii(q)),
+    );
+    const items = all.sort(
+      (a, b) =>
+        Number(b.number === number) - Number(a.number === number) ||
+        b.year - a.year ||
+        (b.lastVotedOn ?? "").localeCompare(a.lastVotedOn ?? ""),
+    );
+    const page = items.slice(start, start + limit).map((item) => ({ ...item, news: undefined, statements: undefined }));
+    return HttpResponse.json({ items: page, nextCursor: start + limit < items.length ? String(start + limit) : null, total: items.length });
+  }),
   http.get(`${API}/budget/:year/proposals/:id`, ({ params }) => {
     const item = proposalsOf(Number(params.year)).find((entry) => entry.id === Number(params.id));
     return item ? HttpResponse.json(item) : HttpResponse.json({ error: "not_found" }, { status: 404 });

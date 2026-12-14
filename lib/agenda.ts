@@ -1,4 +1,4 @@
-import { lisbonDay } from "@/lib/format";
+import { formatLongDate, formatTime, lisbonDay } from "@/lib/format";
 /** The political calendar: kinds, districts and the calendar file, shared by the page and its buttons. */
 
 export const AGENDA_KINDS = [
@@ -235,4 +235,82 @@ export function nextEventOf(items: AgendaItem[], now: number): AgendaItem | null
     return Number.isFinite(until) && until > now;
   });
   return coming.find((item) => item.featured) ?? coming[0] ?? null;
+}
+
+/**
+ * Where /agenda opens: the latest timed event that already started (it may still be running: the Parliament rarely
+ * says when things end), with the earlier ones above it. Null when nothing started yet, or when that event is first
+ * on the page anyway.
+ */
+export function focusEventOf(items: AgendaItem[], now: number): string | null {
+  let latest: number | null = null;
+  items.forEach((item, index) => {
+    if (item.allDay || item.status === "cancelled") return;
+    const start = Date.parse(item.start);
+    if (Number.isFinite(start) && start <= now) latest = index;
+  });
+  return latest === null || latest === 0 ? null : items[latest]!.id;
+}
+
+/** A month ("2026-12") in weeks from Monday, each day as "2026-12-01", null for the blanks before the 1st and after the last day. */
+export function monthGrid(month: string): (string | null)[][] {
+  const [year, number] = month.split("-").map(Number) as [number, number];
+  const length = new Date(Date.UTC(year, number, 0)).getUTCDate();
+  // getUTCDay: Sunday is 0; Monday first here.
+  const blanks = (new Date(Date.UTC(year, number - 1, 1)).getUTCDay() + 6) % 7;
+  const cells: (string | null)[] = [
+    ...Array.from({ length: blanks }, () => null),
+    ...Array.from({ length }, (_, index) => `${month}-${String(index + 1).padStart(2, "0")}`),
+  ];
+  while (cells.length % 7 !== 0) cells.push(null);
+  return Array.from({ length: cells.length / 7 }, (_, week) => cells.slice(week * 7, week * 7 + 7));
+}
+
+/** The day after "2026-12-31", as "2027-01-01". */
+const dayAfter = (day: string) => new Date(Date.parse(`${day}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+
+/** Each Lisbon day with its events: an all-day event over several days on each of them (at most a month). */
+export function daysOfEvents(items: AgendaItem[]): Map<string, AgendaItem[]> {
+  const days = new Map<string, AgendaItem[]>();
+  const add = (day: string, item: AgendaItem) => days.set(day, [...(days.get(day) ?? []), item]);
+  for (const item of items) {
+    if (!item.allDay) {
+      const day = lisbonDay(item.start);
+      if (day) add(day, item);
+      continue;
+    }
+    const last = item.end?.slice(0, 10) ?? item.start.slice(0, 10);
+    let day = item.start.slice(0, 10);
+    for (let count = 0; count < 31 && day <= last; count++, day = dayAfter(day)) add(day, item);
+  }
+  return days;
+}
+
+/** Running now: only between a known start and end, so a session whose end the Parliament doesn't give never says so. */
+export function isLive(item: AgendaItem, now: number): boolean {
+  if (item.allDay || item.status !== "scheduled" || !item.end) return false;
+  const start = Date.parse(item.start);
+  const end = Date.parse(item.end);
+  return Number.isFinite(start) && Number.isFinite(end) && start <= now && now < end;
+}
+
+/** The Parliament's sessions running now or still to start, soonest first: what «Como assistir» says is coming on Canal Parlamento. */
+export function nextBroadcasts(items: AgendaItem[], now: number, count: number): AgendaItem[] {
+  return items
+    .filter((item) => item.kind === "parliament" && item.status === "scheduled" && !item.allDay)
+    .filter((item) => isLive(item, now) || Date.parse(item.start) > now)
+    .sort((a, b) => Date.parse(a.start) - Date.parse(b.start))
+    .slice(0, count);
+}
+
+/** "14:30–17:00", "Todo o dia", or "Até 22 de novembro" for an event over several days. */
+export function whenOf(item: AgendaItem): string {
+  if (item.allDay) {
+    const end = item.end?.slice(0, 10);
+    // The year would wrap the narrow column; the day heading above already says it.
+    return end && end !== item.start.slice(0, 10) ? `Até ${formatLongDate(end)?.replace(/ de \d{4}$/, "")}` : "Todo o dia";
+  }
+  const start = formatTime(item.start);
+  const end = item.end && lisbonDay(item.end) === lisbonDay(item.start) ? formatTime(item.end) : null;
+  return end ? `${start}–${end}` : (start ?? "");
 }

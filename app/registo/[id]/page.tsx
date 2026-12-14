@@ -10,6 +10,7 @@ import { formatDate } from "@/lib/format";
 import { reviewedLabel } from "@/lib/records";
 import { CONTACT_EMAIL } from "@/lib/site";
 import { FEATURES } from "@/lib/features";
+import { BreadcrumbLd } from "@/components/BreadcrumbLd";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -46,6 +47,12 @@ export default async function CasePage({ params }: Props) {
 
   return (
     <article className="pb-4" data-wide>
+      <BreadcrumbLd
+        items={[
+          { name: "Registo", path: "/registo" },
+          { name: item.title, path: `/registo/${item.id}` },
+        ]}
+      />
       <Link href="/registo" className="mb-6 inline-block font-mono text-sm text-muted hover:text-ink hover:underline">
         ← Registo
       </Link>

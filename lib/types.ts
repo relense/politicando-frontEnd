@@ -36,7 +36,13 @@ export type Article = {
 export type ArticleKind = "news" | "opinion" | "podcast" | "newsletter";
 
 /** Someone named in a news item who has a page on this site. */
-export type PersonMention = { kind: "deputy" | "government" | "president" | "local"; id: string; name: string };
+export type PersonMention = {
+  kind: "deputy" | "government" | "president" | "local";
+  id: string;
+  name: string;
+  /** Where the name was found: the headline or the excerpt; null when the API doesn't say. */
+  matchedOn?: "title" | "excerpt" | null;
+};
 
 /** `total`: how many match, when the API says. */
 export type ArticlePage = { articles: Article[]; nextCursor: string | null; total?: number | null };
@@ -131,8 +137,19 @@ export type Initiative = {
   submittedAt: string | null;
   publishedAt: string | null;
   textUrl: string | null;
+  /** The initiative's page on parlamento.pt (texts, stages, votes); null from an older API. */
+  pageUrl: string | null;
   authors: { parties: ArticleParty[]; deputies: { id: number; name: string; partySlug: string | null }[]; other: string | null };
-  lastVote: { date: string | null; phase: string | null; result: string; unanimous: boolean } | null;
+  lastVote: {
+    date: string | null;
+    phase: string | null;
+    result: string;
+    unanimous: boolean;
+    /** How each party voted; empty from an older API (the card then reads the initiative's page). */
+    favor: LastVotePosition[];
+    against: LastVotePosition[];
+    abstention: LastVotePosition[];
+  } | null;
   /** News found about it. Approximate (matched by keywords), so the UI calls it "related". */
   coverage: {
     articles: number;
@@ -214,6 +231,7 @@ export type InitiativePage = {
 
 /** A party's position in a vote. `count` null means the whole group; a number means only that many deputies. */
 export type VotePosition = { partySlug: string; count: number | null };
+export type LastVotePosition = VotePosition & { acronym: string | null };
 
 export type Vote = {
   id: string;
@@ -246,7 +264,18 @@ export type DeputyVote = {
 };
 
 export type DeputyVotesPage = {
-  summary: { favor: number; against: number; abstention: number; absent: number; unknown: number; brokeRanks: number };
+  summary: {
+    favor: number;
+    against: number;
+    abstention: number;
+    absent: number;
+    unknown: number;
+    brokeRanks: number;
+    /** «Contra a bancada» counted over the votes with an individual record only; null when the API doesn't send it. */
+    caucus: { recorded: number; inferred: number; against: number } | null;
+  };
+  /** The last parliament sync (ISO time); null when the API doesn't say. */
+  asOf: string | null;
   votes: DeputyVote[];
   nextCursor: string | null;
 };
@@ -321,12 +350,16 @@ export type DeputyDetail = DeputySummary & {
   roles: { title: string; current: boolean }[];
   committees: { name: string; acronym: string | null; membership: string | null; role: string | null }[];
   pastLegislatures: string[];
+  /** When a current post began ("YYYY-MM-DD"), only with the source that gives it. */
+  positionDates: { title: string; since: string; source: string }[];
   links: { network: string; url: string }[];
   initiatives: { total: number; approved: number; latest: Initiative[] };
   articles: Article[];
+  /** The last parliament sync (ISO time); null when the API doesn't say. */
+  asOf: string | null;
 };
 
-export type ElectionType = "legislativas" | "europeias" | "presidenciais" | "autarquicas";
+export type ElectionType = "legislativas" | "europeias" | "presidenciais" | "autarquicas" | "regionais" | "referendo";
 export type PlaceLevel = "global" | "national" | "foreign" | "district" | "municipality" | "parish";
 
 export type ElectionTurnout = {
@@ -368,6 +401,8 @@ export type ElectionSummary = {
   deepestLevel: "country" | "district" | "municipality" | "parish" | null;
   /** Presidenciais: the first or second round; null otherwise. */
   round: number | null;
+  /** Referendums: the question asked, by organ; null otherwise. */
+  questions: Record<string, string> | null;
 };
 
 /** A coming election: its date once the decree sets it (`confirmed`), else when the law says it must happen. */
@@ -382,7 +417,13 @@ export type UpcomingElection = {
   basis: string | null;
 };
 
-export type Election = ElectionSummary & { turnout: ElectionTurnout | null; winner: ElectionList | null; imported: boolean };
+export type Election = ElectionSummary & {
+  turnout: ElectionTurnout | null;
+  winner: ElectionList | null;
+  /** The top three, winner first; empty when the API doesn't send them. */
+  podium: ElectionList[];
+  imported: boolean;
+};
 
 export type ElectionResult = {
   election: ElectionSummary;
@@ -406,17 +447,35 @@ export type PartyOverview = Party & {
   /** The latest legislativas; `coalition`: the votes are the coalition's, shared with its partners. */
   lastElection: { id: string; votes: number; validPct: number | null; mandates: number | null; coalition: boolean } | null;
   governmentMembers: number;
-  /** `href`: their deputy or Government page, when we have one. */
-  leader: { name: string; title: string | null; href: string | null } | null;
+  leader: (PartyLeader & { coLeaders: PartyLeader[] }) | null;
+};
+
+/** `href`: their deputy or Government page, when we have one. `since` ("YYYY-MM-DD") always comes with its source link. */
+export type PartyLeader = {
+  name: string;
+  title: string | null;
+  href: string | null;
+  since: string | null;
+  sinceSource: string | null;
+  /** When the leadership was last confirmed ("YYYY-MM-DD"), how, and the page or report; null from an older API. */
+  verified: { at: string; how: "list" | "site" | "news"; source: string | null } | null;
+  /** Who leads is in question: a sentence and its source. The leader is still shown: they still act as leader. */
+  disputed: { note: string; source: string | null } | null;
 };
 
 export type PartyStanding = {
   seats: number;
   votes: number;
-  validPct: number;
+  validPct: number | null;
   /** Ran in a coalition: the votes are the coalition's, shared with its partners, never to be added up. */
   coalition: boolean;
+  /** Each list it ran in at those legislativas; [] when the API doesn't say. */
+  lists: PartyElectionList[];
+  /** Seats and votes as of the last parliament sync (ISO time); null when the API doesn't say. */
+  asOf: string | null;
 };
+
+export type PartyElectionList = { list: string; votes: number; validPct: number | null; mandates: number | null; parties: string[] };
 
 export type GovernmentEndReason =
   | "end_of_term"

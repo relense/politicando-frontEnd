@@ -1,3 +1,4 @@
+import { aiPost } from "@/lib/ai";
 import Link from "next/link";
 import { getElections, getGovernment, getMostCommented, getInitiatives, getParliament, getParties } from "@/lib/api/client";
 import { getPresidency } from "@/lib/api/presidency";
@@ -136,7 +137,10 @@ export function BlogSpotlight({ post, headingId = "destaque-blog" }: { post: Edi
     <section aria-labelledby={headingId} className={`${box} bg-[color-mix(in_srgb,var(--marker)_22%,transparent)]`}>
       <div className="flex items-baseline justify-between gap-2">
         <p className={`${label} text-[color:var(--stage-debate)]`}>Destaque · Blog</p>
-        <span className="font-mono text-xs text-muted">{KIND_LABELS[post.kind]}</span>
+        <span className="font-mono text-xs text-muted">
+          {KIND_LABELS[post.kind]}
+          {aiPost(post) && " · Gerado por IA"}
+        </span>
       </div>
       <h2 id={headingId} className="mt-2 text-xl font-bold leading-snug">
         <Link prefetch={false} href={href} className="hover:underline">

@@ -39,7 +39,8 @@ describe("mock API matches the real API's schemas", () => {
   it("seats every party as many times as it has deputies", () => {
     for (const group of parliament.groups) {
       expect(seatMap.seats.filter((seat) => seat.partySlug === group.party.slug)).toHaveLength(group.seats);
-      expect(parliament.deputies.filter((deputy) => deputy.partySlug === group.party.slug)).toHaveLength(group.seats);
+      // A não inscrito has no party: counted by their group.
+      expect(parliament.deputies.filter((deputy) => (deputy.partySlug ?? "ninsc") === group.party.slug)).toHaveLength(group.seats);
     }
   });
 });
@@ -81,6 +82,15 @@ describe("parliament mappers and helpers", () => {
     expect(initiative.textUrl).toMatch(/^https:\/\//);
     const unsafe = mapInitiative(initiativeSchema.parse({ ...initiatives[0]!, textUrl: "javascript:alert(1)" }));
     expect(unsafe.textUrl).toBeNull();
+  });
+
+  it("reads the initiative's page on parlamento.pt (backend: pageUrl), safely; an older API without it has none", () => {
+    const page = "https://www.parlamento.pt/ActividadeParlamentar/Paginas/DetalheIniciativa.aspx?BID=315671";
+    expect(mapInitiative(initiativeSchema.parse({ ...initiatives[0]!, pageUrl: page })).pageUrl).toBe(page);
+    expect(mapInitiative(initiativeSchema.parse({ ...initiatives[0]!, pageUrl: "javascript:alert(1)" })).pageUrl).toBeNull();
+    const older: Record<string, unknown> = { ...initiatives[0]! };
+    delete older.pageUrl;
+    expect(mapInitiative(initiativeSchema.parse(older)).pageUrl).toBeNull();
   });
 
   it("keeps split votes: a number means only that many of the group's deputies", () => {
@@ -168,6 +178,17 @@ describe("Government and votes", () => {
     expect(page.votes.every((vote) => (vote.position === null) === (vote.basis === "absent" || vote.basis === "unknown"))).toBe(true);
     const { favor, against, abstention, absent, unknown } = page.summary;
     expect(favor + against + abstention + absent + unknown).toBe(page.votes.length);
+  });
+
+  it("reads the votes with an individual record and how many of them went against the group; null from an older API", () => {
+    const raw = { ...deputyVotes(parliament.deputies[0]!.id)!, nextCursor: null };
+    const page = mapDeputyVotes(
+      deputyVotesPageSchema.parse({ ...raw, summary: { ...raw.summary, votesRecorded: 9, votesInferred: 2317, againstCaucus: 7 } }),
+    );
+    expect(page.summary.caucus).toEqual({ recorded: 9, inferred: 2317, against: 7 });
+    const older: Record<string, unknown> = { ...raw.summary };
+    for (const key of ["votesRecorded", "votesInferred", "againstCaucus"]) delete older[key];
+    expect(mapDeputyVotes(deputyVotesPageSchema.parse({ ...raw, summary: older })).summary.caucus).toBeNull();
   });
 
   it("reads coverage and absent groups on initiatives", () => {

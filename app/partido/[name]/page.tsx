@@ -1,3 +1,4 @@
+import { Term } from "@/components/Glossary";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
@@ -5,22 +6,32 @@ import { connection } from "next/server";
 import type { ReactNode } from "react";
 import { DeputyPortrait } from "@/components/DeputyProfile";
 import { Feed } from "@/components/Feed";
+import { AsOf } from "@/components/AsOf";
 import { PartyHemicycle } from "@/components/PartyHemicycle";
 import { PartyInitiatives } from "@/components/PartyInitiatives";
+import { LeaderCheck, LeaderSince, leadersOf } from "@/components/PartyLeader";
 import { PartyLogo } from "@/components/PartyLogo";
 import { PartyVoteSummary } from "@/components/PartyVoteSummary";
 import { PartyProfile } from "@/components/PartyProfile";
 import { PartyVotes } from "@/components/PartyVotes";
 import { loadFeed } from "@/lib/api/feed";
 import { NEWEST } from "@/lib/feedFilter";
-import { FEED_PAGE_SIZE, getElections, getInitiatives, getParliament, getParties, getPartyStandings } from "@/lib/api/client";
+import {
+  FEED_PAGE_SIZE,
+  getElections,
+  getInitiatives,
+  getParliament,
+  getParties,
+  getPartyOverview,
+  getPartyStandings,
+} from "@/lib/api/client";
 import { formatNumber, formatPercent } from "@/lib/format";
 import { partyLeaders } from "@/lib/parliament";
-import { getPartyVoteSummary } from "@/lib/api/partyVotes";
-import { findPartyByParam, partyPath } from "@/lib/parties";
+import { getPartyVotes, getPartyVoteSummary } from "@/lib/api/partyVotes";
+import { electionListsLabel, findPartyByParam, partyPath } from "@/lib/parties";
 import { getPartyProfile } from "@/lib/partyProfiles";
-import type { DeputySummary, Election, Parliament, Party, PartyStanding } from "@/lib/types";
-import { breadcrumbs, clip, jsonLd, OG_BASE, partyLd } from "@/lib/seo";
+import type { DeputySummary, Election, Parliament, Party, PartyLeader, PartyStanding } from "@/lib/types";
+import { breadcrumbs, clipSentences, jsonLd, OG_BASE, partyLd } from "@/lib/seo";
 
 type Props = { params: Promise<{ name: string }>; searchParams: Promise<{ ver?: string | string[] }> };
 
@@ -32,18 +43,20 @@ const TABS = [
 ] as const;
 type Tab = (typeof TABS)[number]["value"];
 
+/** The party behind the address; `parties` null when the API can't list them right now (not the same as unknown). */
 async function resolveParty(param: string) {
-  const parties = await getParties();
-  return { parties, party: findPartyByParam(parties, param) };
+  const parties = await getParties().catch(() => null);
+  return { parties, party: parties ? findPartyByParam(parties, param) : null };
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { party } = await resolveParty((await params).name);
+  const { parties, party } = await resolveParty((await params).name);
+  if (!parties) return { title: "Partidos" };
   if (!party) return { title: "Partido não encontrado" };
   const title = `${party.acronym}: ${party.name}`;
   return {
     title,
-    description: clip(getPartyProfile(party.slug)?.summary ?? `As últimas notícias sobre ${party.name}.`),
+    description: clipSentences(getPartyProfile(party.slug)?.summary ?? `As últimas notícias sobre ${party.name}.`),
     alternates: { canonical: partyPath(party.slug) },
     openGraph: { ...OG_BASE, title, url: partyPath(party.slug) },
   };
@@ -58,34 +71,65 @@ export default async function PartyPage({ params, searchParams }: Props) {
     // The party page works without Parliament or election data; those parts just aren't shown.
     getParliament().catch(() => null),
     getPartyStandings(),
+    // The leaders the API curates (the same request as the standings); without it, the posts in deputies' records.
+    getPartyOverview().catch(() => null),
     getElections("legislativas").catch((): Election[] => []),
   ]);
   // Not awaited if the party doesn't exist: keeps Node from reporting a failure nobody waited for.
   shared.catch(() => {});
   const [{ name }, { ver }] = await Promise.all([params, searchParams]);
-  const { party } = await resolveParty(name);
+  const { parties, party } = await resolveParty(name);
+  // The API down: a calm page, not «não encontrado» nor an error (this page is drawn per request, never kept).
+  if (!parties) {
+    return (
+      <p className="rounded-2xl border border-dashed border-line p-8 text-center text-muted">
+        Esta página ainda não está disponível. Volta em breve.
+      </p>
+    );
+  }
   if (!party) notFound();
   // Old links such as /partido/l keep working and move to the current address.
   if (name !== party.slug) permanentRedirect(`${partyPath(party.slug)}${typeof ver === "string" ? `?ver=${encodeURIComponent(ver)}` : ""}`);
 
   // The news tab (the usual one) doesn't depend on the seats, so its news start loading now too. The same feed as the
   // front page (stories with Importa when they're on), only this party's.
-  const loadNews = () => loadFeed({ party: party.slug, limit: FEED_PAGE_SIZE }, NEWEST);
+  // Null when the news can't be loaded right now: the tab says so calmly.
+  const loadNews = () => loadFeed({ party: party.slug, limit: FEED_PAGE_SIZE }, NEWEST).catch(() => null);
   const news = !ver || ver === "noticias" ? loadNews() : null;
-  news?.catch(() => {});
-  const [parliament, standings, legislativas] = await shared;
+  const [parliament, standings, overview, legislativas] = await shared;
   const seats = parliament?.groups.find((group) => group.party.slug === party.slug)?.seats ?? 0;
   // Tabs about Parliament only exist for parties with deputies.
   const tabs = seats > 0 ? TABS : TABS.filter((tab) => tab.value === "noticias");
   const tab: Tab = tabs.find((item) => item.value === ver)?.value ?? "noticias";
 
   const deputies = parliament ? sortDeputies(parliament.deputies, party.slug) : [];
-  const { leader } = partyLeaders(deputies, party.slug);
+  const curated = leadersOf(overview?.find((item) => item.slug === party.slug)?.leader ?? null);
+  const fromRecords = partyLeaders(deputies, party.slug).leader;
+  const leaders: PartyLeader[] =
+    curated.length > 0
+      ? curated
+      : fromRecords
+        ? [
+            {
+              name: fromRecords.deputy.name,
+              title: fromRecords.title,
+              href: `/deputados/${fromRecords.deputy.id}`,
+              since: null,
+              sinceSource: null,
+              verified: null,
+              disputed: null,
+            },
+          ]
+        : [];
 
-  const [page, initiatives, votes] = await Promise.all([
+  const [page, initiatives, votes, votePage] = await Promise.all([
     tab === "noticias" ? (news ?? loadNews()) : null,
     seats > 0 && (tab === "noticias" || tab === "iniciativas") ? getInitiatives({ party: party.slug }).catch(() => null) : null,
-    seats > 0 ? getPartyVoteSummary(party.slug) : null,
+    seats > 0 ? getPartyVoteSummary(party.slug).catch(() => null) : null,
+    // The votes in the page's HTML: the first 20 on their tab, the latest 3 beside the news.
+    seats > 0 && (tab === "votacoes" || tab === "noticias")
+      ? getPartyVotes(party.slug, { page: 1, limit: tab === "votacoes" ? 20 : 3 }).catch(() => null)
+      : null,
   ]);
 
   const profile = getPartyProfile(party.slug);
@@ -114,6 +158,11 @@ export default async function PartyPage({ params, searchParams }: Props) {
           ]),
         }}
       />
+      <nav aria-label="Caminho" className="mb-4 flex flex-wrap items-center gap-2 font-mono text-xs text-muted">
+        <Link href="/partidos" className="hover:text-ink hover:underline">
+          ← Partidos
+        </Link>
+      </nav>
       <header className="grid items-start gap-8 @4xl:grid-cols-[minmax(0,1fr)_21rem]">
         <div className="min-w-0">
           <div className="flex items-center gap-5">
@@ -155,7 +204,7 @@ export default async function PartyPage({ params, searchParams }: Props) {
             standing={standing}
             election={election}
             founded={profile?.founded ?? null}
-            leader={leader}
+            leaders={leaders}
           />
         )}
       </header>
@@ -185,6 +234,11 @@ export default async function PartyPage({ params, searchParams }: Props) {
       )}
 
       <div className={tabs.length > 1 ? "mt-8" : "mt-10"}>
+        {tab === "noticias" && !page && (
+          <p className="rounded-2xl border border-dashed border-line p-8 text-center text-muted">
+            As notícias estarão disponíveis em breve.
+          </p>
+        )}
         {tab === "noticias" && page && (
           <div className="grid items-start gap-8 @4xl:grid-cols-[minmax(0,1fr)_17rem]">
             <section aria-label={`Notícias sobre o ${party.acronym}`} className="min-w-0">
@@ -197,7 +251,7 @@ export default async function PartyPage({ params, searchParams }: Props) {
                 </SidePanel>
                 {votes && (
                   <SidePanel title="Como votou" more={{ href: tabPath(party.slug, "votacoes"), label: "Todas" }}>
-                    <PartyVotes slug={party.slug} acronym={party.acronym} compact />
+                    <PartyVotes slug={party.slug} acronym={party.acronym} compact initialPage={votePage} />
                   </SidePanel>
                 )}
                 <SidePanel title="Iniciativas" more={{ href: tabPath(party.slug, "iniciativas"), label: "Todas" }}>
@@ -217,9 +271,10 @@ export default async function PartyPage({ params, searchParams }: Props) {
           <section aria-label={`Votações do ${party.acronym}`}>
             <p className="mb-4 text-sm text-muted">
               O Parlamento regista os votos por bancada: aqui está o sentido de voto da bancada do {party.acronym} nas votações que decidem
-              uma iniciativa (na generalidade e votação final global). Quando parte da bancada votou de outra forma, é assinalado.
+              uma iniciativa (na <Term id="generalidade">generalidade</Term> e <Term id="votação final global">votação final global</Term>).
+              Quando parte da bancada votou de outra forma, é assinalado.
             </p>
-            <PartyVotes slug={party.slug} acronym={party.acronym} summary={votes} />
+            <PartyVotes slug={party.slug} acronym={party.acronym} summary={votes} initialPage={votePage} />
           </section>
         )}
       </div>
@@ -248,7 +303,7 @@ function FactsCard({
   standing,
   election,
   founded,
-  leader,
+  leaders,
 }: {
   party: Party;
   parliament: Parliament | null;
@@ -256,40 +311,75 @@ function FactsCard({
   standing: PartyStanding | undefined;
   election: Election | null;
   founded: number | null;
-  leader: ReturnType<typeof partyLeaders<DeputySummary>>["leader"];
+  /** The leader, then whoever shares the post, each under its own title. */
+  leaders: PartyLeader[];
 }) {
-  const voted = election && standing && standing.votes > 0;
-  const facts: { label: string; value: ReactNode }[] = [];
+  const voted = election && standing && standing.votes > 0 && (standing.validPct !== null || standing.coalition);
+  const facts: { key: string; label: ReactNode; value: ReactNode; wide?: boolean }[] = [];
   if (voted) {
     facts.push({
+      key: "election",
       label: election.name,
       value: (
         <>
           {formatPercent(standing.validPct)}
+          {standing.coalition && " "}
           {standing.coalition && <span className="block font-normal text-xs text-muted">em coligação</span>}
         </>
       ),
     });
   }
-  if (founded) facts.push({ label: "Fundado em", value: founded });
-  if (leader) {
+  if (founded) facts.push({ key: "founded", label: "Fundado em", value: founded });
+  for (const leader of leaders) {
     facts.push({
-      label: leaderLabel(leader.title),
+      key: `leader-${leader.name}`,
+      label: (
+        <>
+          {leader.title ? leaderLabel(leader.title) : "Líder"}
+          <LeaderSince leader={leader} />
+        </>
+      ),
       value: (
-        <Link href={`/deputados/${leader.deputy.id}`} className="hover:underline">
-          {leader.deputy.name}
-        </Link>
+        <>
+          {leader.href ? (
+            <Link href={leader.href} className="hover:underline">
+              {leader.name}
+            </Link>
+          ) : (
+            leader.name
+          )}
+          {/* Once, under the first: the check and any dispute are about the post, shared by co-leaders. */}
+          {leader === leaders[0] && (
+            <div className="font-sans font-normal">
+              <LeaderCheck leader={leader} />
+            </div>
+          )}
+        </>
       ),
     });
   }
-  if (voted) facts.push({ label: "Votos", value: formatNumber(standing.votes) });
+  if (voted)
+    facts.push({
+      key: "votes",
+      label: "Votos",
+      // A coalition's votes are its lists' together: say which lists, as "AD (PPD/PSD.CDS-PP + lista dos Açores): 2 008 437 votos".
+      value:
+        standing.coalition && standing.lists.length > 0 ? (
+          <>
+            <span className="font-normal">{electionListsLabel(standing.lists)}:</span> {formatNumber(standing.votes)} votos
+          </>
+        ) : (
+          formatNumber(standing.votes)
+        ),
+      wide: standing.coalition && standing.lists.length > 0,
+    });
   if (!parliament && facts.length === 0) return null;
 
   const total = parliament?.seatMap.seats.length ?? 230;
   const list = facts.length > 0 && (
     <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
       {facts.map((fact) => (
-        <div key={fact.label} className="flex min-w-0 flex-col-reverse">
+        <div key={fact.key} className={`flex min-w-0 flex-col-reverse ${fact.wide ? "col-span-2" : ""}`}>
           <dd className="font-mono text-sm font-bold">{fact.value}</dd>
           <dt className="font-mono text-xs text-muted">{fact.label}</dt>
         </div>
@@ -305,7 +395,9 @@ function FactsCard({
         <>
           <div className="flex items-baseline justify-between gap-3 font-mono text-xs">
             <h2 className="font-bold uppercase tracking-widest">No Parlamento</h2>
-            <span className="text-muted">{parliament.legislature} Legislatura</span>
+            <span className="text-muted">
+              {parliament.legislature} <Term id="legislatura">Legislatura</Term>
+            </span>
           </div>
           {/* Narrow (beside the text): one column. Wide (below it, on smaller screens): the chamber beside the numbers. */}
           <div className="grid gap-4 @lg/card:grid-cols-[minmax(0,18rem)_1fr] @lg/card:items-center @lg/card:gap-8">
@@ -326,6 +418,7 @@ function FactsCard({
       ) : (
         list
       )}
+      <AsOf value={standing?.asOf ?? null} className="mt-4" />
     </section>
   );
 }

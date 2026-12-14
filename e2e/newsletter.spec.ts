@@ -5,7 +5,7 @@ test("search the news by words and by outlet", async ({ page }) => {
   await page.goto("/");
   const search = page.getByRole("search");
   await openNewsSearch(page);
-  await search.getByRole("searchbox", { name: "Procurar nas notícias" }).fill("código");
+  await search.getByRole("searchbox", { name: "Filtrar notícias" }).fill("código");
   await search.getByRole("button", { name: "Procurar", exact: true }).click();
   await expect(page).toHaveURL(/[?&]q=c%C3%B3digo/);
   await expect(page.getByText(/Com «código»/)).toBeVisible();
@@ -27,7 +27,7 @@ test("search the news by words and by outlet", async ({ page }) => {
   await expect(page.getByText(/Com «código» · Observador/)).toBeVisible();
   await noSeriousA11yIssues(page);
   // Emptying the words keeps the paper.
-  await search.getByRole("searchbox", { name: "Procurar nas notícias" }).fill("");
+  await search.getByRole("searchbox", { name: "Filtrar notícias" }).fill("");
   await search.getByRole("button", { name: "Procurar", exact: true }).click();
   await expect(page).toHaveURL(/\/\?fonte=observador\.pt$/);
   // Nothing found is said in words.

@@ -99,6 +99,8 @@ export function PodcastBox({ podcast, episode, headingId = "podcast", className 
               ? "De segunda a sexta, de manhã, um resumo do dia anterior: o que se votou no Parlamento, o que decidiu o Governo e o que disseram os partidos. Para ouvir a caminho do trabalho."
               : "De segunda a sexta, o essencial de ontem."}
           </p>
+          {/* Script and voice are made with AI (the studio and a synthetic voice), and nobody reviews them before they go up. */}
+          <p className="mt-1 font-mono text-[11px] text-muted">Voz e guião gerados por IA</p>
           {wide && <div className="hidden md:block md:max-w-xs">{openLink}</div>}
         </div>
         <div className={wide ? "" : "mt-3"}>
@@ -269,22 +271,27 @@ function SpotifyPlayer({ embedUrl, autoplay }: { embedUrl: string; autoplay: boo
     if (!uri || !host.current) return setPlain(true);
     let controller: Controller | null = null;
     let done = false;
+    // Gone before Spotify answered (another episode, the plain player, or the page left): make no player.
+    let cancelled = false;
     // Spotify replaces the element it's given with its iframe, so it gets one React doesn't manage.
     const target = document.createElement("div");
     host.current.replaceChildren(target);
     const fallback = window.setTimeout(() => !done && setPlain(true), 4000);
     loadIframeApi()
-      .then((api) =>
+      .then((api) => {
+        if (cancelled) return;
         api.createController(target, { uri, width: "100%", height: PLAYER_HEIGHT }, (created) => {
+          if (cancelled) return created.destroy?.();
           done = true;
           window.clearTimeout(fallback);
           controller = created;
           created.addListener("ready", () => created.play());
-        }),
-      )
-      .catch(() => setPlain(true));
+        });
+      })
+      .catch(() => !cancelled && setPlain(true));
     const element = host.current;
     return () => {
+      cancelled = true;
       window.clearTimeout(fallback);
       controller?.destroy?.();
       element.replaceChildren();

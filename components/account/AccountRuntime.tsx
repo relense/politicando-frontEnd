@@ -83,6 +83,12 @@ export function AccountRuntime() {
     };
   }, [client]);
 
+  // The sign-up funnel: the note opened, and which action asked for an account.
+  useEffect(() => {
+    // A blog post's "Importa" is the same action as a story's.
+    if (ask && !reader) track("account-ask", { action: ask.kind === "post" ? "importa" : ask.kind });
+  }, [ask, reader]);
+
   useEffect(() => {
     if (!done) return;
     const timer = setTimeout(() => setDone(null), 8000);

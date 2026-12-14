@@ -1,5 +1,6 @@
 import type { ApiDeputyDetailInput, ApiInitiativeDetailInput, ApiInitiativeInput, ApiParliamentInput } from "@/lib/api/schemas";
 import seatMap from "./seatMap.json";
+import { SYNCED_AT } from "./syncedAt";
 
 /**
  * Mock Parliament in the shape of the real API (see the backend's docs/parliament-api.md). The seat map is the
@@ -8,6 +9,8 @@ import seatMap from "./seatMap.json";
  */
 type SeatRow = [number, string, string, number, number];
 const groups = seatMap.groups;
+/** The parties with seats (no Ninsc): for the other fixtures. */
+export const partyGroups = groups;
 
 const FIRST = [
   "Ana",
@@ -136,8 +139,17 @@ const generated = groups.flatMap((group) =>
     };
   }),
 );
+/**
+ * One deputy left their party's group (as one did in December 2026, parliament-api.md): a não inscrito, `group: "Ninsc"`,
+ * `party: null`, in the seat their old group's block left empty. Fictional, like every deputy here.
+ */
+export const NINSC_ID = generated.filter((deputy) => deputy.party === "chega").at(-1)!.id;
+const outsideGroups = (deputy: (typeof generated)[number]) =>
+  deputy.id === NINSC_ID ? { ...deputy, group: "Ninsc", party: null as string | null, positions: [] as string[] } : deputy;
+
 // The API lists deputies by name.
-const byName = [...generated].sort((a, b) => a.name.localeCompare(b.name, "pt") || a.id - b.id);
+const byName = [...generated].map(outsideGroups).sort((a, b) => a.name.localeCompare(b.name, "pt") || a.id - b.id);
+const ninscSeat = generated.find((deputy) => deputy.id === NINSC_ID)!.seat;
 
 const TYPES = ["Projeto de Lei", "Projeto de Resolução", "Proposta de Lei"];
 const SUBJECTS = [
@@ -274,6 +286,12 @@ function plainOf(index: number, type: string, status: string) {
 }
 const day = (offset: number) => new Date(Date.UTC(2026, 10, 12) - offset * 86_400_000).toISOString().slice(0, 10);
 
+/** A whole group's entries, with its seats as the deputies it stands for, most first. */
+const withDeputies = (slugs: string[]) =>
+  slugs
+    .map((slug) => ({ party: slug, count: null, deputies: groups.find((group) => group.party?.slug === slug)?.seats ?? null }))
+    .sort((a, b) => (b.deputies ?? -1) - (a.deputies ?? -1));
+
 export const initiativeDetails: ApiInitiativeDetailInput[] = Array.from({ length: 48 }, (_, index) => {
   const id = 5000 - index;
   const type = TYPES[index % TYPES.length]!;
@@ -299,6 +317,7 @@ export const initiativeDetails: ApiInitiativeDetailInput[] = Array.from({ length
     submittedAt: day(index * 2 + 40),
     publishedAt: status === "approved" ? day(index * 2) : null,
     textUrl: `http://app.parlamento.pt/webutils/docs/doc.pdf?mock=${id}`,
+    pageUrl: `https://www.parlamento.pt/ActividadeParlamentar/Paginas/DetalheIniciativa.aspx?BID=${id}`,
     authors: government
       ? { parties: [], deputies: [], other: "Governo" }
       : {
@@ -311,12 +330,22 @@ export const initiativeDetails: ApiInitiativeDetailInput[] = Array.from({ length
     presidency: presidencyOf(index, type, status),
     // A few initiatives have related news (the handler attaches the articles).
     coverage: index % 5 === 0 ? { articles: 3, sources: 2, lastAt: "2026-11-14T20:20:00.000Z" } : { articles: 0, sources: 0, lastAt: null },
+    // As in docs/parliament-api.md: the latest vote with the same lists as `votes`, each entry with its deputies, most
+    // first (a unanimous vote recorded without a breakdown has empty lists).
     lastVote: voted
       ? {
           date: voteDate,
           phase: status === "approved" ? "Votação final global" : "Votação na generalidade",
           result: status === "approved" ? "Aprovado" : "Rejeitado",
           unanimous: index % 10 === 0,
+          ...(index % 10 === 0
+            ? { favor: [], against: [], abstention: [], absent: [] }
+            : {
+                favor: withDeputies(favor),
+                against: withDeputies(against),
+                abstention: withDeputies(abstain),
+                absent: [],
+              }),
         }
       : null,
     votes: voted
@@ -354,15 +383,18 @@ export const parliament: ApiParliamentInput = {
     height: seatMap.height,
     seats: rows.map(([number, group, party, x, y]) => ({
       number,
-      group,
-      party,
+      ...(number === ninscSeat ? { group: "Ninsc", party: null } : { group, party }),
       x,
       y,
       deputyId: generated.find((deputy) => deputy.seat === number)?.id ?? null,
       estimated: true,
     })),
   },
-  groups,
+  // Seats count each group's sitting deputies; Ninsc last.
+  groups: [
+    ...groups.map((group) => (group.party.slug === "chega" ? { ...group, seats: group.seats - 1 } : group)),
+    { group: "Ninsc", party: null, seats: 1 },
+  ],
   deputies: byName,
   initiativeCounts: Object.fromEntries(
     STATUSES.map((status) => [status, initiativeDetails.filter((item) => item.status === status).length]),
@@ -373,9 +405,10 @@ export const deputies = byName;
 
 /** The profile for one deputy, with their initiatives and the news that mention them. */
 export function deputyDetail(id: number, articles: ApiDeputyDetailInput["articles"]): ApiDeputyDetailInput | null {
-  const deputy = generated.find((item) => item.id === id);
-  if (!deputy) return null;
-  const party = groups.find((group) => group.party.slug === deputy.party)!.party;
+  const found = generated.find((item) => item.id === id);
+  if (!found) return null;
+  const deputy = outsideGroups(found);
+  const party = groups.find((group) => group.party.slug === deputy.party)?.party ?? null;
   const authored = initiatives.filter((item) => item.authors.deputies?.some((author) => author.id === id));
   return {
     ...deputy,
@@ -388,6 +421,13 @@ export function deputyDetail(id: number, articles: ApiDeputyDetailInput["article
     roles: [],
     committees: [{ name: "Comissão de Orçamento, Finanças e Administração Pública", acronym: "COFAP", membership: "Efetivo", role: null }],
     pastLegislatures: id % 3 ? ["XVI"] : [],
+    // When each post began (asked of the API in docs/api-handoff.md): the group leader's from Parliament's data; the vice-president's day isn't
+    // known, so it has no date. Fictional people: the source points nowhere real.
+    positionDates: deputy.positions.map((title) =>
+      title === "Líder do grupo parlamentar"
+        ? { title, since: "2025-06-03", source: `https://www.example.org/parlamento/cargos/${id}` }
+        : { title, since: null, source: null },
+    ),
     gender: deputy.name.split(" ")[0]!.endsWith("a") ? "F" : "M",
     // Fictional people: the links point nowhere real.
     links: id % 2 ? [] : [{ network: "Website", url: `https://www.example.org/deputados/${id}` }],
@@ -397,6 +437,7 @@ export function deputyDetail(id: number, articles: ApiDeputyDetailInput["article
       latest: authored.slice(0, 10),
     },
     articles,
+    asOf: SYNCED_AT,
   };
 }
 
@@ -440,7 +481,12 @@ export function deputyVotes(id: number) {
       absent: count((item) => item.basis === "absent"),
       unknown: count((item) => item.basis === "unknown"),
       brokeRanks: count((item) => item.basis === "named"),
+      // A named deputy voted apart from the group, so here every individual record goes against it.
+      votesRecorded: count((item) => item.basis === "named"),
+      votesInferred: count((item) => item.basis === "group" || item.basis === "unanimous"),
+      againstCaucus: count((item) => item.basis === "named"),
     },
+    asOf: SYNCED_AT,
     items,
   };
 }

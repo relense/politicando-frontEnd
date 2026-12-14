@@ -7,6 +7,7 @@ import { formatNumber } from "@/lib/format";
 import { useAccountGate } from "@/lib/account";
 import { standingShort } from "@/lib/api/account";
 import { track } from "@/lib/analytics";
+import { useStoryCounts } from "@/lib/storyCounts";
 
 const FAILED = "Não contou. Tenta outra vez.";
 
@@ -77,16 +78,19 @@ export function applyImportaAnswer(id: number, answer: ImportaAnswer) {
 }
 
 /**
- * What to show for a story: this visit's latest answer, or the page's numbers with the reader's own mark counted. A mark on
- * an older story joined into this one (`mergedFrom`) counts as a mark on it.
+ * What to show for a story: the answer to a mark made on this visit (it wins), else the live numbers asked for once the
+ * page loaded (lib/storyCounts.ts), else the page's own, which may be a cached copy. A mark on an older story joined into
+ * this one (`mergedFrom`) counts as a mark on it.
  */
 function useImporta(id: number, importa: number, importance: number, mergedFrom: readonly number[] = []) {
   const stored = useSyncExternalStore(subscribe, read, () => "{}");
   const current = useLive(id);
+  const counts = useStoryCounts(id);
   const marks = parse(stored);
   const mine = current?.mine ?? [id, ...mergedFrom].some((each) => marks[each] === 1);
+  const base = counts ?? { importa, importance };
   // A cached page may not count the reader's own mark yet.
-  return { importa: current?.importa ?? Math.max(importa, mine ? 1 : 0), importance: current?.importance ?? importance, mine };
+  return { importa: current?.importa ?? Math.max(base.importa, mine ? 1 : 0), importance: current?.importance ?? base.importance, mine };
 }
 
 /** The number of readers who say a story matters, kept in step with the story's Importa buttons. */
@@ -102,7 +106,7 @@ export function ImportaCount({
   importance: number;
   /** Older stories joined into this one. */
   mergedFrom?: readonly number[];
-  /** Unique on the page: the article page shows the box twice (before the comments on phones, in the column on wide screens). */
+  /** The heading's id, unique on the page. */
   headingId?: string;
 }) {
   const shown = useImporta(id, importa, importance, mergedFrom);
@@ -110,10 +114,21 @@ export function ImportaCount({
     <>
       <ImportanceDots importance={shown.importance} className="w-12 shrink-0" />
       <div className="min-w-0 flex-1">
-        <h2 id={headingId} className="text-2xl font-bold leading-none">
-          {formatNumber(shown.importa)}
-        </h2>
-        <p className="font-mono text-[11px] text-muted">{shown.importa === 1 ? "leitor diz que importa" : "leitores dizem que importa"}</p>
+        {shown.importa === 0 ? (
+          // No "0 leitores": an invitation instead.
+          <h2 id={headingId} className="text-sm font-bold leading-snug">
+            Sê a primeira pessoa a dizer que importa
+          </h2>
+        ) : (
+          <>
+            <h2 id={headingId} className="text-2xl font-bold leading-none">
+              {formatNumber(shown.importa)}
+            </h2>{" "}
+            <p className="font-mono text-[11px] text-muted">
+              {shown.importa === 1 ? "leitor diz que importa" : "leitores dizem que importa"}
+            </p>
+          </>
+        )}
       </div>
     </>
   );
@@ -202,7 +217,7 @@ export function ImportaButton({
           }`}
         >
           <ImportanceDots importance={state.importance} className="h-3 w-[22px]" />
-          <span className={`font-semibold tabular-nums ${mine ? "" : "text-ink"}`}>{formatNumber(count)}</span>
+          {count > 0 && <span className={`font-semibold tabular-nums ${mine ? "" : "text-ink"}`}>{formatNumber(count)}</span>}
           <span className="sr-only"> Importa: leitores dizem que «{title}» importa</span>
         </button>
       ) : (
@@ -215,8 +230,8 @@ export function ImportaButton({
           }`}
         >
           <ImportanceDots importance={state.importance} />
-          <span className="max-sm:sr-only">Importa</span>{" "}
-          <span className={`tabular-nums ${mine ? "" : "text-muted"}`}>{formatNumber(count)}</span>
+          <span className="max-sm:sr-only">Importa</span> {/* No "0": the button is the invitation. */}
+          {count > 0 && <span className={`tabular-nums ${mine ? "" : "text-muted"}`}>{formatNumber(count)}</span>}
           <span className="sr-only"> leitores dizem que «{title}» importa</span>
         </button>
       )}

@@ -15,6 +15,10 @@ test("president page: profile, the laws in this term, the explainer and former P
   await expect(page.getByRole("heading", { name: /Na secretária do Presidente/ })).toBeVisible();
   const desk = page.getByRole("region", { name: /Na secretária do Presidente/ });
   await expect(desk.getByText(/dia \d+ de 20|À espera de decisão/).first()).toBeVisible();
+  // The three choices are what the President may do, not what was done: labelled so.
+  const choices = desk.getByRole("list", { name: "Possíveis decisões" }).first();
+  await expect(choices.getByRole("listitem")).toHaveCount(3);
+  await expect(desk.getByText("Possíveis decisões:").first()).toBeVisible();
   await expect(page.getByRole("heading", { name: "O que faz o Presidente da República" })).toBeVisible();
   await expect(page.getByText("Jorge Vilalobos")).toBeVisible();
 
@@ -65,6 +69,10 @@ test("initiatives: plain titles, topic and status filters, more on demand, and t
   await expect(page.getByText("Título oficial:")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Como votaram os partidos" })).toBeVisible();
   await expect(page.getByRole("link", { name: /Ler o texto oficial/ })).toHaveAttribute("href", /^https:/);
+  await expect(page.getByRole("link", { name: /Ver no site do Parlamento/ })).toHaveAttribute(
+    "href",
+    /^https:\/\/www\.parlamento\.pt\/ActividadeParlamentar\/Paginas\/DetalheIniciativa\.aspx\?BID=\d+$/,
+  );
   await expect(page.getByRole("link", { name: "Discutir no fórum" })).toHaveAttribute("href", /\/forum\/geral\?iniciativa=\d+#nova/);
 });
 
@@ -80,7 +88,7 @@ test("initiatives: search the titles and change the order, keeping the topic", a
   await expect(list.getByRole("heading").first().getByRole("link")).not.toHaveAttribute("href", newest!);
 
   const words = (first ?? "").split(/\s+/).find((word) => /^\p{L}{7,}$/u.test(word))!;
-  await page.getByRole("searchbox", { name: "Procurar iniciativas" }).fill(words);
+  await page.getByRole("searchbox", { name: "Filtrar iniciativas" }).fill(words);
   await page.getByRole("button", { name: "Procurar" }).click();
   await expect(page).toHaveURL(new RegExp(`tema=saude&ordem=antigas&q=`));
   await expect(page.getByRole("link", { name: new RegExp(`Pesquisa: «${words}»`) })).toBeVisible();
@@ -156,4 +164,39 @@ test("initiatives: filter by the party that proposed them", async ({ page, isMob
   await expect(page).toHaveURL(/partido=ps&ordem=antigas/);
   await page.getByRole("link", { name: /Partido: PS/ }).click();
   await expect(page).not.toHaveURL(/partido=/);
+});
+
+test("words of politics explain themselves: rest the pointer on one, or tap it on a phone", async ({ page, isMobile }) => {
+  await page.goto("/presidente");
+  const vetoes = page.getByRole("button", { name: "vetos", exact: true });
+  if (isMobile) await vetoes.tap();
+  else await vetoes.hover();
+  await expect(page.getByRole("tooltip")).toContainText("recusou assinar a lei");
+  await expect(vetoes).toHaveAttribute("aria-expanded", "true");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
+  // The one at the right edge stays on the screen.
+  const waiting = page.getByRole("button", { name: "à espera", exact: true });
+  await waiting.click();
+  const box = (await page.getByRole("tooltip").boundingBox())!;
+  expect(box.x + box.width).toBeLessThanOrEqual(await page.evaluate(() => document.documentElement.clientWidth));
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await noSeriousA11yIssues(page);
+});
+
+test("initiative cards say how the parties voted the last time: the result, then who voted for, against and abstained", async ({
+  page,
+}) => {
+  await page.goto("/iniciativas");
+  const votes = page.getByRole("group", { name: "Como votaram os partidos" });
+  await expect(votes.first()).toBeVisible();
+  const split = votes.filter({ hasNotText: "por unanimidade" }).first();
+  await split.scrollIntoViewIfNeeded();
+  await expect(split).toContainText("A favor");
+  await expect(split).toContainText(/Aprovado|Rejeitado/);
+  await expect(split).toContainText("Contra");
+  await expect(split.getByText(/^PS$/).or(split.getByText(/^PSD$/)).first()).toBeVisible();
+  await expect(votes.filter({ hasText: "por unanimidade" }).first()).not.toContainText("A favor");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await noSeriousA11yIssues(page);
 });

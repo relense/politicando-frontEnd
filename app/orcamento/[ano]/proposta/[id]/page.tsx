@@ -7,12 +7,15 @@ import { cache } from "react";
 import { ImplementationSection } from "@/components/budget/AfterVote";
 import { ResultBadge } from "@/components/budget/BudgetParts";
 import { BudgetFollow } from "@/components/budget/BudgetFollow";
-import { AutomaticLabel, PlannedLine, ProposalVotes, ScriptLink } from "@/components/budget/ProposalItem";
+import { PlannedLine, ProposalVotes, ScriptLink } from "@/components/budget/ProposalItem";
 import { ProposalNewsList, ProposalStatements } from "@/components/budget/ProposalPress";
 import { authorsPhrase, partyFull, resultsAwaited, tidyStatus, votedLine } from "@/lib/budget";
 import { getBudgetProposal, getBudgets } from "@/lib/api/budget";
 import { formatDate, lisbonDay } from "@/lib/format";
 import { partyColor } from "@/lib/parliament";
+import { BreadcrumbLd } from "@/components/BreadcrumbLd";
+import { currentBudget } from "@/lib/budgetPages";
+import { pageTitle } from "@/lib/seo";
 
 type Props = { params: Promise<{ ano: string; id: string }> };
 
@@ -32,7 +35,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const proposal = await load(ano, id);
   if (!proposal) return { title: "Proposta de alteração ao Orçamento" };
   return {
-    title: `${proposal.title} · proposta ${proposal.number} ao OE ${proposal.year}`,
+    title: pageTitle(`${proposal.title} · proposta ${proposal.number} ao OE ${proposal.year}`, proposal.title),
     description: `Proposta de alteração n.º ${proposal.number} ao Orçamento do Estado para ${proposal.year}${
       authorsPhrase(proposal.authors) ? `, ${authorsPhrase(proposal.authors)}` : ""
     }: o resultado e como votou cada partido.`,
@@ -44,13 +47,15 @@ const label = "font-mono text-[11px] font-bold uppercase tracking-widest text-mu
 
 export default async function BudgetProposalPage({ params }: Props) {
   const { ano, id } = await params;
+  // The year's list (for «Resultado por publicar») loads alongside the proposal.
+  const budgetsLoading = getBudgets().catch(() => null);
   const proposal = await load(ano, id);
   if (!proposal) notFound();
   // Today, for the planned voting day (from the voting scripts).
   await connection();
   const today = lisbonDay(new Date().toISOString());
   // After its Budget's final vote, a proposal still open reads «Resultado por publicar»; without the list, as before.
-  const budgets = await getBudgets().catch(() => null);
+  const budgets = await budgetsLoading;
   const awaited = resultsAwaited(budgets?.items.find((item) => item.year === proposal.year)?.bills ?? []);
   const facts: [string, string | null][] = [
     [
@@ -65,6 +70,16 @@ export default async function BudgetProposalPage({ params }: Props) {
   ];
   return (
     <article data-wide className="max-w-3xl">
+      <BreadcrumbLd
+        items={[
+          { name: "Orçamento do Estado", path: "/orcamento" },
+          // The current year's page is /orcamento itself.
+          ...(currentBudget(budgets?.items ?? [])?.year === proposal.year
+            ? []
+            : [{ name: `Orçamento do Estado ${proposal.year}`, path: `/orcamento/${proposal.year}` }]),
+          { name: proposal.title, path: `/orcamento/${proposal.year}/proposta/${proposal.id}` },
+        ]}
+      />
       <Link href={`/orcamento/${proposal.year}`} className="font-mono text-xs uppercase tracking-widest text-muted hover:underline">
         <span aria-hidden="true">← </span>Orçamento do Estado {proposal.year}
       </Link>
@@ -85,6 +100,7 @@ export default async function BudgetProposalPage({ params }: Props) {
         <section aria-labelledby="resumo" className="mt-4 rounded-xl bg-surface px-4 py-3">
           <h2 id="resumo" className="font-mono text-[11px] font-bold uppercase tracking-widest text-muted">
             Resumo
+            {proposal.plain.automatic && <span className="font-normal normal-case tracking-normal"> · Gerado por IA</span>}
           </h2>
           <p className="mt-1 text-base leading-snug [overflow-wrap:anywhere]">{proposal.plain.summary}</p>
         </section>
@@ -137,12 +153,11 @@ export default async function BudgetProposalPage({ params }: Props) {
             Fonte: Parlamento <span aria-hidden="true">↗</span>
           </a>
         )}
-        <AutomaticLabel proposal={proposal} />
       </p>
       <p className="mt-4 font-mono text-[11px] text-muted">
         Resultados nos termos do Parlamento. O texto da proposta está no PDF oficial
         {proposal.plain?.automatic
-          ? "; o resumo foi escrito automaticamente a partir dele."
+          ? "; o resumo foi gerado por inteligência artificial a partir dele e não foi revisto por uma pessoa."
           : proposal.plain
             ? "."
             : "; ainda não temos um resumo simples."}

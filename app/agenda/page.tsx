@@ -2,26 +2,51 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { AddToCalendar } from "@/components/AddToCalendar";
+import { AgendaCalendar } from "@/components/AgendaCalendar";
+import { OpenAtEvent } from "@/components/OpenAtEvent";
 import { PartyLogo } from "@/components/PartyLogo";
 import {
   AGENDA_KINDS,
   DISTRICTS,
+  focusEventOf,
   isAgendaKind,
+  isLive,
   KIND_LABELS,
   mapUrl,
+  nextBroadcasts,
   placeLabel,
   summaryParts,
+  whenOf,
   type AgendaItem,
   type AgendaKind,
 } from "@/lib/agenda";
 import { getAgenda } from "@/lib/api/agenda";
 import { getElectionsMenu } from "@/lib/api/client";
-import { formatDayHeading, formatLongDate, formatTime, lisbonDay } from "@/lib/format";
+import { formatDayHeading, formatLongDate, lisbonDay, lisbonDayFrom } from "@/lib/format";
 import { SITE_URL } from "@/lib/site";
 import type { UpcomingElection } from "@/lib/types";
 
 /** The time of this request, for "Hoje" and "Amanhã". */
 const requestTime = () => Date.now();
+
+/** Canal Parlamento, where the Parliament's sessions are broadcast live (the backend's agenda gives it per event too). */
+const CANAL_PARLAMENTO = "https://canal.parlamento.pt/";
+
+/** The side calendar's events: with the page's filters, a few pages ahead (the API gives at most 100 at a time). */
+async function calendarEvents(filter: Filter): Promise<{ items: AgendaItem[]; until: string | null } | null> {
+  const items: AgendaItem[] = [];
+  let cursor: string | undefined;
+  for (let page = 0; page < 3; page++) {
+    const found = await getAgenda({ kinds: filter.kinds, district: filter.district ?? undefined, open: filter.open, cursor, limit: 100 });
+    if (!found) return null;
+    items.push(...found.items);
+    if (!found.nextCursor) return { items, until: null };
+    cursor = found.nextCursor;
+  }
+  // More to come: the calendar stops at the last day these reach.
+  const last = items.at(-1);
+  return { items, until: last ? (lisbonDay(last.start) ?? last.start.slice(0, 10)) : null };
+}
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
@@ -63,12 +88,17 @@ export default async function AgendaPage({ searchParams }: Props) {
   const params = await searchParams;
   const filter = filterOf(params);
   const cursor = first(params.depois);
-  const [page, menu] = await Promise.all([
+  const [page, menu, calendar, parliament] = await Promise.all([
     getAgenda({ kinds: filter.kinds, district: filter.district ?? undefined, open: filter.open, cursor }).catch(() => null),
     getElectionsMenu().catch(() => null),
+    calendarEvents(filter).catch(() => null),
+    getAgenda({ kinds: ["parliament"], limit: 20 }).catch(() => null),
   ]);
   const now = requestTime();
+  const broadcasts = nextBroadcasts(parliament?.items ?? [], now, 3);
   const days = groupByDay(page?.items ?? []);
+  // Further pages start later on; only the first opens at what's on now.
+  const focus = cursor ? null : focusEventOf(page?.items ?? [], now);
   const filtered = filter.kinds.length > 0 || filter.district !== null || filter.open;
   const chip = (pressed: boolean) =>
     `inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 font-mono text-xs font-bold ${
@@ -185,6 +215,7 @@ export default async function AgendaPage({ searchParams }: Props) {
                   </ol>
                 </section>
               ))}
+              {focus && <OpenAtEvent id={focus} />}
               {page.nextCursor && (
                 <Link
                   href={hrefOf(filter, { depois: page.nextCursor })}
@@ -202,6 +233,7 @@ export default async function AgendaPage({ searchParams }: Props) {
           aria-label="Mais sobre a agenda"
           className="flex flex-col gap-4 no-scrollbar xl:sticky xl:top-20 xl:max-h-[calc(100vh-6rem)] xl:self-start xl:overflow-y-auto xl:overflow-x-hidden xl:overscroll-contain xl:pb-2"
         >
+          {calendar && <AgendaCalendar items={calendar.items} today={lisbonDayFrom(now, 0)} until={calendar.until} />}
           {menu && menu.upcoming.length > 0 && <UpcomingElections upcoming={menu.upcoming} />}
           <section aria-labelledby="como-assistir" className="rounded-2xl border border-line p-4 text-sm leading-relaxed">
             <h2 id="como-assistir" className="mb-2 font-mono text-xs font-bold uppercase tracking-widest">
@@ -211,6 +243,44 @@ export default async function AgendaPage({ searchParams }: Props) {
               <b>Parlamento.</b> As sessões plenárias são públicas e podem ser vistas das galerias, com um documento de identificação.
               Grupos marcam a visita com antecedência. Também passam em direto no Canal Parlamento.
             </p>
+            {broadcasts.length > 0 && (
+              <div className="mt-3">
+                <h3 className="font-mono text-[11px] font-bold uppercase tracking-widest text-muted">Próximas sessões em direto</h3>
+                <ul className="mt-1.5 flex flex-col gap-2">
+                  {broadcasts.map((item) => (
+                    <li key={item.id} className="border-l-2 border-[var(--stage-approved)] pl-2">
+                      <p className="font-mono text-[11px] text-muted">
+                        {isLive(item, now) ? (
+                          <span className="rounded bg-[var(--stage-stopped)] px-1.5 py-0.5 font-bold text-paper">Em direto agora</span>
+                        ) : (
+                          <>
+                            {/* "Amanhã" alone; a later day by its weekday and date. */}
+                            {formatDayHeading(item.start, now)?.split(" · ")[0]} · {whenOf(item)}
+                          </>
+                        )}
+                      </p>
+                      <a
+                        href={item.online?.url ?? CANAL_PARLAMENTO}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-bold leading-snug hover:underline"
+                      >
+                        {item.title}
+                        <span className="sr-only"> (em direto, abre num novo separador)</span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            <a
+              href={CANAL_PARLAMENTO}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-3 inline-block rounded-full bg-ink px-4 py-1.5 font-mono text-xs font-bold text-paper hover:opacity-90"
+            >
+              <span aria-hidden="true">● </span>Canal Parlamento em direto ↗<span className="sr-only"> (abre num novo separador)</span>
+            </a>
             <p className="mt-2">
               <b>Câmaras e assembleias municipais.</b> As reuniões públicas têm um período aberto à intervenção de quem assiste: podes fazer
               perguntas aos eleitos do teu concelho.
@@ -229,18 +299,6 @@ function groupByDay(items: AgendaItem[]): { day: string; items: AgendaItem[] }[]
     days.set(day, [...(days.get(day) ?? []), item]);
   }
   return [...days].map(([day, list]) => ({ day, items: list }));
-}
-
-/** "14:30–17:00", "Todo o dia", or "Até 22 de novembro" for an event over several days. */
-export function whenOf(item: AgendaItem): string {
-  if (item.allDay) {
-    const end = item.end?.slice(0, 10);
-    // The year would wrap the narrow column; the day heading above already says it.
-    return end && end !== item.start.slice(0, 10) ? `Até ${formatLongDate(end)?.replace(/ de \d{4}$/, "")}` : "Todo o dia";
-  }
-  const start = formatTime(item.start);
-  const end = item.end && lisbonDay(item.end) === lisbonDay(item.start) ? formatTime(item.end) : null;
-  return end ? `${start}–${end}` : (start ?? "");
 }
 
 function AgendaCard({ item }: { item: AgendaItem }) {

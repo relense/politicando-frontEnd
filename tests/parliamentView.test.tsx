@@ -60,7 +60,9 @@ describe("ParliamentView", () => {
     renderView();
     expect(seats()).toHaveLength(230);
     expect(screen.getByText("Carrega num lugar")).toBeInTheDocument();
-    expect(screen.getByText(/maioria absoluta: 116/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "maioria absoluta" }).parentElement!.parentElement!.textContent).toMatch(
+      /maioria absoluta: 116/,
+    );
   });
 
   it("opens the deputy in a seat, then their bench, then another deputy", async () => {
@@ -90,7 +92,9 @@ describe("ParliamentView", () => {
     card = screen.getByRole("region", { name: ps.name });
     await within(card).findByText(/assinadas/);
     await user.click(within(card).getByRole("tab", { name: "Votações" }));
-    expect(await within(card).findByText("contra a bancada")).toBeInTheDocument();
+    expect(await within(card).findByText("abstenções")).toBeInTheDocument();
+    // No vote of this deputy has an individual record, so nothing about voting against the group.
+    expect(within(card).queryByText(/contra a bancada/i)).not.toBeInTheDocument();
     expect(within(card).getAllByText(/com a bancada do PS|por unanimidade|bancada/).length).toBeGreaterThan(0);
     await user.click(within(card).getByRole("tab", { name: "Percurso" }));
     expect(within(card).getByText("Comissão de Orçamento, Finanças e Administração Pública")).toBeInTheDocument();
@@ -145,7 +149,7 @@ describe("ParliamentView", () => {
     const user = userEvent.setup();
     renderView();
     const sitting = parliament.deputies[0]!;
-    const box = screen.getByRole("combobox", { name: "Procurar deputado" });
+    const box = screen.getByRole("combobox", { name: "Filtrar deputados" });
     await user.type(
       box,
       sitting.name
@@ -162,7 +166,7 @@ describe("ParliamentView", () => {
   it("says so when no deputy has that name", async () => {
     const user = userEvent.setup();
     renderView();
-    await user.type(screen.getByRole("combobox", { name: "Procurar deputado" }), "zzzz");
+    await user.type(screen.getByRole("combobox", { name: "Filtrar deputados" }), "zzzz");
     expect(screen.getByText("Nenhum deputado com esse nome.")).toBeInTheDocument();
   });
 });

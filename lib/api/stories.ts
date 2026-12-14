@@ -1,9 +1,9 @@
-import { decode } from "he";
+import { decodeEntities as decode } from "#decode-entities";
 import { z } from "zod";
 import type { Article, ArticleKind, PersonMention } from "@/lib/types";
-import { formatRelative, lisbonDay, lisbonDayFrom } from "@/lib/format";
+import { formatRelative, lisbonDay, lisbonDayFrom, newsExcerpt } from "@/lib/format";
 import { sourceName } from "@/lib/sources";
-import { cached, idBatches, request, searchOf } from "./client";
+import { cached, request, searchOf } from "./client";
 import { mapArticle, safeHttpUrl } from "./mappers";
 import { articleSchema, peopleSchema } from "./schemas";
 
@@ -168,7 +168,7 @@ function mapStory(api: z.infer<typeof storySchema>): Story {
     mergedFrom: api.mergedFrom.filter((id) => id !== api.id),
     kind: api.kind ?? null,
     title: decode(api.title),
-    excerpt: api.excerpt ? decode(api.excerpt) : null,
+    excerpt: api.excerpt ? newsExcerpt(decode(api.excerpt)) : null,
     imageUrl: safeHttpUrl(api.imageUrl),
     firstPublishedAt: api.firstPublishedAt,
     lastPublishedAt: api.lastPublishedAt,
@@ -300,15 +300,37 @@ export async function markImporta(id: number, value: 1 | 0): Promise<{ importa: 
   });
 }
 
-/** The saved stories, by id (newest first: the first 100 are asked for), from the browser and never cached. */
-export async function getStoriesByIds(ids: number[]): Promise<Story[]> {
-  if (ids.length === 0) return [];
+/** A story's numbers right now, for a page that may be a cached copy. */
+export type StoryCounts = { importa: number; importance: number; comments: number };
+
+const countsSchema = z.object({
+  items: z.array(
+    z.object({
+      id: z.number(),
+      importa: z.number(),
+      importance: z.number(),
+      comments: z.number().nullish().catch(null),
+    }),
+  ),
+});
+
+/**
+ * The live Importa and comment numbers of the stories on a page (GET /stories/counts, up to 50 ids a request), by the id
+ * asked for: a story joined into another answers with that story's numbers. From the browser, once per page load. Any
+ * failure (an older API without it, the API down) gives no numbers, and the page keeps its own.
+ */
+export async function getStoryCounts(ids: readonly number[]): Promise<Map<number, StoryCounts>> {
+  const out = new Map<number, StoryCounts>();
+  const batches: number[][] = [];
+  for (let start = 0; start < ids.length; start += 50) batches.push(ids.slice(start, start + 50));
   const pages = await Promise.all(
-    idBatches(ids).map((batch) =>
-      request(`/stories${searchOf({ ids: batch.join(","), limit: batch.length })}`, storyPageSchema, { cache: "no-store" }),
-    ),
+    batches.map((batch) => request(`/stories/counts${searchOf({ ids: batch.join(",") })}`, countsSchema).catch(() => null)),
   );
-  return pages.flatMap((page) => page.items.map(mapStory)).sort((a, b) => b.lastPublishedAt.localeCompare(a.lastPublishedAt));
+  for (const item of pages.flatMap((page) => page?.items ?? [])) {
+    if (item.comments === null || item.comments === undefined) continue;
+    out.set(item.id, { importa: item.importa, importance: Math.min(1, Math.max(0, item.importance)), comments: item.comments });
+  }
+  return out;
 }
 
 /** The version whose headline is the story's, or the first one: whose name heads the card and whose page it opens. */

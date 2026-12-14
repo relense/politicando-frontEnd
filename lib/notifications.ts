@@ -87,7 +87,7 @@ export function notificationHref(item: Notification): string | null {
   if (item.kind === "comment_reply") {
     if (link.articleId) return `/article/${link.articleId}${comment}`;
     if (link.postSlug) return `${editorialPath(link.postSlug)}${comment}`;
-    if (link.storyId) return `/historias/${link.storyId}`;
+    if (link.storyId) return `/historias/${link.storyId}${comment}`;
   }
   if (link.threadId && item.board === IDEAS_BOARD) return `/feedback/ideias/${link.threadId}${link.postId ? `#post-${link.postId}` : ""}`;
   if (link.threadId) {

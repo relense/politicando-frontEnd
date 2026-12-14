@@ -50,6 +50,8 @@ export function CommentForm({ target, parentId, initialText = "", autoFocus, onP
   const queryKey = ["comments", target];
   const captcha = useRef<CaptchaHandle>(null);
   const textarea = useRef<HTMLTextAreaElement>(null);
+  // The sign-up funnel: without an account the box asks for one in place of "Publicar", seen once they start writing.
+  const asked = useRef(false);
   const back = useReturnPath();
   const lockedOut = useLockedOut("comments");
   const [username, setUsername] = useState("");
@@ -213,7 +215,13 @@ export function CommentForm({ target, parentId, initialText = "", autoFocus, onP
         aria-describedby={`${id}-count`}
         onChange={(event) => {
           setText(event.target.value);
-          if (lockedOut) writeDraft(target, parentId, event.target.value);
+          if (lockedOut) {
+            writeDraft(target, parentId, event.target.value);
+            if (!asked.current && event.target.value.trim()) {
+              asked.current = true;
+              track("account-ask", { action: "comment" });
+            }
+          }
           if (event.target.value.trim()) setCaptchaShown(true);
         }}
         className="w-full resize-y bg-transparent px-1 text-ink placeholder:text-muted focus:outline-none"

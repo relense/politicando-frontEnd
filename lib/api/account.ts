@@ -1,4 +1,4 @@
-import { isSitePath } from "./mappers";
+import { isSitePath, safeHttpUrl } from "./mappers";
 import { z } from "zod";
 import { ApiError, request } from "./client";
 import { formatDate } from "@/lib/format";
@@ -38,6 +38,14 @@ export const userSchema = z.object({
   /** No confirmed email and "Agora não" not pressed in the last 30 days: the feed may ask for one. */
   askForEmail: flag,
   newsletter: newsletterState,
+  /** False for an account made with Google that hasn't set a password. An older API doesn't say: every account had one. */
+  hasPassword: z
+    .boolean()
+    .optional()
+    .catch(true)
+    .transform((value) => value ?? true),
+  /** A Google account is linked: the reader can come in with the Google button. */
+  google: flag,
 });
 export type Reader = z.infer<typeof userSchema>;
 
@@ -118,9 +126,57 @@ export const logOut = () => request("/auth/logout", z.unknown(), json("POST"));
 export const getAccountState = () => request("/me/state", accountStateSchema, { cache: "no-store" });
 export const mergeAccountState = (input: MergeInput) => request("/me/merge", accountStateSchema, json("POST", input));
 
-export const changeReaderPassword = (current: string, next: string) =>
-  request("/me/password", z.unknown(), json("PUT", { current, new: next }));
-export const deleteReader = (password: string) => request("/me", z.unknown(), json("DELETE", { password }));
+/** `current` is null for an account without a password (made with Google): this sets its first one. */
+export const changeReaderPassword = (current: string | null, next: string) =>
+  request("/me/password", z.unknown(), json("PUT", current === null ? { new: next } : { current, new: next }));
+/** Confirmed with the password, or, for an account without one, with the username typed again. */
+export const deleteReader = (confirmation: { password: string } | { username: string }) =>
+  request("/me", z.unknown(), json("DELETE", confirmation));
+/** The public name, on everything they've posted too. Same rules as signing up; 409 username_taken. */
+export const changeUsername = (username: string) => request("/me/username", userSchema, json("PATCH", { username }));
+
+// ── Entrar com Google ──────────────────────────────────────────────────────────────────────────────────────────────
+// Two steps, both through the site's server: /start answers Google's address (and sets a ten-minute cookie that the
+// callback checks); Google sends the reader to /conta/google?code&state, which posts both once.
+
+/** Google's address to send the browser to, for coming back to `returnTo` (only a path on this site). */
+export async function startGoogle(returnTo: string): Promise<string> {
+  const { url } = await request("/auth/google/start", z.object({ url: z.string() }), json("POST", { returnTo: safeReturn(returnTo) }));
+  const safe = safeHttpUrl(url);
+  if (!safe) throw new ApiError("Unexpected address from /auth/google/start");
+  return safe;
+}
+
+const googleAnswer = z.object({
+  user: userSchema,
+  /** A new account, with a random username: the page shows a welcome step first. */
+  created: flag,
+  returnTo: z
+    .string()
+    .nullish()
+    .catch(null)
+    .transform((value) => safeReturn(value ?? undefined)),
+});
+export type GoogleAnswer = z.infer<typeof googleAnswer>;
+/** Google's code and state, posted once (each code works once): logs this browser in. */
+export const finishGoogle = (code: string, state: string) => request("/auth/google/callback", googleAnswer, json("POST", { code, state }));
+
+/** Why coming back from Google failed, in the doc's words. */
+export function googleErrorMessage(error: unknown): string {
+  const code = error instanceof ApiError ? error.code : null;
+  switch (code) {
+    case "google_failed":
+      return "O início de sessão com Google expirou. Tenta outra vez.";
+    case "google_email_unverified":
+      return "Esta conta Google não tem um email confirmado.";
+    case "google_unavailable":
+      return GOOGLE_UNAVAILABLE;
+    default:
+      return accountErrorMessage(error);
+  }
+}
+export const GOOGLE_UNAVAILABLE =
+  "O início de sessão com Google não está disponível. Tenta mais tarde ou entra com o teu nome de utilizador.";
 
 // ── The email ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -266,6 +322,8 @@ export function accountErrorMessage(error: unknown): string {
       return "Esta ligação já não é válida: expirou ou já foi usada.";
     case "email_taken":
       return "Este email já está associado a outra conta.";
+    case "confirmation_mismatch":
+      return "O nome não é igual ao da tua conta.";
     case "mail_unavailable":
       return "Não conseguimos enviar emails neste momento. Tenta daqui a pouco.";
     case "account_suspended":

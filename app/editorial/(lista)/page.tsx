@@ -13,6 +13,8 @@ import { CommentIcon } from "@/components/icons";
 import { NewsletterForm } from "@/components/NewsletterForm";
 import { PartyLogo } from "@/components/PartyLogo";
 import { ApiError, getEditorial, getParties } from "@/lib/api/client";
+import { AiNotice } from "@/components/AiNotice";
+import { aiPost } from "@/lib/ai";
 import { comingSoon, EDITORIAL_KINDS, publicationCount, editorialPath, KIND_LABELS, KIND_PLURALS, readingLabel } from "@/lib/editorial";
 import { fold, formatDayHeading, formatTime, lisbonDay } from "@/lib/format";
 import { localPosts } from "@/lib/localPosts";
@@ -483,6 +485,7 @@ export default async function EditorialIndexPage({ searchParams }: Props) {
                       <span className="font-mono text-[11px] text-muted">
                         {KIND_LABELS[post.kind]}
                         {readingLabel(post) && ` · ${readingLabel(post)!.replace(" de leitura", "")}`}
+                        {aiPost(post) && " · Gerado por IA"}
                       </span>
                     </span>
                   </li>
@@ -608,6 +611,12 @@ function BlogRow({ post, partyOf }: { post: EditorialPost; partyOf: (tag: string
               <span>{readingLabel(post)}</span>
             </>
           )}
+          {aiPost(post) && (
+            <>
+              <span aria-hidden="true">·</span>
+              <AiNotice />
+            </>
+          )}
         </p>
         <h3 className="text-xl font-bold leading-snug sm:text-2xl">
           {/* The whole card opens the post; the links on it stay on top. */}
@@ -661,10 +670,14 @@ function BlogRow({ post, partyOf }: { post: EditorialPost; partyOf: (tag: string
             {typeof post.commentCount === "number" && (
               <Link prefetch={false} href={`${href}#comentarios`} className={action}>
                 <CommentIcon />
-                <span>
-                  <span>{post.commentCount}</span>{" "}
-                  <span className="max-sm:sr-only">{post.commentCount === 1 ? "comentário" : "comentários"}</span>
-                </span>
+                {post.commentCount === 0 ? (
+                  <span className="max-sm:sr-only">Comentar</span>
+                ) : (
+                  <span>
+                    <span>{post.commentCount}</span>{" "}
+                    <span className="max-sm:sr-only">{post.commentCount === 1 ? "comentário" : "comentários"}</span>
+                  </span>
+                )}
               </Link>
             )}
           </div>

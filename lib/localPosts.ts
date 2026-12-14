@@ -1,4 +1,4 @@
-import type { EditorialDetail, EditorialKind, EditorialPage, EditorialPost } from "./types";
+import type { EditorialDetail, EditorialKind, EditorialPost } from "./types";
 
 const CONSTITUICAO = "https://www.parlamento.pt/Legislacao/Paginas/ConstituicaoRepublicaPortuguesa.aspx";
 
@@ -125,11 +125,3 @@ export const localPosts = ({ kind, featured }: { kind?: EditorialKind | null; fe
   LOCAL_POSTS.filter((post) => (!kind || post.kind === kind) && (featured === undefined || post.featured === featured))
     .map(summary)
     .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
-
-/** The API's page with the site's own posts merged in on the first page, newest first. */
-export function withLocalPosts(page: EditorialPage, { kind, number }: { kind: EditorialKind | null; number: number }): EditorialPage {
-  const own = localPosts({ kind });
-  if (number > 1 || own.length === 0) return { items: page.items, total: page.total + own.length };
-  const items = [...own, ...page.items].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
-  return { items, total: page.total + own.length };
-}

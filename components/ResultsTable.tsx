@@ -1,5 +1,6 @@
 "use client";
 
+import { Term } from "@/components/Glossary";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -21,7 +22,18 @@ export type ResultRow = {
 const SHOWN = 8;
 
 /** Every list, most votes first: its share as a bar, its seats where there are seats, and its votes. */
-export function ResultsTable({ rows, withMandates, compareTo }: { rows: ResultRow[]; withMandates: boolean; compareTo?: string }) {
+/** `nameHeading`: the first column's title, «Lista» unless given («Resposta» in a referendum). */
+export function ResultsTable({
+  rows,
+  withMandates,
+  compareTo,
+  nameHeading = "Lista",
+}: {
+  rows: ResultRow[];
+  withMandates: boolean;
+  compareTo?: string;
+  nameHeading?: string;
+}) {
   const [open, setOpen] = useState(false);
   if (rows.length === 0) return <p className="text-muted">Sem resultados para este local.</p>;
   const top = Math.max(...rows.map((row) => row.share), 1);
@@ -36,12 +48,14 @@ export function ResultsTable({ rows, withMandates, compareTo }: { rows: ResultRo
               <span className="sr-only">Posição</span>
             </th>
             <th scope="col" className="py-2 font-normal">
-              Lista
+              {nameHeading}
             </th>
             {withMandates && (
               <th scope="col" className="w-12 py-2 text-right font-normal sm:w-20">
                 <span className="sm:hidden">Mand.</span>
-                <span className="hidden sm:inline">Mandatos</span>
+                <span className="hidden sm:inline">
+                  <Term id="mandatos">Mandatos</Term>
+                </span>
               </th>
             )}
             <th scope="col" className="w-14 py-2 text-right font-normal sm:w-20">
@@ -126,7 +140,7 @@ export function ResultsTable({ rows, withMandates, compareTo }: { rows: ResultRo
           <span />
         )}
         <p className="font-mono text-[11px] text-muted">
-          Percentagens sobre os votos válidos (sem brancos nem nulos), como nos resultados oficiais.
+          Percentagens sobre os <Term id="votos válidos">votos válidos</Term> (sem brancos nem nulos), como nos resultados oficiais.
         </p>
       </div>
     </>

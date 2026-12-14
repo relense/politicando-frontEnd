@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { AsOf } from "@/components/AsOf";
+import { PostSince } from "@/components/PostSince";
 import { ScrollToTop } from "@/components/ScrollToTop";
 import { isLegislatureId, legislaturePath } from "@/lib/api/legislatures";
 import { notFound } from "next/navigation";
@@ -14,7 +16,7 @@ import { WhoIs } from "@/components/WhoIs";
 import { ApiError, getDeputy, getDeputyVotes, getParliament } from "@/lib/api/client";
 import { tryPersonPath } from "@/lib/api/people";
 import { tidyName } from "@/lib/elections";
-import { formatNumber } from "@/lib/format";
+import { formatLongDate, formatNumber } from "@/lib/format";
 import { ageOn, partyColor } from "@/lib/parliament";
 import { FEATURES } from "@/lib/features";
 import { deputySummary } from "@/lib/personSummary";
@@ -158,6 +160,8 @@ export default async function DeputyPage({ params }: Props) {
               {role ?? `${deputy.gender === "F" ? "Deputada" : "Deputado"} à Assembleia da República`}
             </p>
             {deputy.fullName !== deputy.name && <p className="mt-0.5 font-mono text-xs text-muted">{deputy.fullName}</p>}
+            {/* The portraits are the Parliament's own (app.parlamento.pt). */}
+            {deputy.photoUrl && <p className="mt-1 font-mono text-[10px] text-muted">Foto: Assembleia da República</p>}
           </div>
           <div className="sm:self-start">
             <ArticleActions title={deputy.name} />
@@ -224,7 +228,12 @@ export default async function DeputyPage({ params }: Props) {
                 )}
               </Fact>
               <Fact label="Círculo">{deputy.constituency}</Fact>
-              {role && <Fact label="Cargo">{role}</Fact>}
+              {role && (
+                <Fact label="Cargo">
+                  {role}
+                  <PostSince dated={deputy.positionDates.find((item) => item.title === role)} today={new Date()} />
+                </Fact>
+              )}
               {deputy.seat !== null && (
                 <Fact label="Lugar no hemiciclo">
                   {deputy.seat}
@@ -234,7 +243,14 @@ export default async function DeputyPage({ params }: Props) {
                   </Link>
                 </Fact>
               )}
-              {age !== null && <Fact label="Idade">{age} anos</Fact>}
+              {age !== null && (
+                <Fact label="Idade">
+                  {age} anos
+                  {deputy.birthDate && formatLongDate(deputy.birthDate) && (
+                    <span className="text-muted"> (nasceu a {formatLongDate(deputy.birthDate)})</span>
+                  )}
+                </Fact>
+              )}
               {deputy.profession && <Fact label="Profissão">{deputy.profession}</Fact>}
               {education.length > 0 && <Fact label="Formação">{education.join(" · ")}</Fact>}
               <Fact label="Legislaturas">
@@ -258,6 +274,7 @@ export default async function DeputyPage({ params }: Props) {
                 )}
               </Fact>
             </dl>
+            <AsOf value={deputy.asOf} className="mt-3" />
           </section>
 
           <section aria-labelledby="numeros" className="rounded-2xl border border-line p-4">

@@ -4,10 +4,16 @@ import { NewsletterForm } from "@/components/NewsletterForm";
 
 type Props = { searchParams: Promise<{ estado?: string | string[] }> };
 
-export const metadata: Metadata = {
-  title: "Newsletter",
-  description: "A newsletter semanal do Politicando: o que mudou na semana nas leis, no Governo e no Parlamento.",
-};
+export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
+  const { estado } = await searchParams;
+  return {
+    title: "Newsletter",
+    description: "A newsletter semanal do Politicando: o que mudou na semana nas leis, no Governo e no Parlamento.",
+    alternates: { canonical: "/newsletter" },
+    // Where an email's link lands («Cancelaste a inscrição.»): not a page to find in search.
+    ...(estado ? { robots: { index: false, follow: true } } : {}),
+  };
+}
 
 const MARKER = "bg-[linear-gradient(transparent_55%,var(--marker)_55%,var(--marker)_92%,transparent_92%)] px-1";
 

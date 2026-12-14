@@ -34,14 +34,22 @@ export function ScrollableSide({ className, children }: { className: string; chi
       setHint(false);
       element.removeEventListener("scroll", onScroll);
       observer.disconnect();
+      added.disconnect();
     };
     const observer = new ResizeObserver(check);
     observer.observe(element);
     for (const child of element.children) observer.observe(child);
+    // A box that arrives later (once its data loads) is watched too.
+    const added = new MutationObserver(() => {
+      for (const child of element.children) observer.observe(child);
+      check();
+    });
+    added.observe(element, { childList: true });
     element.addEventListener("scroll", onScroll, { passive: true });
     check();
     return () => {
       observer.disconnect();
+      added.disconnect();
       element.removeEventListener("scroll", onScroll);
     };
   }, []);

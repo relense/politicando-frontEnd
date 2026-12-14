@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { LeaderCheck, LeaderSince, leadersOf } from "@/components/PartyLeader";
 import { PartyLogo } from "@/components/PartyLogo";
-import { getPartyOverview, keepsCalm } from "@/lib/api/client";
+import { getParliament, getPartyOverview, keepsCalm } from "@/lib/api/client";
 import { formatPercent } from "@/lib/format";
-import { partyColor } from "@/lib/parliament";
+import { NON_ATTACHED, NON_ATTACHED_GROUP, partyColor } from "@/lib/parliament";
 import { partyPath } from "@/lib/parties";
-import type { PartyOverview } from "@/lib/types";
+import type { DeputySummary, PartyOverview } from "@/lib/types";
 
 export const metadata: Metadata = {
   title: "Partidos",
@@ -30,7 +31,9 @@ async function loadParties(): Promise<PartyOverview[] | null> {
 const byName = (a: PartyOverview, b: PartyOverview) => a.acronym.localeCompare(b.acronym, "pt", { sensitivity: "base" });
 
 export default async function PartiesPage() {
-  const parties = await loadParties();
+  const [parties, parliament] = await Promise.all([loadParties(), getParliament().catch(() => null)]);
+  // Deputies outside any group aren't a party: their own card, after the parties (parties-api.md).
+  const nonAttached = (parliament?.deputies ?? []).filter((deputy) => deputy.group === NON_ATTACHED_GROUP);
   // The API already sends the most seats first; those without seats are listed by name.
   const seated = (parties ?? []).filter((party) => party.seats > 0);
   const others = (parties ?? []).filter((party) => party.seats === 0).sort(byName);
@@ -63,6 +66,11 @@ export default async function PartiesPage() {
                     <PartyCard party={party} />
                   </li>
                 ))}
+                {nonAttached.length > 0 && (
+                  <li>
+                    <NonAttachedCard deputies={nonAttached} />
+                  </li>
+                )}
               </ul>
             </section>
           )}
@@ -110,6 +118,7 @@ function electionLine(election: PartyOverview["lastElection"]): string | null {
 
 function PartyCard({ party }: { party: PartyOverview }) {
   const election = electionLine(party.lastElection);
+  const leaders = leadersOf(party.leader);
   return (
     <article
       className="relative flex h-full flex-col rounded-2xl border border-line p-5 hover:bg-surface"
@@ -119,7 +128,7 @@ function PartyCard({ party }: { party: PartyOverview }) {
         <PartyLogo slug={party.slug} acronym={party.acronym} size={44} />
         <div className="min-w-0">
           <h3 className="font-mono text-lg font-bold leading-tight">
-            {/* The whole card opens the party; the leader's link sits above it. */}
+            {/* The whole card opens the party; the leaders' links and the date's source sit above it. */}
             <Link prefetch={false} href={partyPath(party.slug)} className="after:absolute after:inset-0">
               {party.acronym}
             </Link>
@@ -139,22 +148,67 @@ function PartyCard({ party }: { party: PartyOverview }) {
         </p>
       )}
 
-      {party.leader && (
-        <p className="mt-auto border-t border-line pt-3 text-sm">
-          <span className="block font-mono text-xs text-muted">{party.leader.title ?? "Líder"}</span>
-          {party.leader.href ? (
+      {leaders.length > 0 && (
+        <div className="mt-auto border-t border-line pt-3">
+          {/* Two who share the post sit side by side, each under the title; one under the other on phones. */}
+          <div className={`grid gap-3 text-sm ${leaders.length > 1 ? "sm:grid-cols-2" : ""}`}>
+            {leaders.map((leader) => (
+              <p key={leader.name} className="min-w-0">
+                <span className="block font-mono text-xs text-muted">
+                  {leader.title ?? "Líder"}
+                  <LeaderSince leader={leader} className="relative z-10" />
+                </span>
+                {leader.href ? (
+                  <Link
+                    prefetch={false}
+                    href={leader.href}
+                    className="relative z-10 font-bold underline decoration-line underline-offset-2 hover:decoration-ink"
+                  >
+                    {leader.name}
+                  </Link>
+                ) : (
+                  <span className="font-bold">{leader.name}</span>
+                )}
+              </p>
+            ))}
+          </div>
+          <LeaderCheck leader={leaders[0]!} linkClassName="relative z-10" />
+        </div>
+      )}
+    </article>
+  );
+}
+
+/** The deputies outside any group: not a party, so no party page; each name opens the deputy. */
+function NonAttachedCard({ deputies }: { deputies: DeputySummary[] }) {
+  return (
+    <article
+      aria-labelledby="nao-inscritos"
+      className="flex h-full flex-col rounded-2xl border border-line p-5"
+      style={{ boxShadow: `inset 0 4px 0 ${partyColor(NON_ATTACHED.slug)}` }}
+    >
+      <h3 id="nao-inscritos" className="font-mono text-lg font-bold leading-tight">
+        {NON_ATTACHED.acronym}
+      </h3>
+      <p className="text-sm leading-snug text-muted">Sem grupo parlamentar</p>
+      <p className="mt-4">
+        <span className="text-3xl font-bold">{deputies.length}</span>{" "}
+        <span className="text-sm text-muted">{deputies.length === 1 ? "deputado" : "deputados"}</span>
+      </p>
+      <p className="mt-1 text-sm leading-snug text-muted">Não pertencem a nenhum grupo parlamentar. Mantêm o lugar, o voto e o mandato.</p>
+      <ul className="mt-auto flex flex-col gap-1 border-t border-line pt-3 text-sm">
+        {deputies.map((deputy) => (
+          <li key={deputy.id}>
             <Link
               prefetch={false}
-              href={party.leader.href}
-              className="relative z-10 font-bold underline decoration-line underline-offset-2 hover:decoration-ink"
+              href={`/deputados/${deputy.id}`}
+              className="font-bold underline decoration-line underline-offset-2 hover:decoration-ink"
             >
-              {party.leader.name}
+              {deputy.name}
             </Link>
-          ) : (
-            <span className="font-bold">{party.leader.name}</span>
-          )}
-        </p>
-      )}
+          </li>
+        ))}
+      </ul>
     </article>
   );
 }
