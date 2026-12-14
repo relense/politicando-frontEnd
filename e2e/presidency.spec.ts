@@ -48,6 +48,7 @@ test("president page: profile, the laws in this term, the explainer and former P
   await page.getByRole("link", { name: "O que faz o Presidente com as leis" }).click();
   await expect(page).toHaveURL(/\/presidente#promulga-ou-veta$/);
   await expect(page.locator("#promulga-ou-veta")).toBeInViewport();
+  await noSeriousA11yIssues(page);
   await page.goto("/presidente");
   await vetoes.getByRole("link", { name: "Ver todos os vetos" }).click();
   await expect(page).toHaveURL(/\/iniciativas\?fase=vetoed$/);

@@ -24,7 +24,7 @@ export const GLOSSARY = {
   "novo decreto":
     "Depois do veto, o Parlamento mudou a lei e voltou a aprová-la. Este texto novo vai outra vez ao Presidente, que decide de novo.",
   confirmação:
-    "Depois do veto, o Parlamento voltou a aprovar a lei sem a mudar. Se a maioria absoluta dos deputados votar a favor, o Presidente tem de a assinar.",
+    "Depois do veto, o Parlamento voltou a aprovar a lei sem a mudar. Se a maioria absoluta dos deputados votar a favor (em alguns casos, dois terços), o Presidente tem de a assinar.",
   reapreciação: "Depois do veto do Presidente, o Parlamento volta a discutir a lei: pode mudá-la, confirmá-la ou deixá-la cair.",
   "Tribunal Constitucional":
     "O tribunal que verifica se as leis respeitam a Constituição. O Presidente pode pedir-lhe que verifique uma lei antes de a assinar.",

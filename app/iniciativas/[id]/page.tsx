@@ -250,7 +250,8 @@ export default async function InitiativePage({ params }: Props) {
               <p className="mt-3 rounded-xl bg-surface p-3 text-sm leading-relaxed">
                 <b>O que aconteceu:</b> {vetoNote(presidency, initiative.publishedAt)} Depois de um veto, a lei volta ao Parlamento, que a
                 pode confirmar por maioria absoluta dos deputados (em alguns casos, dois terços), e então o Presidente é obrigado a
-                promulgá-la, ou alterá-la e aprová-la de novo, como uma lei nova que o Presidente volta a avaliar.
+                promulgá-la, ou alterá-la e aprová-la de novo, como uma lei nova que o Presidente volta a avaliar. Também a pode deixar
+                cair.
               </p>
             )}
             <p className="mt-3 text-sm text-muted">
