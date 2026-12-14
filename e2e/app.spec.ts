@@ -1514,39 +1514,31 @@ test("the podcast box: the newest episode without Spotify, which loads and plays
   await expect(end.getByRole("link", { name: /Abrir no Spotify/ })).toBeVisible();
 });
 
-test("the blog's Podcasts filter lists the earlier episodes, each playing on ▶; only that filter", async ({ page }) => {
-  // Spotify is never contacted: its player is a stand-in page.
-  await page.route(/open\.spotify\.com/, (route) =>
-    route.request().url().includes("/embed/iframe-api/")
-      ? route.abort()
-      : route.fulfill({ status: 200, contentType: "text/html", body: "<p>leitor</p>" }),
-  );
+test("the blog's Podcasts filter lists every episode of our feed, each opening its page; only that filter", async ({ page }) => {
   await page.goto("/editorial?tipo=podcast");
-  const list = page.getByRole("region", { name: "Episódios anteriores" });
+  const list = page.getByRole("region", { name: /^Todos os episódios/ });
   await list.scrollIntoViewIfNeeded();
-  // The newest is in the box above: the three before it, newest first, with the date below each title.
+  await expect(list.getByRole("heading", { level: 2 })).toContainText("25");
   const rows = list.getByRole("listitem");
-  await expect(rows).toHaveCount(3);
-  await expect(rows.first()).toContainText("A semana no Parlamento começa com a saúde");
-  await expect(rows.first()).toContainText("17 nov · 6 min");
-  await expect(rows.first()).not.toContainText("17 nov. ·");
-  await expect(list.locator("iframe")).toHaveCount(0);
-  await expect(list.getByRole("link", { name: /Ver todos no Spotify/ })).toHaveAttribute(
+  await expect(rows).toHaveCount(20);
+  // The date Spotify-style titles start with goes on the details line, with the length and how it was made.
+  await expect(rows.first().getByRole("link")).toHaveText("O Orçamento na reta final, explicado");
+  await expect(rows.first()).toContainText("Guião gerado por IA, voz sintética");
+  await expect(rows.first().getByRole("link")).toHaveAttribute("href", "/podcast/2026-12-14-o-orcamento-na-reta-final");
+  await expect(list.getByRole("link", { name: /Subscrever \(RSS\)/ })).toHaveAttribute("href", "https://api.politicando.pt/podcast.xml");
+  await expect(list.getByRole("link", { name: /^Spotify/ })).toHaveAttribute(
     "href",
     "https://open.spotify.com/show/6qMcWa60jvf3CqsSZtzPtT",
   );
+  await expect(list.locator("iframe")).toHaveCount(0);
   await noSeriousA11yIssues(page);
 
-  // ▶ loads Spotify's player on that episode only.
-  await rows
-    .nth(1)
-    .getByRole("button", { name: /^Ouvir aqui: O que o Governo aprovou/ })
-    .click();
-  await expect(list.locator("iframe")).toHaveCount(1);
-  await expect(list.locator("iframe")).toHaveAttribute("src", /\/embed\/episode\/0000000000TesteEpis01/);
+  await list.getByRole("link", { name: "Mais antigos →" }).click();
+  await expect(page).toHaveURL(/tipo=podcast&pagina=2$/);
+  await expect(page.getByRole("region", { name: /^Todos os episódios/ }).getByRole("listitem")).toHaveCount(5);
 
   await page.goto("/editorial");
-  await expect(page.getByRole("region", { name: "Episódios anteriores" })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: /^Todos os episódios/ })).toHaveCount(0);
 });
 
 test("our profiles: X and the podcast in the footer and the menu, and in the site's structured data", async ({ page, isMobile }) => {

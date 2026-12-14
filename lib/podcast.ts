@@ -41,3 +41,18 @@ export function episodeTitle(title: string): string {
   const rest = title.replace(/^\d{1,2} [a-zç]{3,4}\.? · /i, "");
   return rest.trim() ? rest : title;
 }
+
+/** An episode's page on the site (the feed links to it). */
+export const episodePath = (slug: string) => `/podcast/${slug}`;
+/** Every episode: the blog's Podcasts filter (/podcast leads there too). */
+export const EPISODES_PATH = "/editorial?tipo=podcast";
+/** Our own feed, for podcast apps. */
+export const PODCAST_FEED_URL = "https://api.politicando.pt/podcast.xml";
+
+/** How an episode was made, as on the play bar ("Guião gerado por IA, voz sintética"); null when neither. */
+export function episodeAiLabel(ai: { script: boolean; syntheticVoice: boolean; reviewed?: boolean }): string | null {
+  if (ai.script && ai.syntheticVoice) return "Guião gerado por IA, voz sintética";
+  if (ai.script) return "Guião gerado por IA";
+  if (ai.syntheticVoice) return "Voz sintética";
+  return null;
+}

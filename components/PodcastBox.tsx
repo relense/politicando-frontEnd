@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { PodcastEpisode } from "@/lib/api/podcast";
 import { embedsAllowed, setEmbedsAllowed, subscribeEmbeds } from "@/lib/consent";
-import { episodeTitle, type Podcast } from "@/lib/podcast";
+import { EPISODES_PATH, episodeTitle, type Podcast } from "@/lib/podcast";
 import { umamiEvent } from "@/lib/analytics";
 import { isAllowedCover, isCdnImage } from "@/lib/podcastCovers";
 import { lisbonDay, lisbonDayFrom } from "@/lib/format";
@@ -92,7 +92,14 @@ export function PodcastBox({ podcast, episode, headingId = "podcast", className 
             <Freshness publishedAt={episode?.publishedAt ?? null} />
           </div>
           <h2 id={headingId} className={`mt-2 font-bold leading-snug ${wide ? "text-2xl sm:text-3xl" : "text-xl"}`}>
-            O dia de ontem na política{minutes ? `, em ${minutes} minutos` : ""}
+            {wide ? (
+              `O dia de ontem na política${minutes ? `, em ${minutes} minutos` : ""}`
+            ) : (
+              // The whole box opens every episode (the blog's Podcasts filter); the player and its links sit above this.
+              <Link href={EPISODES_PATH} className="after:absolute after:inset-0 hover:underline">
+                O dia de ontem na política{minutes ? `, em ${minutes} minutos` : ""}
+              </Link>
+            )}
           </h2>
           <p className="mt-1 text-sm leading-relaxed text-muted">
             {wide
@@ -103,7 +110,7 @@ export function PodcastBox({ podcast, episode, headingId = "podcast", className 
           <p className="mt-1 font-mono text-[11px] text-muted">Voz e guião gerados por IA</p>
           {wide && <div className="hidden md:block md:max-w-xs">{openLink}</div>}
         </div>
-        <div className={wide ? "" : "mt-3"}>
+        <div className={wide ? "" : "relative z-10 mt-3"}>
           {player}
           {/* Beside the cookie note when narrow; a button only once the real player is there, or on the blog. */}
           {(wide || pressed || remembered) && <div className={wide ? "md:hidden" : ""}>{openLink}</div>}
@@ -205,7 +212,15 @@ function EpisodeBar({ episode, onPlay }: { episode: PodcastEpisode | null; onPla
         )}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="line-clamp-3 text-sm font-bold leading-snug">{title}</span>
+        <span className="line-clamp-3 text-sm font-bold leading-snug">
+          {episode?.pagePath ? (
+            <Link href={episode.pagePath} className="hover:underline">
+              {title}
+            </Link>
+          ) : (
+            title
+          )}
+        </span>
         <span className="mt-1 block truncate font-mono text-[11px] text-white/70">
           {details.length > 0 ? details.join(" · ") : "Politicando · o podcast"}
         </span>
