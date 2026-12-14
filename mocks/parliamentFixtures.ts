@@ -305,7 +305,26 @@ export const initiativeDetails: ApiInitiativeDetailInput[] = Array.from({ length
   const no = SLUGS.filter((slug) => !yes.includes(slug)).slice(0, 2);
   const abstain = SLUGS.filter((slug) => !yes.includes(slug) && !no.includes(slug));
   const [favor, against] = status === "approved" ? [yes, no] : [no, yes];
-  const voteDate = day(index * 2 + 2);
+  const presidency = presidencyOf(index, type, status);
+  // Vetoed and then promulgated: the final vote before the veto, and Parliament's new decree after it.
+  const overcome = presidency?.status === "promulgated" && presidency.vetoedAt;
+  const voteDate = overcome ? day(index * 2 + 36) : day(index * 2 + 2);
+  const newDecree = overcome
+    ? [
+        {
+          id: String(95000 + index),
+          date: day(index * 2 + 20),
+          phase: "Votação novo decreto",
+          result: "Aprovado",
+          unanimous: false,
+          favor: favor.map((slug) => ({ party: slug, count: null })),
+          against: against.map((slug) => ({ party: slug, count: null })),
+          abstention: abstain.map((slug) => ({ party: slug, count: null })),
+          absent: [],
+          named: [],
+        },
+      ]
+    : [];
   return {
     id,
     type,
@@ -327,7 +346,7 @@ export const initiativeDetails: ApiInitiativeDetailInput[] = Array.from({ length
         },
     topics: TOPICS[index % SUBJECTS.length] ?? [],
     plain: plainOf(index, type, status),
-    presidency: presidencyOf(index, type, status),
+    presidency,
     // A few initiatives have related news (the handler attaches the articles).
     coverage: index % 5 === 0 ? { articles: 3, sources: 2, lastAt: "2026-11-14T20:20:00.000Z" } : { articles: 0, sources: 0, lastAt: null },
     // As in docs/parliament-api.md: the latest vote with the same lists as `votes`, each entry with its deputies, most
@@ -363,6 +382,7 @@ export const initiativeDetails: ApiInitiativeDetailInput[] = Array.from({ length
             absent: index % 6 === 0 ? ["jpp"] : [],
             named: index % 4 === 0 ? [{ name: generated[150]!.name, group: "PS", position: "against" }] : [],
           },
+          ...newDecree,
         ]
       : [],
   };

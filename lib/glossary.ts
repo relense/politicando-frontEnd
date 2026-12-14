@@ -21,6 +21,11 @@ export const GLOSSARY = {
   "veto por inconstitucionalidade":
     "O Tribunal Constitucional decidiu que a lei vai contra a Constituição, e o Presidente é obrigado a devolvê-la ao Parlamento.",
   "à espera": "Leis aprovadas pelo Parlamento que o Presidente ainda não assinou nem vetou. Tem 20 dias para decidir.",
+  "novo decreto":
+    "Depois do veto, o Parlamento mudou a lei e voltou a aprová-la. Este texto novo vai outra vez ao Presidente, que decide de novo.",
+  confirmação:
+    "Depois do veto, o Parlamento voltou a aprovar a lei sem a mudar. Se a maioria absoluta dos deputados votar a favor, o Presidente tem de a assinar.",
+  reapreciação: "Depois do veto do Presidente, o Parlamento volta a discutir a lei: pode mudá-la, confirmá-la ou deixá-la cair.",
   "Tribunal Constitucional":
     "O tribunal que verifica se as leis respeitam a Constituição. O Presidente pode pedir-lhe que verifique uma lei antes de a assinar.",
   // Parliament and Government
@@ -50,6 +55,9 @@ export type GlossaryKey = keyof typeof GLOSSARY;
 
 /** The glossary word in a phrase the API sends, such as a vote's phase ("Votação na generalidade"): the first that fits. */
 const IN_PHRASES: [RegExp, GlossaryKey][] = [
+  [/novo decreto/i, "novo decreto"],
+  [/confirma[çc][ãa]o/i, "confirmação"],
+  [/reaprecia/i, "reapreciação"],
   [/final global/i, "votação final global"],
   [/generalidade/i, "generalidade"],
   [/especialidade/i, "especialidade"],

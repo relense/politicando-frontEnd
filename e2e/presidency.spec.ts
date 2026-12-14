@@ -29,6 +29,26 @@ test("president page: profile, the laws in this term, the explainer and former P
   await expect(page.getByText(/Foi eleita Presidente da República/)).toBeVisible();
 
   const vetoes = page.getByRole("region", { name: "Vetos" });
+  // A law vetoed and then promulgated says what happened in between; its page explains more.
+  const overcome = vetoes.getByRole("article").filter({ hasText: "Vetada e depois promulgada" }).first();
+  await expect(overcome).toContainText(/Vetada.* a \d\d-\d\d-\d{4}\. O Parlamento voltou a aprová-la/);
+  await overcome.getByRole("heading").getByRole("link").click();
+  await expect(page.getByText("O que aconteceu:")).toBeVisible();
+  await expect(page.getByText(/Depois de um veto, a lei volta ao Parlamento/)).toBeVisible();
+  // In the order it happened: the veto, Parliament's vote again, then the promulgation.
+  const timeline = page.getByRole("region", { name: "No Presidente da República" }).getByRole("listitem");
+  const steps = await timeline.allTextContents();
+  const at = (pattern: RegExp) => steps.findIndex((step) => pattern.test(step));
+  expect(at(/^Vetada/)).toBeLessThan(at(/^O Parlamento voltou a votá-la/));
+  expect(at(/^O Parlamento voltou a votá-la/)).toBeLessThan(at(/^Promulgada/));
+  // The vote after the veto says, in plain words, what it was; the list says its order.
+  await expect(page.getByText("Da votação mais recente para a mais antiga.")).toBeVisible();
+  await expect(page.getByText(/O que foi esta votação: Depois do veto, o Parlamento mudou a lei/)).toBeVisible();
+  // «O que faz o Presidente com as leis» lands on the card about promulgating and vetoing.
+  await page.getByRole("link", { name: "O que faz o Presidente com as leis" }).click();
+  await expect(page).toHaveURL(/\/presidente#promulga-ou-veta$/);
+  await expect(page.locator("#promulga-ou-veta")).toBeInViewport();
+  await page.goto("/presidente");
   await vetoes.getByRole("link", { name: "Ver todos os vetos" }).click();
   await expect(page).toHaveURL(/\/iniciativas\?fase=vetoed$/);
   await expect(page.locator("a:visible", { hasText: /^Vetada/ }).first()).toHaveAttribute("aria-current", "page");

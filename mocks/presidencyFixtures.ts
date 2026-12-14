@@ -31,7 +31,13 @@ export const presidency: ApiPresidencyInput = {
     vetoed: 3,
     allTime: { since: "2025-07-14", promulgated: 71, vetoed: 5, vetoedUnconstitutional: 2, pending: 1 },
     pending: withPresidency("pending").length,
-    latestVetoes: withPresidency("vetoed").slice(0, 3),
+    // As the API does: the latest laws vetoed, also those Parliament passed again and the President then promulgated.
+    latestVetoes: [
+      ...withPresidency("vetoed").slice(0, 2),
+      ...withPresidency("promulgated")
+        .filter((item) => item.presidency?.vetoedAt)
+        .slice(0, 1),
+    ],
     latestPromulgated: withPresidency("promulgated").slice(0, 5),
     pendingNow: withPresidency("pending"),
   },
