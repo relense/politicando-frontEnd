@@ -1,4 +1,5 @@
-import { PODCAST_SHOW_URL } from "@/lib/site";
+import { PODCAST_APPS, PODCAST_SHOW_URL } from "@/lib/site";
+import { lisbonDay } from "@/lib/format";
 
 /**
  * Our podcast on Spotify. The box points at the show (lib/site.ts), which never changes: Spotify's player starts on
@@ -46,8 +47,8 @@ export function episodeTitle(title: string): string {
 export const episodePath = (slug: string) => `/podcast/${slug}`;
 /** Every episode: the blog's Podcasts filter (/podcast leads there too). */
 export const EPISODES_PATH = "/editorial?tipo=podcast";
-/** Our own feed, for podcast apps. */
-export const PODCAST_FEED_URL = "https://api.politicando.pt/podcast.xml";
+
+export { PODCAST_FEED_URL } from "@/lib/site";
 
 /** How an episode was made, as on the play bar ("Guião gerado por IA, voz sintética"); null when neither. */
 export function episodeAiLabel(ai: { script: boolean; syntheticVoice: boolean; reviewed?: boolean }): string | null {
@@ -55,4 +56,60 @@ export function episodeAiLabel(ai: { script: boolean; syntheticVoice: boolean; r
   if (ai.script) return "Guião gerado por IA";
   if (ai.syntheticVoice) return "Voz sintética";
   return null;
+}
+
+/** The apps the show is on (lib/site.ts), each opening the show; Spotify opens the episode itself when it's known. */
+export function podcastApps(episode?: { spotifyUrl: string | null }): { key: string; name: string; url: string }[] {
+  return PODCAST_APPS.flatMap((app) => {
+    const url = app.key === "spotify" ? (episode?.spotifyUrl ?? app.url) : app.url;
+    return url ? [{ key: app.key, name: app.name, url }] : [];
+  });
+}
+
+const WEEKDAYS = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
+const MONTH_NAMES = [
+  "janeiro",
+  "fevereiro",
+  "março",
+  "abril",
+  "maio",
+  "junho",
+  "julho",
+  "agosto",
+  "setembro",
+  "outubro",
+  "novembro",
+  "dezembro",
+];
+
+/**
+ * When the next episode comes out: the weekday morning after the newest (it's out Monday to Friday). Holidays aren't
+ * known, so it may be a day early on one. Null when that day has already passed (a pause) or the date is unknown.
+ */
+export function nextEpisodeDay(latestPublishedAt: string | null, now: Date): { day: string; label: string } | null {
+  const latest = lisbonDay(latestPublishedAt);
+  if (!latest) return null;
+  const [year, month, day] = latest.split("-").map(Number) as [number, number, number];
+  const next = new Date(Date.UTC(year, month - 1, day + 1));
+  while (next.getUTCDay() === 0 || next.getUTCDay() === 6) next.setUTCDate(next.getUTCDate() + 1);
+  const iso = next.toISOString().slice(0, 10);
+  if (iso < lisbonDay(now.toISOString())!) return null;
+  return { day: iso, label: `${WEEKDAYS[next.getUTCDay()]}, ${next.getUTCDate()} de ${MONTH_NAMES[next.getUTCMonth()]}, de manhã` };
+}
+
+const SHORT_MONTHS = ["jan.", "fev.", "mar.", "abr.", "mai.", "jun.", "jul.", "ago.", "set.", "out.", "nov.", "dez."];
+
+/** An episode's day, in Lisbon, as the pages say it: the hero, the list's day heading, its rows, and the neighbours. */
+export function episodeDates(publishedAt: string | null): { long: string; heading: string; row: string; short: string } | null {
+  const day = lisbonDay(publishedAt);
+  if (!day) return null;
+  const [year, month, date] = day.split("-").map(Number) as [number, number, number];
+  const weekday = WEEKDAYS[new Date(Date.UTC(year, month - 1, date)).getUTCDay()]!;
+  const full = weekday === "Sábado" || weekday === "Domingo" ? weekday : `${weekday}-feira`;
+  return {
+    long: `${weekday}, ${date} de ${MONTH_NAMES[month - 1]} de ${year}`,
+    heading: `${full}, ${date} de ${MONTH_NAMES[month - 1]}`,
+    row: `${weekday}, ${date} ${SHORT_MONTHS[month - 1]}`,
+    short: `${date} ${SHORT_MONTHS[month - 1]}`,
+  };
 }

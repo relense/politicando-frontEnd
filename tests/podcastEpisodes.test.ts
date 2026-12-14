@@ -41,6 +41,9 @@ describe("podcast episodes", () => {
       audioBytes: 6_000_000,
       spotifyUrl: null,
       ai: { script: true, syntheticVoice: true, reviewed: false },
+      parties: [],
+      topics: [],
+      chapters: [],
     });
   });
 
@@ -123,5 +126,61 @@ describe("the play bar's episode page", () => {
     expect((await getLatestEpisode())!.pagePath).toBe("/podcast/2026-12-14-um-episodio");
     server.use(http.get(`${API}/podcast/latest`, () => HttpResponse.json({ title: "14 dez. · Um episódio", slug: "../x" })));
     expect((await getLatestEpisode())!.pagePath).toBeNull();
+  });
+});
+
+describe("chips, chapters, the script and related reading (asked of the backend)", () => {
+  it("reads parties, topics and chapters; empty when absent or malformed", () => {
+    const episode = mapEpisode({
+      ...raw,
+      parties: [{ slug: "chega", acronym: "CH" }, { slug: 1 }],
+      topics: [{ slug: "educacao", label: "Educação" }],
+      chapters: [
+        { start: 70, title: "Reações" },
+        { start: 0, title: "Abertura" },
+        { start: -5, title: "Mau" },
+        { start: 30, title: "  " },
+      ],
+    })!;
+    expect(episode.parties).toEqual([{ slug: "chega", acronym: "CH" }]);
+    expect(episode.topics).toEqual([{ slug: "educacao", label: "Educação" }]);
+    // In order, from the start.
+    expect(episode.chapters).toEqual([
+      { start: 0, title: "Abertura" },
+      { start: 70, title: "Reações" },
+    ]);
+    const older = mapEpisode(raw)!;
+    expect([older.parties, older.topics, older.chapters]).toEqual([[], [], []]);
+    expect(mapEpisode({ ...raw, parties: "x", chapters: 3 })!.chapters).toEqual([]);
+  });
+
+  it("reads the script as show notes and the related post, when sent", async () => {
+    const first = podcastEpisodes[0]!;
+    server.use(
+      http.get(`${API}/podcast/episodes/:slug`, () =>
+        HttpResponse.json({
+          ...first,
+          previous: null,
+          next: null,
+          scriptHtml: "<p>Bom dia.<script>x</script></p>",
+          related: { kind: "editorial", slug: "o-que-muda", title: "O que muda?", excerpt: "Texto.", readingMinutes: 11 },
+        }),
+      ),
+    );
+    const episode = (await getEpisode(first.slug))!;
+    expect(episode.script).toEqual([{ type: "element", tag: "p", href: null, children: [{ type: "text", text: "Bom dia." }] }]);
+    expect(episode.related).toEqual({ path: "/editorial/o-que-muda", title: "O que muda?", excerpt: "Texto.", readingMinutes: 11 });
+  });
+
+  it("has no script or related post when absent, malformed or of an unknown kind", async () => {
+    const first = podcastEpisodes[0]!;
+    server.use(
+      http.get(`${API}/podcast/episodes/:slug`, () =>
+        HttpResponse.json({ ...first, previous: null, next: null, scriptHtml: 4, related: { kind: "video", slug: "x", title: "x" } }),
+      ),
+    );
+    const episode = (await getEpisode(first.slug))!;
+    expect(episode.script).toEqual([]);
+    expect(episode.related).toBeNull();
   });
 });

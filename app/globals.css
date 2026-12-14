@@ -383,3 +383,42 @@ body:has([data-bare]) [data-site-nav],
 body:has([data-bare]) [data-site-footer] {
   display: none;
 }
+
+/* The podcast player's bar (components/podcast/EpisodePlayer.tsx): filled up to --filled, with a round thumb. */
+.podcast-range {
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+.podcast-range:disabled {
+  cursor: default;
+}
+.podcast-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 9999px;
+  background: linear-gradient(to right, #1db954 var(--filled, 0%), color-mix(in srgb, var(--ink) 25%, transparent) var(--filled, 0%));
+}
+.podcast-range::-moz-range-track {
+  height: 4px;
+  border-radius: 9999px;
+  background: linear-gradient(to right, #1db954 var(--filled, 0%), color-mix(in srgb, var(--ink) 25%, transparent) var(--filled, 0%));
+}
+.podcast-range::-webkit-slider-thumb {
+  appearance: none;
+  margin-top: -5px;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: var(--ink);
+}
+.podcast-range::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 0;
+  border-radius: 9999px;
+  background: var(--ink);
+}
+.podcast-range:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 4px;
+}

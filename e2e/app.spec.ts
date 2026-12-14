@@ -1514,28 +1514,49 @@ test("the podcast box: the newest episode without Spotify, which loads and plays
   await expect(end.getByRole("link", { name: /Abrir no Spotify/ })).toBeVisible();
 });
 
-test("the blog's Podcasts filter lists every episode of our feed, each opening its page; only that filter", async ({ page }) => {
+test("the blog's Podcasts filter lists every episode of our feed, the newest featured, each opening its page; only that filter", async ({
+  page,
+}) => {
+  await page.route(/cdn\.politicando\.pt\//, (route) => route.fulfill({ status: 404, body: "" }));
   await page.goto("/editorial?tipo=podcast");
   const list = page.getByRole("region", { name: /^Todos os episódios/ });
   await list.scrollIntoViewIfNeeded();
-  await expect(list.getByRole("heading", { level: 2 })).toContainText("25");
-  const rows = list.getByRole("listitem");
-  await expect(rows).toHaveCount(20);
-  // The date Spotify-style titles start with goes on the details line, with the length and how it was made.
-  await expect(rows.first().getByRole("link")).toHaveText("O Orçamento na reta final, explicado");
-  await expect(rows.first()).toContainText("Guião gerado por IA, voz sintética");
-  await expect(rows.first().getByRole("link")).toHaveAttribute("href", "/podcast/2026-12-14-o-orcamento-na-reta-final");
-  await expect(list.getByRole("link", { name: /Subscrever \(RSS\)/ })).toHaveAttribute("href", "https://api.politicando.pt/podcast.xml");
-  await expect(list.getByRole("link", { name: /^Spotify/ })).toHaveAttribute(
+  await expect(list.getByRole("heading", { level: 2 })).toHaveText("Todos os episódios · 25");
+  // Our feed's newest takes the Spotify box's place.
+  await expect(page.getByRole("region", { name: /^O dia de ontem na política/ })).toHaveCount(0);
+  await expect(list.getByRole("list", { name: "Subscrever em" }).getByRole("link")).toHaveCount(2);
+
+  // The newest, featured under its day.
+  const featured = list.getByRole("article");
+  await expect(list.getByRole("heading", { level: 3 }).first()).toContainText("Segunda-feira, 14 de dezembro");
+  await expect(featured.getByRole("link", { name: "O Orçamento na reta final, explicado" })).toHaveAttribute(
     "href",
-    "https://open.spotify.com/show/6qMcWa60jvf3CqsSZtzPtT",
+    "/podcast/2026-12-14-o-orcamento-na-reta-final",
   );
+  await expect(featured).toContainText("Guião gerado por IA, voz sintética");
+  await expect(
+    featured.getByRole("button", { name: "Ouvir: O Orçamento na reta final, explicado" }).filter({ visible: true }),
+  ).toBeVisible();
+
+  // The rest, newest first: the day, the length, the chips, where to listen and share.
+  await expect(list.getByRole("heading", { name: "Esta semana e antes" })).toBeVisible();
+  const row = list
+    .locator("li")
+    .filter({ has: page.getByRole("heading", { name: "A semana no Parlamento começa com a saúde" }) })
+    .first();
+  await expect(row).toContainText("Sexta, 11 dez.");
+  await expect(row.getByRole("button", { name: "Ouvir: A semana no Parlamento começa com a saúde" })).toBeVisible();
+  await expect(row.getByRole("button", { name: "Partilhar: A semana no Parlamento começa com a saúde" })).toBeVisible();
+  await expect(row.getByRole("list", { name: /^Ouvir em/ }).getByRole("link")).toHaveCount(2);
   await expect(list.locator("iframe")).toHaveCount(0);
   await noSeriousA11yIssues(page);
 
-  await list.getByRole("link", { name: "Mais antigos →" }).click();
+  await list.getByRole("link", { name: "Ver episódios anteriores" }).click();
   await expect(page).toHaveURL(/tipo=podcast&pagina=2$/);
-  await expect(page.getByRole("region", { name: /^Todos os episódios/ }).getByRole("listitem")).toHaveCount(5);
+  const second = page.getByRole("region", { name: /^Todos os episódios/ });
+  await expect(second.getByRole("article")).toHaveCount(0);
+  await expect(second.getByRole("heading", { level: 4 })).toHaveCount(5);
+  await expect(second.getByRole("link", { name: "← Episódios mais recentes" })).toBeVisible();
 
   await page.goto("/editorial");
   await expect(page.getByRole("region", { name: /^Todos os episódios/ })).toHaveCount(0);
