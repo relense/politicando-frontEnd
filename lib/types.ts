@@ -138,7 +138,16 @@ export type Initiative = {
   publishedAt: string | null;
   textUrl: string | null;
   authors: { parties: ArticleParty[]; deputies: { id: number; name: string; partySlug: string | null }[]; other: string | null };
-  lastVote: { date: string | null; phase: string | null; result: string; unanimous: boolean } | null;
+  lastVote: {
+    date: string | null;
+    phase: string | null;
+    result: string;
+    unanimous: boolean;
+    /** How each party voted; empty until the API sends them in the list (the card then reads the initiative's page). */
+    favor: LastVotePosition[];
+    against: LastVotePosition[];
+    abstention: LastVotePosition[];
+  } | null;
   /** News found about it. Approximate (matched by keywords), so the UI calls it "related". */
   coverage: {
     articles: number;
@@ -220,6 +229,7 @@ export type InitiativePage = {
 
 /** A party's position in a vote. `count` null means the whole group; a number means only that many deputies. */
 export type VotePosition = { partySlug: string; count: number | null };
+export type LastVotePosition = VotePosition & { acronym: string | null };
 
 export type Vote = {
   id: string;

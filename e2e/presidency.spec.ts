@@ -175,3 +175,21 @@ test("words of politics explain themselves: rest the pointer on one, or tap it o
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await noSeriousA11yIssues(page);
 });
+
+test("initiative cards say how the parties voted the last time: the result, then who voted for, against and abstained", async ({
+  page,
+}) => {
+  await page.goto("/iniciativas");
+  const votes = page.getByRole("group", { name: "Como votaram os partidos" });
+  await expect(votes.first()).toBeVisible();
+  // The list sends only the result; the parties come from the initiative's page as the card comes into view.
+  const split = votes.filter({ hasNotText: "por unanimidade" }).first();
+  await split.scrollIntoViewIfNeeded();
+  await expect(split).toContainText("A favor");
+  await expect(split).toContainText(/Aprovado|Rejeitado/);
+  await expect(split).toContainText("Contra");
+  await expect(split.getByText(/^PS$/).or(split.getByText(/^PSD$/)).first()).toBeVisible();
+  await expect(votes.filter({ hasText: "por unanimidade" }).first()).not.toContainText("A favor");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await noSeriousA11yIssues(page);
+});

@@ -244,6 +244,22 @@ export function mapParliament(parliament: ApiParliament): Parliament {
   };
 }
 
+type ApiLastVote = NonNullable<ApiInitiative["lastVote"]>;
+
+function mapLastVote(vote: ApiLastVote): NonNullable<Initiative["lastVote"]> {
+  const positions = (list: ApiLastVote["favor"]) =>
+    list.map(({ party, acronym, count }) => ({ partySlug: party, acronym: acronym ?? null, count: count ?? null }));
+  return {
+    date: vote.date ?? null,
+    phase: vote.phase ?? null,
+    result: vote.result,
+    unanimous: vote.unanimous,
+    favor: positions(vote.favor),
+    against: positions(vote.against),
+    abstention: positions(vote.abstention),
+  };
+}
+
 export function mapInitiative(initiative: ApiInitiative): Initiative {
   return {
     id: initiative.id,
@@ -261,9 +277,7 @@ export function mapInitiative(initiative: ApiInitiative): Initiative {
       deputies: initiative.authors.deputies.map(({ party, ...author }) => ({ ...author, partySlug: party })),
       other: initiative.authors.other ?? null,
     },
-    lastVote: initiative.lastVote
-      ? { ...initiative.lastVote, date: initiative.lastVote.date ?? null, phase: initiative.lastVote.phase ?? null }
-      : null,
+    lastVote: initiative.lastVote ? mapLastVote(initiative.lastVote) : null,
     coverage: {
       articles: initiative.coverage?.articles ?? 0,
       sources: initiative.coverage?.sources ?? 0,

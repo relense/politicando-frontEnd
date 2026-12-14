@@ -108,31 +108,30 @@ On `GET /deputies/:id`, next to `positions`, one entry per current post:
 - `since: null` (and no `source`) when no source gives the day, as for Isabel Mendes Lopes today: the page then shows
   the post alone. A date is never sent without its source.
 
-## Asked: how each party voted, on the initiatives list (11 Dec 2026)
+## Asked: how each party voted, on the initiatives list (11 Dec 2026; updated 14 Dec 2026)
 
-The `/iniciativas` cards will show the last vote as one bar split into a favor, contra and abstenção segment, sized by
-deputies, with the acronyms under it: "A favor: PAN L BE PCP JPP · Contra: PSD CH CDS · Abst.: PS IL". Today only
-`GET /initiatives/:id` says who voted how, and `count: null` (the whole group) doesn't say how many deputies that is.
+**Built without it (14 Dec):** each `/iniciativas` card shows its last vote in a box: the result, then «A favor», «Contra»
+and «Abstenção», each with the parties' chips (`components/LastVoteBox.tsx`). Until the list sends the parties, each
+card loads `GET /initiatives/:id` as it comes into view, and takes its last vote (shared with the news «Abrir», kept 5
+minutes). That's up to one extra request per card. When `lastVote` carries the lists, the card uses them and the
+extra request stops, with no other change.
 
-On `GET /initiatives`, inside `lastVote` (still `null` when never voted), the same lists as `votes` on
-`GET /initiatives/:id`, each entry with `deputies`, how many deputies it stands for:
+On `GET /initiatives`, inside `lastVote` (still `null` when never voted), add the same lists as `votes` on
+`GET /initiatives/:id`, each entry with its party's `acronym`:
 
 ```jsonc
 "lastVote": {
   "date": "2026-12-04", "phase": "Votação na generalidade", "result": "Rejeitado", "unanimous": false,
-  "favor":      [{ "party": "pan", "count": null, "deputies": 1 }, { "party": "livre", "count": null, "deputies": 6 }],
-  "against":    [{ "party": "psd", "count": null, "deputies": 89 }, { "party": "chega", "count": null, "deputies": 60 }],
-  "abstention": [{ "party": "ps", "count": null, "deputies": 57 }, { "party": "ps", "count": 1, "deputies": 1 }],
-  "absent": []
+  "favor":      [{ "party": "pan", "acronym": "PAN", "count": null }, { "party": "livre", "acronym": "L", "count": null }],
+  "against":    [{ "party": "psd", "acronym": "PSD", "count": null }, { "party": "chega", "acronym": "CH", "count": null }],
+  "abstention": [{ "party": "ps", "acronym": "PS", "count": null }, { "party": "ps", "acronym": "PS", "count": 1 }]
 }
 ```
 
-- `party` and `count` as on `GET /initiatives/:id` (our slug, or the parliament's acronym for groups we don't list).
-- `deputies`: `count` when the record gives one; for a whole group (`count: null`), the group's seats on the vote's
-  day, less those of its deputies listed elsewhere in the same vote. `null` when that isn't known: the bar is then left
-  out and only the acronyms show.
-- The same `deputies` on `GET /initiatives/:id` `votes` would let the detail page use the same bar (not needed now).
-- Order within each list: most deputies first.
+- `party` and `count` work as on `GET /initiatives/:id` (our slug, or the parliament's acronym for groups we don't
+  list).
+- `acronym`: as on `GET /parties` («L», «B.E.», «CH»…). Without it, the card looks the party up in `GET /parties`.
+- Order within each list: as on `GET /initiatives/:id`.
 
 ## Search, one request per section (10 Dec 2026)
 
