@@ -63,12 +63,20 @@ test("initiatives: plain titles, topic and status filters, more on demand, and t
   await expect(page.locator("a:visible", { hasText: /^Vetada/ }).first()).toHaveAttribute("aria-current", "page");
   await page.goto("/iniciativas?tema=saude");
 
+  // What it is and its number link to its page on parlamento.pt.
+  await expect(
+    list
+      .getByRole("article")
+      .first()
+      .getByRole("link", { name: /n\.º \d+ \(no site do Parlamento/ }),
+  ).toHaveAttribute("href", /^https:\/\/www\.parlamento\.pt\/ActividadeParlamentar\/Paginas\/DetalheIniciativa\.aspx\?BID=\d+$/);
   await list.getByRole("heading").first().getByRole("link").click();
   await expect(page).toHaveURL(/\/iniciativas\/\d+$/);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(page.getByText("Título oficial:")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Como votaram os partidos" })).toBeVisible();
   await expect(page.getByRole("link", { name: /Ler o texto oficial/ })).toHaveAttribute("href", /^https:/);
+  await expect(page.getByRole("link", { name: /n\.º \d+ \(no site do Parlamento/ })).toHaveAttribute("href", /parlamento\.pt\/.*BID=\d+$/);
   await expect(page.getByRole("link", { name: /Ver no site do Parlamento/ })).toHaveAttribute(
     "href",
     /^https:\/\/www\.parlamento\.pt\/ActividadeParlamentar\/Paginas\/DetalheIniciativa\.aspx\?BID=\d+$/,
