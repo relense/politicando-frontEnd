@@ -527,7 +527,7 @@ function PendingItem({ initiative, now }: { initiative: Initiative; now: number 
           {headlineOf(initiative)}
         </Link>
       </h4>
-      <div className="mt-4 grid gap-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
+      <div className="mt-4">
         {counting ? (
           <div>
             <p className="flex justify-between gap-2 font-mono text-xs">
@@ -556,16 +556,24 @@ function PendingItem({ initiative, now }: { initiative: Initiative; now: number 
             </p>
           </div>
         )}
-        <ul aria-label="O que pode fazer" className="flex flex-wrap gap-1.5 font-mono text-[11px] font-bold">
-          {options.map((option) => (
-            <li key={option.label} className="rounded-full px-2.5 py-1" style={tinted(option.tone)}>
-              <span aria-hidden="true">{option.mark} </span>
-              <Term id={option.means}>{option.label}</Term>
-            </li>
-          ))}
-        </ul>
       </div>
-      <Authors initiative={initiative} className="mt-4" />
+      {/* What the President may do, not what was done: labelled so. On a wide screen, in the card's bottom right corner. */}
+      <div className="mt-5 flex flex-col gap-4 md:flex-row-reverse md:items-end md:justify-between">
+        <div className="md:shrink-0">
+          <p id={`decisoes-${initiative.id}`} className="font-mono text-[11px] text-muted md:text-right">
+            Possíveis decisões:
+          </p>
+          <ul aria-labelledby={`decisoes-${initiative.id}`} className="mt-1.5 flex flex-wrap gap-1.5 font-mono text-[11px] font-bold">
+            {options.map((option) => (
+              <li key={option.label} className="rounded-full px-2.5 py-1" style={tinted(option.tone)}>
+                <span aria-hidden="true">{option.mark} </span>
+                <Term id={option.means}>{option.label}</Term>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <Authors initiative={initiative} />
+      </div>
     </article>
   );
 }

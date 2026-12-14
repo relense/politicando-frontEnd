@@ -15,6 +15,10 @@ test("president page: profile, the laws in this term, the explainer and former P
   await expect(page.getByRole("heading", { name: /Na secretária do Presidente/ })).toBeVisible();
   const desk = page.getByRole("region", { name: /Na secretária do Presidente/ });
   await expect(desk.getByText(/dia \d+ de 20|À espera de decisão/).first()).toBeVisible();
+  // The three choices are what the President may do, not what was done: labelled so.
+  const choices = desk.getByRole("list", { name: "Possíveis decisões" }).first();
+  await expect(choices.getByRole("listitem")).toHaveCount(3);
+  await expect(desk.getByText("Possíveis decisões:").first()).toBeVisible();
   await expect(page.getByRole("heading", { name: "O que faz o Presidente da República" })).toBeVisible();
   await expect(page.getByText("Jorge Vilalobos")).toBeVisible();
 
