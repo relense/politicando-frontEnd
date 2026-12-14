@@ -962,7 +962,8 @@ test("blog: featured posts on the front page, the list by kind, and a post rende
     "aria-current",
     "true",
   );
-  await expect(page.getByRole("article")).toHaveCount(1);
+  // One podcast post; the featured episode below is our feed's, not a post.
+  await expect(page.getByRole("article").filter({ hasNot: page.getByRole("button", { name: /^Ouvir:/ }) })).toHaveCount(1);
   await page.getByRole("link", { name: "Orçamento do Estado: o que muda?" }).click();
   // Nothing from Spotify until the reader asks; "always" is remembered and can be undone on the cookies page.
   const player = page.locator('iframe[src^="https://open.spotify.com/embed/"]');
