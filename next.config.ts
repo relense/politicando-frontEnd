@@ -10,7 +10,12 @@ const nextConfig: NextConfig = {
   // The deputies have no list page of their own: the Parliament's hemicycle, with its search, is that list.
   // The query (?partido=, ?deputado=) is passed through, and the Parliament page reads both.
   async redirects() {
-    return [{ source: "/deputados", destination: "/parlamento", permanent: true }];
+    return [
+      { source: "/deputados", destination: "/parlamento", permanent: true },
+      // Every episode is on the blog's Podcasts filter (the feed's show link points here); not permanent, in case the
+      // podcast gets a page of its own. Its query (?pagina=) is passed through.
+      { source: "/podcast", destination: "/editorial?tipo=podcast", permanent: false },
+    ];
   },
   // Umami's script from our own address, so ad blockers don't drop it (lib/umami.ts). Its events come back through
   // app/stats/api/send/route.ts, which adds the reader's IP and browser: a plain rewrite might not pass them on.

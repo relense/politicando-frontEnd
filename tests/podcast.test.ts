@@ -87,6 +87,8 @@ describe("the earlier episodes (blog, Podcasts filter)", () => {
       url: `https://open.spotify.com/episode/${ids[1]}`,
       // Built from the episode's link by podcastFromUrl, as for the newest one.
       embedUrl: `https://open.spotify.com/embed/episode/${ids[1]}?utm_source=generator&theme=0`,
+      // Spotify's list has no page on the site.
+      pagePath: null,
     });
   });
 

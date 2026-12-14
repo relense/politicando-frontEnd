@@ -1,4 +1,5 @@
 import { http, HttpResponse } from "msw";
+import { listedEpisode, podcastEpisodes } from "./podcastFixtures";
 import { z } from "zod";
 import { looksLikeTeam } from "../lib/reservedNames";
 import { articles, comments as seedComments, parties } from "./fixtures";
@@ -240,6 +241,24 @@ export const handlers = [
       spotifyUrl: "https://open.spotify.com/episode/0000000000TesteEpis03",
     }),
   ),
+  // Our feed's episodes, one page at a time, newest first (backend docs/podcast-api.md: GET /podcast/episodes); fictional.
+  http.get(`${API}/podcast/episodes`, ({ request }) => {
+    const params = new URL(request.url).searchParams;
+    const page = Math.max(1, Number(params.get("page") ?? 1) || 1);
+    const limit = Math.min(50, Math.max(1, Number(params.get("limit") ?? 20) || 20));
+    const items = podcastEpisodes.slice((page - 1) * limit, page * limit).map(listedEpisode);
+    return HttpResponse.json({ items, total: podcastEpisodes.length, page, limit });
+  }),
+  // One episode with its show notes; previous is the one before it (older), next the one after (newer).
+  http.get(`${API}/podcast/episodes/:slug`, ({ params }) => {
+    const index = podcastEpisodes.findIndex((episode) => episode.slug === params.slug);
+    if (index === -1) return HttpResponse.json({ error: { code: "not_found" } }, { status: 404 });
+    const neighbour = (at: number) => {
+      const episode = podcastEpisodes[at];
+      return episode ? { slug: episode.slug, title: episode.title } : null;
+    };
+    return HttpResponse.json({ ...podcastEpisodes[index], previous: neighbour(index + 1), next: neighbour(index - 1) });
+  }),
   // The episodes as a list (backend docs/podcast-api.md: GET /podcast), newest first, the newest included; fictional.
   http.get(`${API}/podcast`, ({ request }) => {
     const params = new URL(request.url).searchParams;
