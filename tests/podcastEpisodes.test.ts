@@ -69,7 +69,8 @@ describe("podcast episodes", () => {
   });
 
   it("says AI wrote it unless the API says otherwise", () => {
-    const { aiGenerated: _a, syntheticVoice: _s, humanReviewed: _h, ...older } = raw;
+    const older: Record<string, unknown> = { ...raw };
+    for (const key of ["aiGenerated", "syntheticVoice", "humanReviewed"]) delete older[key];
     expect(mapEpisode(older)!.ai).toEqual({ script: true, syntheticVoice: true, reviewed: false });
   });
 

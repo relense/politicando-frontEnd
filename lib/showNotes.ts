@@ -83,6 +83,11 @@ export function parseShowNotes(html: string): ShowNode[] {
       if (at !== -1) stack.length = at;
       continue;
     }
+    // A link inside a link isn't valid HTML: like the browser, a new one closes the one still open.
+    if (tag === "a") {
+      const open = stack.map((entry) => entry.tag).lastIndexOf("a");
+      if (open !== -1) stack.length = open;
+    }
     const node: Extract<ShowNode, { type: "element" }> = {
       type: "element",
       tag,

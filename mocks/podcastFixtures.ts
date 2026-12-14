@@ -61,4 +61,8 @@ export const podcastEpisodes: MockPodcastEpisode[] = Array.from({ length: 25 }, 
 });
 
 /** As in the list: every field but the show notes. */
-export const listedEpisode = ({ descriptionHtml: _notes, ...episode }: MockPodcastEpisode) => episode;
+export const listedEpisode = (episode: MockPodcastEpisode): Omit<MockPodcastEpisode, "descriptionHtml"> => {
+  const listed: Partial<MockPodcastEpisode> = { ...episode };
+  delete listed.descriptionHtml;
+  return listed as Omit<MockPodcastEpisode, "descriptionHtml">;
+};

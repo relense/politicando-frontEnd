@@ -46,6 +46,12 @@ describe("show notes", () => {
     expect(print(parseShowNotes("<p>um <b>dois</p></li> <i>três"))).toBe("<p>um <strong>dois</strong></p> <em>três</em>");
   });
 
+  it("never puts a link inside a link: a new one closes the open one, as browsers do", () => {
+    expect(print(parseShowNotes('<p><a href="https://a.pt">um <a href="https://b.pt">dois</a> três</p>'))).toBe(
+      "<p><a href=https://a.pt>um </a><a href=https://b.pt>dois</a> três</p>",
+    );
+  });
+
   it("treats plain text as text, and empty input as nothing", () => {
     expect(print(parseShowNotes("Só texto, sem marcas"))).toBe("Só texto, sem marcas");
     expect(parseShowNotes("")).toEqual([]);
