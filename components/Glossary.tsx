@@ -9,7 +9,8 @@ export const HOVER_DELAY_MS = 400;
 /**
  * A word with its meaning, for anyone to learn as they read. The word is underlined with dots; resting the pointer on it
  * shows what it means. With a mouse, a click shows it at once and it still closes when the pointer leaves; a tap (on a
- * phone) or the keyboard keeps it open until a second press, Escape or a tap elsewhere. The meaning floats under the word, moved left when it would cross the screen's edge.
+ * phone) or the keyboard keeps it open until a second press, Escape or a tap elsewhere. The meaning floats under the
+ * word, moved left when it would cross the screen's edge.
  *
  * `id` takes the meaning from the site's glossary (`lib/glossary.ts`); `explain` gives one directly (the API's, for
  * instance). With no meaning, it's just the word.
