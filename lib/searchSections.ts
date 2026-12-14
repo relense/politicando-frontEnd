@@ -29,6 +29,9 @@ export const isSearchSection = (key: string): key is SearchSectionKey => SEARCH_
 
 export const MIN_QUERY = 2;
 
+/** The most one section gives when the palette's «Mostrar mais» asks for more (GET /api/procurar?limite=20). */
+export const MORE_LIMIT = 20;
+
 /** The query as searched: trimmed and at most 100 characters; null when it's too short to search. */
 export function searchQuery(input: string): string | null {
   const q = input.trim().slice(0, 100);

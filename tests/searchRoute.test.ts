@@ -28,6 +28,21 @@ describe("GET /api/procurar", () => {
     expect(body).toEqual({ state: "done", groups: [] });
   });
 
+  it("«Mostrar mais» asks one section for more: up to 20 with limite, 5 without, a bad limite is the 5", async () => {
+    const limits: string[] = [];
+    const listen = ({ request }: { request: Request }) => {
+      const url = new URL(request.url);
+      if (url.pathname.endsWith("/initiatives")) limits.push(url.searchParams.get("limit") ?? "");
+    };
+    server.events.on("request:start", listen);
+    await ask("q=licen%C3%A7a&seccao=iniciativas");
+    await ask("q=licen%C3%A7a&seccao=iniciativas&limite=20");
+    await ask("q=licen%C3%A7a&seccao=iniciativas&limite=999");
+    await ask("q=licen%C3%A7a&seccao=iniciativas&limite=abc");
+    server.events.removeListener("request:start", listen);
+    expect(limits).toEqual(["5", "20", "5", "5"]);
+  });
+
   it("too short, or an unknown section, is refused", async () => {
     expect(await (await ask("q=a&seccao=sitios")).json()).toEqual({ state: "too_short" });
     expect((await ask("q=agueda&seccao=nada")).status).toBe(400);

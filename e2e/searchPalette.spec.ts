@@ -113,3 +113,28 @@ test("no section's own filter looks like the site's search", async ({ page }) =>
   await page.goto("/iniciativas");
   await expect(page.getByPlaceholder("Filtrar iniciativas: título ou número…")).toBeVisible();
 });
+
+test("3 results a section; «Mostrar mais» shows more there, and the section's title opens its full list", async ({ page }) => {
+  await page.goto("/orcamento");
+  await openFromHeader(page);
+  await box(page).fill("saúde");
+  const section = palette(page).getByRole("group", { name: "Iniciativas no Parlamento" });
+  const more = section.getByRole("option", { name: "Mostrar mais" });
+  await expect(more).toBeVisible();
+  // The 3 results and «Mostrar mais».
+  await expect(section.getByRole("option")).toHaveCount(4);
+  await noSeriousA11yIssues(page);
+  // The keyboard reaches it too: Enter shows more without closing the search.
+  await box(page).focus();
+  while ((await more.getAttribute("aria-selected")) !== "true") await box(page).press("ArrowDown");
+  await box(page).press("Enter");
+  await expect(more).toHaveCount(0);
+  await expect(palette(page)).toBeVisible();
+  await expect.poll(async () => section.getByRole("option").count()).toBeGreaterThan(5);
+  // Still not it: the whole list for these words, from the section's last line or its title.
+  await expect(section.getByRole("option", { name: "Ver todos em Iniciativas no Parlamento" })).toBeVisible();
+  // The title, for the mouse (a list box holds only options: the keyboard has the line above).
+  await section.locator("a", { hasText: "Iniciativas no Parlamento" }).click();
+  await expect(page).toHaveURL(/\/iniciativas\?q=sa(%C3%BA|ú)de$/);
+  await expect(palette(page)).toBeHidden();
+});

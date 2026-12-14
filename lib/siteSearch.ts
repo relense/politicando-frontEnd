@@ -17,7 +17,7 @@ import { partyPath } from "@/lib/parties";
 import type { Government, GovernmentMember } from "@/lib/types";
 import { referenceOf, SEARCH_SECTIONS, searchQuery, withoutExact, type SearchHit, type SearchSectionKey } from "@/lib/searchSections";
 
-export { MIN_QUERY, type SearchHit } from "@/lib/searchSections";
+export { MIN_QUERY, MORE_LIMIT, type SearchHit } from "@/lib/searchSections";
 import { byScore, localHit, mergePeople, nameScore, type PeopleStart, type RankedHit } from "@/lib/peopleSearch";
 
 /**
@@ -51,10 +51,10 @@ const byStart = <T>(items: T[], name: (item: T) => string, query: string) => {
 const LEVELS = { district: "Distrito", municipality: "Município", parish: "Freguesia" } as const;
 
 /** Everyone matching, best name first: deputies matched here, people elected locally from the API's first page. */
-async function people(q: string): Promise<{ hits: SearchHit[]; people: PeopleStart }> {
+async function people(q: string, limit = SHOWN): Promise<{ hits: SearchHit[]; people: PeopleStart }> {
   const [parliament, local, parties, government] = await Promise.all([
     getParliament().catch(() => null),
-    searchLocalOfficialsPage(q, { limit: SHOWN * 2 }).catch(() => null),
+    searchLocalOfficialsPage(q, { limit: limit * 2 }).catch(() => null),
     getParties().catch(() => []),
     getGovernment().catch(() => null),
   ]);
@@ -128,8 +128,8 @@ async function parties(q: string): Promise<SearchHit[]> {
     .map((party) => ({ title: party.name, meta: party.acronym, href: partyPath(party.slug) }));
 }
 
-async function news(q: string): Promise<SearchHit[]> {
-  const page = await getFeedPage({ q, limit: SHOWN });
+async function news(q: string, limit = SHOWN): Promise<SearchHit[]> {
+  const page = await getFeedPage({ q, limit });
   return page.articles.map((article) => ({
     title: article.title,
     meta: [article.source, formatDate(article.publishedAt)].filter(Boolean).join(" · "),
@@ -137,8 +137,8 @@ async function news(q: string): Promise<SearchHit[]> {
   }));
 }
 
-async function stories(q: string): Promise<SearchHit[]> {
-  const page = await getStories({ q, limit: SHOWN });
+async function stories(q: string, limit = SHOWN): Promise<SearchHit[]> {
+  const page = await getStories({ q, limit });
   return page.stories.map((story) => ({ title: story.title, meta: `${story.sourceCount} jornais`, href: storyPath(story) }));
 }
 
@@ -149,8 +149,8 @@ const initiativeHit = (item: InitiativeItem): SearchHit => ({
   href: initiativePath(item.id),
 });
 
-async function initiatives(q: string): Promise<SearchHit[]> {
-  return (await getInitiatives({ q, limit: SHOWN })).initiatives.map(initiativeHit);
+async function initiatives(q: string, limit = SHOWN): Promise<SearchHit[]> {
+  return (await getInitiatives({ q, limit })).initiatives.map(initiativeHit);
 }
 
 type ProposalItem = Awaited<ReturnType<typeof getBudgetProposals>>["items"][number];
@@ -174,8 +174,8 @@ async function budget(q: string, limit = SHOWN): Promise<{ items: ProposalItem[]
 }
 
 /** Plenary votes, each naming its initiative's type and number (several types share numbers). */
-async function votes(q: string): Promise<SearchHit[] | null> {
-  const found = await searchVotes(q, SHOWN);
+async function votes(q: string, limit = SHOWN): Promise<SearchHit[] | null> {
+  const found = await searchVotes(q, limit);
   return (
     found?.map((vote) => ({
       title: vote.initiative.title,
@@ -193,14 +193,14 @@ async function votes(q: string): Promise<SearchHit[] | null> {
   );
 }
 
-async function blog(q: string): Promise<SearchHit[]> {
-  const page = await getEditorial({ q, limit: SHOWN });
+async function blog(q: string, limit = SHOWN): Promise<SearchHit[]> {
+  const page = await getEditorial({ q, limit });
   return page.items.map((post) => ({ title: post.title, meta: formatDate(post.publishedAt), href: editorialPath(post.slug) }));
 }
 
 /** Upcoming events only, as the agenda lists them; null while the API has no calendar. */
-async function agenda(q: string): Promise<SearchHit[] | null> {
-  const page = await getAgenda({ q, limit: SHOWN });
+async function agenda(q: string, limit = SHOWN): Promise<SearchHit[] | null> {
+  const page = await getAgenda({ q, limit });
   return (
     page?.items.map((item) => ({
       title: item.title,
@@ -211,8 +211,8 @@ async function agenda(q: string): Promise<SearchHit[] | null> {
 }
 
 /** Every episode whose title has the words, searched by the API. */
-async function podcast(q: string): Promise<SearchHit[]> {
-  return (await getEpisodes(SHOWN, q)).map((episode) => ({ title: episode.title, meta: "Podcast", href: episode.url! }));
+async function podcast(q: string, limit = SHOWN): Promise<SearchHit[]> {
+  return (await getEpisodes(limit, q)).map((episode) => ({ title: episode.title, meta: "Podcast", href: episode.url! }));
 }
 
 /** What carries exactly that number: this year's Budget proposals and Parliament's initiatives. */
@@ -232,8 +232,8 @@ async function exact(q: string): Promise<SearchHit[] | null> {
   return [...fromBudget, ...fromParliament];
 }
 
-async function contracts(q: string): Promise<SearchHit[]> {
-  const page = await getContracts({ q, limit: SHOWN });
+async function contracts(q: string, limit = SHOWN): Promise<SearchHit[]> {
+  const page = await getContracts({ q, limit });
   return page.items.map((item) => ({
     title: item.object,
     meta: [item.entities[0]?.name, formatDate(item.signedAt ?? item.publishedAt)].filter(Boolean).join(" · ") || null,
@@ -241,46 +241,49 @@ async function contracts(q: string): Promise<SearchHit[]> {
   }));
 }
 
-async function forum(q: string): Promise<SearchHit[]> {
+async function forum(q: string, limit = SHOWN): Promise<SearchHit[]> {
   const boards = await getBoards();
   const found = await Promise.all(
     boards.map(async (board) =>
-      ((await getThreads(board.board, { q, limit: 3 }).catch(() => null))?.items ?? []).map((thread) => ({ thread, board })),
+      ((await getThreads(board.board, { q, limit: Math.max(3, Math.ceil(limit / 2)) }).catch(() => null))?.items ?? []).map((thread) => ({
+        thread,
+        board,
+      })),
     ),
   );
   return found
     .flat()
-    .slice(0, SHOWN)
+    .slice(0, limit)
     .map(({ thread, board }) => ({ title: thread.title, meta: `Fórum · ${board.name}`, href: `/forum/${board.board}/${thread.id}` }));
 }
 
 type Found = { hits: SearchHit[]; more: string | null; people?: PeopleStart } | null;
 
-const RUN: Record<SearchSectionKey, (q: string) => Promise<Found>> = {
+const RUN: Record<SearchSectionKey, (q: string, limit: number) => Promise<Found>> = {
   exato: async (q) => {
     const hits = await exact(q);
     return hits ? { hits, more: null } : null;
   },
-  orcamento: async (q) => {
-    const found = await budget(q);
+  orcamento: async (q, limit) => {
+    const found = await budget(q, limit);
     return found ? { hits: found.items.map(proposalHit), more: `/orcamento?q=${encodeURIComponent(q)}#propostas` } : null;
   },
-  iniciativas: async (q) => ({ hits: await initiatives(q), more: `/iniciativas?q=${encodeURIComponent(q)}` }),
-  votacoes: async (q) => {
-    const hits = await votes(q);
+  iniciativas: async (q, limit) => ({ hits: await initiatives(q, limit), more: `/iniciativas?q=${encodeURIComponent(q)}` }),
+  votacoes: async (q, limit) => {
+    const hits = await votes(q, limit);
     return hits ? { hits, more: null } : null;
   },
-  pessoas: async (q) => ({ ...(await people(q)), more: null }),
+  pessoas: async (q, limit) => ({ ...(await people(q, limit)), more: null }),
   partidos: async (q) => ({ hits: await parties(q), more: null }),
-  noticias: async (q) => ({ hits: await news(q), more: `/?q=${encodeURIComponent(q)}` }),
-  historias: async (q) => (FEATURES.stories ? { hits: await stories(q), more: null } : null),
-  blog: async (q) => ({ hits: await blog(q), more: `/editorial?q=${encodeURIComponent(q)}` }),
-  podcast: async (q) => ({ hits: await podcast(q), more: null }),
-  agenda: async (q) => {
-    const hits = await agenda(q);
+  noticias: async (q, limit) => ({ hits: await news(q, limit), more: `/?q=${encodeURIComponent(q)}` }),
+  historias: async (q, limit) => (FEATURES.stories ? { hits: await stories(q, limit), more: null } : null),
+  blog: async (q, limit) => ({ hits: await blog(q, limit), more: `/editorial?q=${encodeURIComponent(q)}` }),
+  podcast: async (q, limit) => ({ hits: await podcast(q, limit), more: null }),
+  agenda: async (q, limit) => {
+    const hits = await agenda(q, limit);
     return hits ? { hits, more: null } : null;
   },
-  contratos: async (q) => ({ hits: await contracts(q), more: `/contratos?q=${encodeURIComponent(q)}` }),
+  contratos: async (q, limit) => ({ hits: await contracts(q, limit), more: `/contratos?q=${encodeURIComponent(q)}` }),
   sitios: async (q) => ({ hits: await places(q), more: null }),
   forum: async (q) => ({ hits: await forum(q), more: null }),
 };
@@ -288,12 +291,15 @@ const RUN: Record<SearchSectionKey, (q: string) => Promise<Found>> = {
 /** The sections, in the order they're shown (lib/searchSections.ts), each with how it's searched. */
 export const SEARCH_GROUPS = SEARCH_SECTIONS.map((section) => ({ ...section, run: RUN[section.key] }));
 
-/** `only`: one section on its own (the palette asks for each separately, to show the first as soon as it comes). */
-export async function searchSite(input: string, { only }: { only?: string } = {}): Promise<SiteSearch> {
+/**
+ * `only`: one section on its own (the palette asks for each separately, to show the first as soon as it comes).
+ * `limit`: how many per section, 5 unless the palette's «Mostrar mais» asks for up to MORE_LIMIT.
+ */
+export async function searchSite(input: string, { only, limit = SHOWN }: { only?: string; limit?: number } = {}): Promise<SiteSearch> {
   const q = searchQuery(input);
   if (!q) return { state: "too_short" };
   const asks = only ? SEARCH_GROUPS.filter((ask) => ask.key === only) : SEARCH_GROUPS;
-  const settled = await Promise.allSettled(asks.map((ask) => ask.run(q)));
+  const settled = await Promise.allSettled(asks.map((ask) => ask.run(q, limit)));
   // A section that doesn't apply (no exact reference, stories off) answers null: only failures of the rest are an error.
   const applicable = settled.filter((entry) => entry.status === "rejected" || entry.value !== null);
   if (applicable.length > 0 && applicable.every((entry) => entry.status === "rejected")) return { state: "error" };
@@ -301,7 +307,7 @@ export async function searchSite(input: string, { only }: { only?: string } = {}
     const entry = settled[index]!;
     if (entry.status !== "fulfilled" || !entry.value || entry.value.hits.length === 0) return [];
     const { hits, more, people: start } = entry.value;
-    return [{ key: ask.key, label: ask.label, hits: hits.slice(0, SHOWN), more, ...(start ? { people: start } : {}) }];
+    return [{ key: ask.key, label: ask.label, hits: hits.slice(0, limit), more, ...(start ? { people: start } : {}) }];
   });
   return { state: "done", groups: withoutExact(groups) };
 }

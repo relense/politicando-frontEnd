@@ -84,6 +84,15 @@ describe("parliament mappers and helpers", () => {
     expect(unsafe.textUrl).toBeNull();
   });
 
+  it("reads the initiative's page on parlamento.pt (backend: pageUrl), safely; an older API without it has none", () => {
+    const page = "https://www.parlamento.pt/ActividadeParlamentar/Paginas/DetalheIniciativa.aspx?BID=315671";
+    expect(mapInitiative(initiativeSchema.parse({ ...initiatives[0]!, pageUrl: page })).pageUrl).toBe(page);
+    expect(mapInitiative(initiativeSchema.parse({ ...initiatives[0]!, pageUrl: "javascript:alert(1)" })).pageUrl).toBeNull();
+    const older: Record<string, unknown> = { ...initiatives[0]! };
+    delete older.pageUrl;
+    expect(mapInitiative(initiativeSchema.parse(older)).pageUrl).toBeNull();
+  });
+
   it("keeps split votes: a number means only that many of the group's deputies", () => {
     const detail = mapInitiativeDetail(initiativeDetailSchema.parse(initiativeDetails[0]!));
     expect(detail.votes[0]!.against).toContainEqual({ partySlug: "ps", count: 1 });

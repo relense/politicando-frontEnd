@@ -15,6 +15,10 @@ test("president page: profile, the laws in this term, the explainer and former P
   await expect(page.getByRole("heading", { name: /Na secretária do Presidente/ })).toBeVisible();
   const desk = page.getByRole("region", { name: /Na secretária do Presidente/ });
   await expect(desk.getByText(/dia \d+ de 20|À espera de decisão/).first()).toBeVisible();
+  // The three choices are what the President may do, not what was done: labelled so.
+  const choices = desk.getByRole("list", { name: "Possíveis decisões" }).first();
+  await expect(choices.getByRole("listitem")).toHaveCount(3);
+  await expect(desk.getByText("Possíveis decisões:").first()).toBeVisible();
   await expect(page.getByRole("heading", { name: "O que faz o Presidente da República" })).toBeVisible();
   await expect(page.getByText("Jorge Vilalobos")).toBeVisible();
 
@@ -65,6 +69,10 @@ test("initiatives: plain titles, topic and status filters, more on demand, and t
   await expect(page.getByText("Título oficial:")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Como votaram os partidos" })).toBeVisible();
   await expect(page.getByRole("link", { name: /Ler o texto oficial/ })).toHaveAttribute("href", /^https:/);
+  await expect(page.getByRole("link", { name: /Ver no site do Parlamento/ })).toHaveAttribute(
+    "href",
+    /^https:\/\/www\.parlamento\.pt\/ActividadeParlamentar\/Paginas\/DetalheIniciativa\.aspx\?BID=\d+$/,
+  );
   await expect(page.getByRole("link", { name: "Discutir no fórum" })).toHaveAttribute("href", /\/forum\/geral\?iniciativa=\d+#nova/);
 });
 

@@ -20,6 +20,10 @@ only `lib/api/` knows their shape. For local work, run either the mock (`npm run
 
 ## Being deployed
 
+- **Official links on each initiative (backend branch `initiative-links`):** `pageUrl` (always set: the initiative's
+  page on parlamento.pt) and `textUrl` read again daily from that page (null until the first syncs fill it, and for
+  a few days on new initiatives). The initiative page shows «Ver no site do Parlamento ↗» and «Ler o texto oficial ↗».
+
 - **Não inscritos and leader checks (backend PR #84):**
   - `GET /parliament` gives seats and groups with `group: "Ninsc"` and `party: null`. The frontend reads them as a grey
     «Não inscritos» bench (`NON_ATTACHED` in `lib/parliament.ts`), and the parties page has a card for them. Before

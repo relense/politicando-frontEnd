@@ -205,6 +205,8 @@ export const initiativeSchema = z.object({
   submittedAt: z.string().nullish(),
   publishedAt: z.string().nullish(),
   textUrl: z.string().nullish(),
+  /** The initiative's page on parlamento.pt, always set by the backend since its initiative-links change; absent before. */
+  pageUrl: z.string().nullish().catch(null),
   authors: z.object({
     parties: list(articlePartySchema),
     deputies: list(z.object({ id: z.number(), name: z.string(), party: z.string().nullable() })),
