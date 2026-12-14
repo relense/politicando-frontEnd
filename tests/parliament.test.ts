@@ -88,7 +88,8 @@ describe("parliament mappers and helpers", () => {
     const page = "https://www.parlamento.pt/ActividadeParlamentar/Paginas/DetalheIniciativa.aspx?BID=315671";
     expect(mapInitiative(initiativeSchema.parse({ ...initiatives[0]!, pageUrl: page })).pageUrl).toBe(page);
     expect(mapInitiative(initiativeSchema.parse({ ...initiatives[0]!, pageUrl: "javascript:alert(1)" })).pageUrl).toBeNull();
-    const { pageUrl: _, ...older } = initiatives[0]!;
+    const older: Record<string, unknown> = { ...initiatives[0]! };
+    delete older.pageUrl;
     expect(mapInitiative(initiativeSchema.parse(older)).pageUrl).toBeNull();
   });
 
