@@ -37,6 +37,15 @@ only `lib/api/` knows their shape. For local work, run either the mock (`npm run
   for covers; deputies, Government and President already skip it for anything but their source hosts). Once the CDN
   addresses are in production, the `/fotos/deputados/[id]` proxy route and its `localPatterns` entry can go.
 
+- **Podcast episode pages, round 2 (backend PR #92, contract in its `docs/podcast-api.md`):** `parties`, `topics`,
+  `chapters` and `spotifyUrl` on every episode; `scriptHtml` and `related` on the detail; `slug` on `GET /podcast/latest`.
+  All read (`lib/api/podcast.ts`); an episode without them shows no chips, chapters, script or «Ler mais». One list:
+  the Spotify-era episodes are the same ones, all with pages.
+  - **Still open:** an email when a new episode is out (owner's choice; no contract yet). Until then the pages say
+    «Segue o podcast na tua app».
+  - Other apps (Apple Podcasts, YouTube Music, Pocket Casts, Amazon Music): fill the show's address in `PODCAST_APPS`
+    (`lib/site.ts`) when it goes live there.
+
 - **Não inscritos and leader checks (backend PR #84):**
   - `GET /parliament` gives seats and groups with `group: "Ninsc"` and `party: null`. The frontend reads them as a grey
     «Não inscritos» bench (`NON_ATTACHED` in `lib/parliament.ts`), and the parties page has a card for them. Before
@@ -67,25 +76,6 @@ only `lib/api/` knows their shape. For local work, run either the mock (`npm run
   map's names don't add up to the seats), `council.source` (`{ name, url, asOf }`, `asOf` the latest rectification), and
   on a parish `juntaPresident` (`{ name, list, label, parties, election }`). The frontend reads them already
   (`lib/api/places.ts`); without them the page keeps the seats only.
-
-## Asked: podcast episode pages, round 2 (14 Dec 2026)
-
-`GET /podcast/episodes` and `/podcast/episodes/:slug` are live and read. The pages follow the owner's designs; these
-fields fill them in. All optional; each is read already (`lib/api/podcast.ts`) and shows nothing until it comes:
-
-- **Chips (list and detail):** `parties: [{ slug, acronym }]`, `topics: [{ slug, label }]`; `[]` when none.
-- **Chapters (detail; also the list):** `chapters: [{ start: 70, title: "Reações à reforma da Educação" }]`, seconds, in
-  order, the first at 0. They mark the player's bar and make «Neste episódio».
-- **The script (detail):** `scriptHtml`, same tags as `descriptionHtml`; null when none («Ler o guião do episódio»).
-- **Related reading (detail):** `related: { kind: "editorial", slug, title, excerpt, readingMinutes } | null` («Ler mais»).
-- **`slug` on `GET /podcast/latest`:** the home play bar's title links to the episode's page.
-- **`spotifyUrl` on each episode:** the exact episode; until then «Spotify» opens the show.
-- **Email when a new episode is out:** the owner wants it (a newsletter list or option, same double opt-in). Until there's
-  a contract, the pages say «Segue o podcast na tua app» instead of «Avisar-me de novos episódios».
-- **Which episodes are listed:** only Studio's, or also the Spotify-era ones since 2026-11-18?
-
-Other apps (Apple Podcasts, YouTube Music, Pocket Casts, Amazon Music): not on them yet. When the show is, fill its
-address in `PODCAST_APPS` (`lib/site.ts`) and the icon appears everywhere.
 
 ## Open, not confirmed
 
