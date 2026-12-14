@@ -90,10 +90,23 @@ export default async function InitiativePage({ params }: Props) {
             {" "}
             ›{" "}
           </span>
-          <span className="font-bold uppercase tracking-widest">
-            {initiative.type}
-            {initiative.number && ` n.º ${initiative.number}`}
-          </span>
+          {initiative.pageUrl ? (
+            <a
+              href={initiative.pageUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-bold uppercase tracking-widest hover:underline"
+            >
+              {initiative.type}
+              {initiative.number && ` n.º ${initiative.number}`}
+              <span className="sr-only"> (no site do Parlamento, abre num novo separador)</span>
+            </a>
+          ) : (
+            <span className="font-bold uppercase tracking-widest">
+              {initiative.type}
+              {initiative.number && ` n.º ${initiative.number}`}
+            </span>
+          )}
         </p>
         <h1 className="text-3xl font-bold leading-tight sm:text-4xl">{headlineOf(initiative)}</h1>
         {hasPlainTitle(initiative) && (
