@@ -276,6 +276,11 @@ const absentSchema = z.union([positionSchema, z.string().transform((party) => ({
 
 export const initiativeDetailSchema = initiativeSchema.extend({
   legislature: z.string().nullish(),
+  /** «O que propõe»: a few plain sentences on what it proposes, from its official text. Null until written; absent before. */
+  summary: z
+    .object({ text: z.string(), source: z.string().nullish().catch(null), generated: z.boolean().nullish().catch(null) })
+    .nullish()
+    .catch(null),
   articles: list(articleSchema),
   votes: list(
     z.object({

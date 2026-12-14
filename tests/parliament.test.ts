@@ -197,6 +197,30 @@ describe("Government and votes", () => {
     expect(detail.coverage.articles).toBe(3);
     expect(detail.votes[0]!.absent).toEqual([{ partySlug: "jpp", count: null }]);
   });
+
+  it("reads «O que propõe», with the document it was written from", () => {
+    const summary = {
+      text: "Propõe alargar a licença.",
+      source: "https://app.parlamento.pt/doc.pdf",
+      generated: true,
+      updatedAt: "2026-12-14",
+    };
+    const detail = mapInitiativeDetail(initiativeDetailSchema.parse({ ...initiativeDetails[0]!, summary }));
+    expect(detail.summary).toEqual({ text: "Propõe alargar a licença.", source: "https://app.parlamento.pt/doc.pdf", generated: true });
+  });
+
+  it("leaves «O que propõe» out when absent, empty or malformed, and drops a source that isn't a web link", () => {
+    const parse = (summary: unknown) => mapInitiativeDetail(initiativeDetailSchema.parse({ ...initiativeDetails[0]!, summary })).summary;
+    expect(parse(undefined)).toBeNull();
+    expect(parse(null)).toBeNull();
+    expect(parse({ text: "   ", source: null, generated: true })).toBeNull();
+    expect(parse({ text: 42 })).toBeNull();
+    expect(parse({ text: "Propõe <b>x</b> e y.", source: "javascript:alert(1)" })).toEqual({
+      text: "Propõe x e y.",
+      source: null,
+      generated: true,
+    });
+  });
 });
 
 function parsedId() {
