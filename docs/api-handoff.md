@@ -20,9 +20,15 @@ only `lib/api/` knows their shape. For local work, run either the mock (`npm run
 
 ## Being deployed
 
-- **Official links on each initiative (backend branch `initiative-links`):** `pageUrl` (always set: the initiative's
+- **Official links on each initiative (backend PR #88):** `pageUrl` (always set: the initiative's
   page on parlamento.pt) and `textUrl` read again daily from that page (null until the first syncs fill it, and for
   a few days on new initiatives). The initiative page shows «Ver no site do Parlamento ↗» and «Ler o texto oficial ↗».
+
+- **Photos on our CDN (backend PR #88, `docs/cdn.md`):** every `photoUrl` and the podcast's `imageUrl` becomes
+  `https://cdn.politicando.pt/img/<hash>.webp` (a WebP of at most 512 px), or the source's address for up to a day.
+  Both work: CDN photos are shown as they are, without the image optimiser (`isCdnImage` in `lib/podcastCovers.ts`
+  for covers; deputies, Government and President already skip it for anything but their source hosts). Once the CDN
+  addresses are in production, the `/fotos/deputados/[id]` proxy route and its `localPatterns` entry can go.
 
 - **Não inscritos and leader checks (backend PR #84):**
   - `GET /parliament` gives seats and groups with `group: "Ninsc"` and `party: null`. The frontend reads them as a grey
