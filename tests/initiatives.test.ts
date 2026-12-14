@@ -4,8 +4,18 @@ import { getInitiatives } from "@/lib/api/client";
 import { mapInitiative } from "@/lib/api/mappers";
 import { getInitiativeTopics, getPresidency, mapPresidency, presidencySchema } from "@/lib/api/presidency";
 import { initiativeSchema } from "@/lib/api/schemas";
-import { hasPlainTitle, headlineOf, presidencyLabel, stageProgress, stageTone, stageDate } from "@/lib/initiatives";
+import {
+  hasPlainTitle,
+  headlineOf,
+  presidencyLabel,
+  stageProgress,
+  stageTone,
+  stageDate,
+  vetoNote,
+  votesAfterVeto,
+} from "@/lib/initiatives";
 import { handlers } from "@/mocks/handlers";
+import type { InitiativePresidency } from "@/lib/types";
 import { initiatives } from "@/mocks/parliamentFixtures";
 import { presidency } from "@/mocks/presidencyFixtures";
 
@@ -89,6 +99,76 @@ describe("plain language", () => {
     expect(presidencyLabel({ ...presidency, status: "vetoed", promulgatedAt: null, vetoKind: "unconstitutionality" })).toBe(
       "Vetada por inconstitucionalidade",
     );
+  });
+});
+
+describe("a veto and then the promulgation, explained", () => {
+  const promulgated: InitiativePresidency = {
+    status: "promulgated",
+    sentAt: "2026-02-01",
+    promulgatedAt: "2026-05-03",
+    vetoedAt: "2026-03-12",
+    promulgationRecorded: true,
+    vetoKind: "political",
+    constitutionalCourt: [],
+    vetoes: [{ date: "2026-03-12", kind: "political", constitutionalCourt: [] }],
+    by: null,
+  };
+
+  it("says when it was vetoed, that Parliament passed it again, and when it was promulgated", () => {
+    expect(vetoNote(promulgated)).toBe("Vetada a 12-03-2026. O Parlamento voltou a aprová-la e foi promulgada a 03-05-2026.");
+  });
+
+  it("names a veto for unconstitutionality, counts several vetoes, and uses the publication date when the promulgation's isn't known", () => {
+    const court = {
+      ...promulgated,
+      vetoKind: "unconstitutionality" as const,
+      vetoes: [{ date: "2026-03-12", kind: "unconstitutionality" as const, constitutionalCourt: [] }],
+    };
+    expect(vetoNote(court)).toBe(
+      "Vetada por inconstitucionalidade a 12-03-2026. O Parlamento voltou a aprová-la e foi promulgada a 03-05-2026.",
+    );
+    const twice = {
+      ...promulgated,
+      vetoedAt: "2026-04-01",
+      vetoes: [
+        { date: "2026-03-12", kind: "political" as const, constitutionalCourt: [] },
+        { date: "2026-04-01", kind: "political" as const, constitutionalCourt: [] },
+      ],
+    };
+    expect(vetoNote(twice)).toBe("Vetada 2 vezes, a última a 01-04-2026. O Parlamento voltou a aprová-la e foi promulgada a 03-05-2026.");
+    expect(vetoNote({ ...promulgated, promulgatedAt: null, promulgationRecorded: false }, "2026-05-10")).toBe(
+      "Vetada a 12-03-2026. O Parlamento voltou a aprová-la, foi promulgada e publicada a 10-05-2026.",
+    );
+  });
+
+  it("is nothing unless it was vetoed and then promulgated", () => {
+    expect(vetoNote({ ...promulgated, vetoedAt: null, vetoes: [] })).toBeNull();
+    expect(vetoNote({ ...promulgated, status: "vetoed", promulgatedAt: null })).toBeNull();
+  });
+
+  it("finds Parliament's votes after the first veto, up to the promulgation, oldest first", () => {
+    const vote = (id: string, date: string | null) => ({
+      id,
+      date,
+      phase: "Votação",
+      result: "Aprovado",
+      unanimous: false,
+      favor: [],
+      against: [],
+      abstention: [],
+      absent: [],
+      named: [],
+    });
+    const votes = [
+      vote("final", "2026-01-20"),
+      vote("again", "2026-04-20"),
+      vote("first-again", "2026-03-30"),
+      vote("later", "2026-06-01"),
+      vote("undated", null),
+    ];
+    expect(votesAfterVeto(votes, promulgated).map((item) => item.id)).toEqual(["first-again", "again"]);
+    expect(votesAfterVeto(votes, { ...promulgated, vetoedAt: null, vetoes: [] })).toEqual([]);
   });
 });
 

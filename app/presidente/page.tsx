@@ -10,7 +10,7 @@ import { RelativeTime } from "@/components/RelativeTime";
 import { ApiError } from "@/lib/api/client";
 import { getPresidency, type Presidency } from "@/lib/api/presidency";
 import { formatDate, formatLongDate, formatNumber } from "@/lib/format";
-import { headlineOf, initiativePath, presidencyLabel, toneColor, type StageTone } from "@/lib/initiatives";
+import { headlineOf, initiativePath, presidencyLabel, toneColor, vetoNote, type StageTone } from "@/lib/initiatives";
 import { partyColor } from "@/lib/parliament";
 import type { GlossaryKey } from "@/lib/glossary";
 import { SITE_URL } from "@/lib/site";
@@ -58,9 +58,11 @@ function jsonLd({ president }: Presidency) {
   return JSON.stringify(data).replace(/</g, "\\u003c");
 }
 
-const POWERS: { title: string; text: string; icon: string; tone: StageTone }[] = [
+/** `anchor`: where a link from elsewhere lands (an initiative's «O que faz o Presidente com as leis»), highlighted. */
+const POWERS: { title: string; text: string; icon: string; tone: StageTone; anchor?: string }[] = [
   {
     title: "Promulga ou veta as leis",
+    anchor: "promulga-ou-veta",
     icon: "M5 10.5l3.5 3.5L15 6.5",
     tone: "law",
     text: "As leis aprovadas no Parlamento só entram em vigor depois de o Presidente as promulgar. Se discordar, pode vetá-las: voltam ao Parlamento, que as pode confirmar por maioria absoluta dos deputados (em alguns casos, dois terços). Nesse caso, o Presidente é obrigado a promulgar.",
@@ -232,7 +234,11 @@ export default async function PresidentPage() {
         </p>
         <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {POWERS.map((power) => (
-            <li key={power.title} className="rounded-2xl border border-line p-5">
+            <li
+              key={power.title}
+              id={power.anchor}
+              className="scroll-mt-24 rounded-2xl border border-line p-5 target:border-ink target:ring-2 target:ring-ink"
+            >
               <span aria-hidden="true" className="mb-4 flex size-9 items-center justify-center rounded-lg" style={tinted(power.tone, 18)}>
                 <svg
                   viewBox="0 0 20 20"
@@ -667,6 +673,8 @@ function DecisionItem({ initiative }: { initiative: Initiative }) {
   // When the promulgation isn't in the Parliament's record, the date shown is the publication's.
   const when =
     presidency?.status === "vetoed" ? presidency.vetoedAt : (presidency?.promulgatedAt ?? initiative.publishedAt ?? initiative.phaseDate);
+  // Vetoed and then promulgated: what happened in between, in two sentences (the initiative's page has the rest).
+  const note = presidency ? vetoNote(presidency, initiative.publishedAt) : null;
   return (
     <article>
       <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-xs text-muted">
@@ -686,6 +694,7 @@ function DecisionItem({ initiative }: { initiative: Initiative }) {
           {headlineOf(initiative)}
         </Link>
       </h4>
+      {note && <p className="mt-1 text-sm text-muted">{note}</p>}
       <Authors initiative={initiative} className="mt-2" />
     </article>
   );
