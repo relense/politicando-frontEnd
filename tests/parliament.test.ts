@@ -84,13 +84,14 @@ describe("parliament mappers and helpers", () => {
     expect(unsafe.textUrl).toBeNull();
   });
 
-  it("reads the initiative's page on parlamento.pt (backend: pageUrl), safely; an older API without it has none", () => {
+  it("reads the initiative's page on parlamento.pt (backend: pageUrl); without it, or unsafe, the same address from its id", () => {
     const page = "https://www.parlamento.pt/ActividadeParlamentar/Paginas/DetalheIniciativa.aspx?BID=315671";
     expect(mapInitiative(initiativeSchema.parse({ ...initiatives[0]!, pageUrl: page })).pageUrl).toBe(page);
-    expect(mapInitiative(initiativeSchema.parse({ ...initiatives[0]!, pageUrl: "javascript:alert(1)" })).pageUrl).toBeNull();
+    const own = `https://www.parlamento.pt/ActividadeParlamentar/Paginas/DetalheIniciativa.aspx?BID=${initiatives[0]!.id}`;
+    expect(mapInitiative(initiativeSchema.parse({ ...initiatives[0]!, pageUrl: "javascript:alert(1)" })).pageUrl).toBe(own);
     const older: Record<string, unknown> = { ...initiatives[0]! };
     delete older.pageUrl;
-    expect(mapInitiative(initiativeSchema.parse(older)).pageUrl).toBeNull();
+    expect(mapInitiative(initiativeSchema.parse(older)).pageUrl).toBe(own);
   });
 
   it("keeps split votes: a number means only that many of the group's deputies", () => {

@@ -272,7 +272,11 @@ export function mapInitiative(initiative: ApiInitiative): Initiative {
     submittedAt: initiative.submittedAt ?? null,
     publishedAt: initiative.publishedAt ?? null,
     textUrl: secureUrl(initiative.textUrl),
-    pageUrl: secureUrl(initiative.pageUrl),
+    // The backend's contract: always this address, from the parliament's id (docs/parliament-api.md). Built here too
+    // for an API that doesn't send it yet.
+    pageUrl:
+      secureUrl(initiative.pageUrl) ??
+      `https://www.parlamento.pt/ActividadeParlamentar/Paginas/DetalheIniciativa.aspx?BID=${initiative.id}`,
     authors: {
       parties: initiative.authors.parties,
       deputies: initiative.authors.deputies.map(({ party, ...author }) => ({ ...author, partySlug: party })),

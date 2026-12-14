@@ -85,11 +85,21 @@ export function InitiativeItem({
           <span aria-hidden="true" className="size-2 rounded-full" style={{ backgroundColor: color }} />
           {plain?.status.label ?? STATUS_LABELS[initiative.status]}
         </span>
-        <span>
-          {plain?.type.label ?? initiative.type}
-          {parties.length > 0 && ` · ${parties.join(", ")}`}
-          {initiative.number && ` · n.º ${initiative.number}`}
-        </span>
+        {/* What it is and its number, linked to the official page on parlamento.pt: the source, one click away. */}
+        {initiative.pageUrl ? (
+          <a href={initiative.pageUrl} target="_blank" rel="noopener noreferrer" className="hover:text-ink hover:underline">
+            {plain?.type.label ?? initiative.type}
+            {parties.length > 0 && ` · ${parties.join(", ")}`}
+            {initiative.number && ` · n.º ${initiative.number}`}
+            <span className="sr-only"> (no site do Parlamento, abre num novo separador)</span>
+          </a>
+        ) : (
+          <span>
+            {plain?.type.label ?? initiative.type}
+            {parties.length > 0 && ` · ${parties.join(", ")}`}
+            {initiative.number && ` · n.º ${initiative.number}`}
+          </span>
+        )}
         {plain && !plain.type.makesLaw && (
           <span className="rounded border border-line px-1.5 py-px text-[11px]" title={plain.type.explainer}>
             não muda nenhuma lei
