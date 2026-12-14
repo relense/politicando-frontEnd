@@ -248,7 +248,13 @@ export type Vote = {
   named: { name: string; group: string; position: string }[];
 };
 
-export type InitiativeDetail = Initiative & { legislature: string | null; votes: Vote[]; articles: Article[] };
+export type InitiativeDetail = Initiative & {
+  legislature: string | null;
+  /** «O que propõe»: what it proposes, in a few plain sentences, and the document it was written from. */
+  summary: { text: string; source: string | null; generated: boolean } | null;
+  votes: Vote[];
+  articles: Article[];
+};
 
 /**
  * How a deputy's position in a vote is known. The Parliament records votes by group, so most come from the

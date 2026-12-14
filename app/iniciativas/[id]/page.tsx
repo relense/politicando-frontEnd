@@ -58,7 +58,7 @@ export default async function InitiativePage({ params }: Props) {
   if (!initiative) notFound();
   const acronyms = new Map(parties.map((party) => [party.slug, party.acronym]));
   const acronym = (slug: string) => acronyms.get(slug) ?? slug.toUpperCase();
-  const { plain, presidency, authors } = initiative;
+  const { plain, presidency, authors, summary } = initiative;
   const afterVeto = new Set(presidency ? votesAfterVeto(initiative.votes, presidency).map((vote) => vote.id) : []);
   const stage = stageDate(initiative.phaseDate);
 
@@ -116,6 +116,33 @@ export default async function InitiativePage({ params }: Props) {
             <span className="font-mono text-xs uppercase tracking-wider">Título oficial: </span>
             {initiative.title}
           </p>
+        )}
+
+        {summary && (
+          <section aria-labelledby="o-que-propoe" className="mt-8">
+            <h2 id="o-que-propoe" className="font-mono text-xs font-bold uppercase tracking-widest text-muted">
+              O que propõe
+            </h2>
+            <p className="mt-2 text-lg leading-relaxed">{summary.text}</p>
+            <p className="mt-2 font-mono text-[11px] text-muted">
+              {summary.generated ? "Resumo escrito por IA a partir do " : "Fonte: "}
+              {summary.source ? (
+                <a href={summary.source} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-ink">
+                  texto oficial ↗<span className="sr-only"> (abre num novo separador)</span>
+                </a>
+              ) : (
+                "texto oficial"
+              )}
+              {summary.generated && (
+                <>
+                  . Não foi revisto por uma pessoa.{" "}
+                  <Link href="/sobre#inteligencia-artificial" className="underline underline-offset-2 hover:text-ink">
+                    Como usamos IA
+                  </Link>
+                </>
+              )}
+            </p>
+          </section>
         )}
 
         <section aria-labelledby="fase" className="mt-8 rounded-2xl border border-line p-5">

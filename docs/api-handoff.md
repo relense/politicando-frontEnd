@@ -24,6 +24,13 @@ only `lib/api/` knows their shape. For local work, run either the mock (`npm run
   page on parlamento.pt) and `textUrl` read again daily from that page (null until the first syncs fill it, and for
   a few days on new initiatives). The initiative page shows «Ver no site do Parlamento ↗» and «Ler o texto oficial ↗».
 
+- **«O que propõe» and post dates (backend `initiative-summaries`, contract in `docs/parliament-api.md`):**
+  - `summary` on `GET /initiatives/:id` (`{ text, source, generated, updatedAt } | null`): written by AI from the first
+    pages of `textUrl`, up to 150 a day, newest first. The page shows «O que propõe» under the title, with «Resumo
+    escrito por IA a partir do texto oficial ↗»; nothing when null.
+  - `positionDates` on `GET /deputies/:id`: the deputy page's «Cargo» shows «desde …» linked to its source; an entry
+    with `since`/`source` null shows the post alone.
+
 - **Não inscritos and leader checks (backend PR #84):**
   - `GET /parliament` gives seats and groups with `group: "Ninsc"` and `party: null`. The frontend reads them as a grey
     «Não inscritos» bench (`NON_ATTACHED` in `lib/parliament.ts`), and the parties page has a card for them. Before
@@ -63,58 +70,6 @@ These were asked before and may already be done; check with the backend before b
   it at import.
 - **Hiding comments in admin,** without SQL.
 - **A dedicated sitemap list,** instead of walking pages of articles.
-
-## Asked: what each initiative proposes (12 Dec 2026)
-
-The owner wants an initiative's page to say, in a few plain sentences, what it proposes: what changes, and for whom.
-Right now, readers see only the title ("Alargamento da Licença Parental Inicial") and what kind of initiative it is.
-`plain.title` only trims the title's legal wording, so it can't say this. The frontend has no source for it, so
-nothing shows until the API sends it.
-
-On `GET /initiatives/:id` (the detail only, not the list), next to `plain`:
-
-```json
-"summary": {
-  "text": "(illustrative) Propõe alargar a licença parental inicial e permitir que os dias a mais sejam partilhados entre os dois pais.",
-  "source": "https://app.parlamento.pt/webutils/docs/doc.pdf?path=...",
-  "generated": true,
-  "updatedAt": "2026-12-12"
-}
-```
-
-- `text`: 2–3 short sentences in European Portuguese, written from the initiative's own official text (`textUrl`, or
-  its «exposição de motivos»). It says what the initiative changes, not whether it is good. Neutral wording only. No
-  figures or names that aren't in the text.
-- `source`: the document the summary was written from (normally `textUrl`). The page links "Ler o texto oficial".
-- `generated`: true when written by AI, so the page can say so discreetly, as it does for the blog.
-- `summary: null` when there's no text to read (not yet published, or unreadable). The page then shows nothing
-  extra.
-- Laws already published in the Diário da República come with their official «Sumário». When there is one, it can go
-  in `text` with `generated: false`.
-
-## Asked: when each deputy's post began (11 Dec 2026)
-
-The deputy page's «Cargo» says since when the post is held, linked to the source that gives the day, and for how long:
-"Porta-voz do LIVRE desde julho de 2026 (4 meses)". The frontend reads it already (`positionDates` in
-`lib/api/schemas.ts`, `components/PostSince.tsx`); until the API sends it, nothing shows.
-
-On `GET /deputies/:id`, next to `positions`, one entry per current post:
-
-```json
-"positionDates": [
-  { "title": "Porta-voz do LIVRE", "since": "2026-07-12", "source": "https://www.dnoticias.pt/2026/7/12/498735-…" },
-  { "title": "Líder do grupo parlamentar", "since": "2025-06-03", "source": "https://app.parlamento.pt/…/OrgaoComposicaoXVII_json.txt" },
-  { "title": "Vice-Presidente da Comissão de Ambiente e Energia", "since": null, "source": null }
-]
-```
-
-- `title`: exactly as in `positions`, so the page can match them.
-- The party post (Porta-voz, Presidente, Secretário-Geral…): the curated leaders list's `since` as `since` and its
-  `sinceSource` as `source` (`src/parties/leaders.ts`), co-leaders included.
-- Group, Mesa and committee posts: `carDtInicio` of the open `depCargo` entry in the "Composição dos Órgãos" file, with
-  that file (or the deputy's Parliament page) as `source`.
-- `since: null` (and no `source`) when no source gives the day, as for Isabel Mendes Lopes today: the page then shows
-  the post alone. A date is never sent without its source.
 
 ## Search, one request per section (10 Dec 2026)
 
