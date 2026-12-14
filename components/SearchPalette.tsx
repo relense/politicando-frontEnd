@@ -1,6 +1,6 @@
 "use client";
 
-import { useQueries } from "@tanstack/react-query";
+import { isServer, useQueries } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState, type Ref } from "react";
 import { addRecent, browserStorage, clearRecent, readRecent, removeRecent } from "@/lib/recentSearches";
@@ -51,7 +51,9 @@ export function SearchPalette({ ref }: { ref: Ref<HTMLDialogElement> }) {
       queryFn: () => askSection(q!, section.key),
       enabled: q !== null,
       staleTime: 5 * 60_000,
-      gcTime: 10 * 60_000,
+      // Only in the browser: on the server this timer would keep every page's render alive for 10 minutes, which ran the
+      // server out of memory under crawlers (tests/serverMemory.test.ts). Infinity schedules no timer there.
+      gcTime: isServer ? Infinity : 10 * 60_000,
       retry: false,
     })),
   });

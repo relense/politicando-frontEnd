@@ -26,6 +26,10 @@ only `lib/api/` knows their shape. For local work, run either the mock (`npm run
     this, a seat with `party: null` would have failed the whole page.
   - `leader.verifiedAt` / `verifiedHow` / `verifiedSource` show as «Verificado a …» under the leader.
   - `leader.disputed` shows its note with a source link, and the leader stays shown.
+- **How each party voted, on the initiatives list (backend PR #86):** `lastVote` on `GET /initiatives` carries
+  `favor` / `against` / `abstention` (and `absent`), each entry with `deputies`. Each card's «Como votaram os partidos»
+  box (`components/LastVoteBox.tsx`) reads the lists as they come; with an older API it loads `GET /initiatives/:id`
+  as the card comes into view. `deputies` isn't drawn (the box shows chips, not a bar).
 - **A photo per outlet:** `imageUrl` on each `sources[]` item of `/stories`, `/stories/:id` and `/today` (null when
   that article has none). The frontend already reads it (`storyPhoto` in `lib/api/stories.ts`): a card then shows its
   headline outlet's own photo, and borrows another outlet's, credited, only when it has none.
@@ -107,32 +111,6 @@ On `GET /deputies/:id`, next to `positions`, one entry per current post:
   that file (or the deputy's Parliament page) as `source`.
 - `since: null` (and no `source`) when no source gives the day, as for Isabel Mendes Lopes today: the page then shows
   the post alone. A date is never sent without its source.
-
-## Asked: how each party voted, on the initiatives list (11 Dec 2026)
-
-The `/iniciativas` cards will show the last vote as one bar split into a favor, contra and abstenção segment, sized by
-deputies, with the acronyms under it: "A favor: PAN L BE PCP JPP · Contra: PSD CH CDS · Abst.: PS IL". Today only
-`GET /initiatives/:id` says who voted how, and `count: null` (the whole group) doesn't say how many deputies that is.
-
-On `GET /initiatives`, inside `lastVote` (still `null` when never voted), the same lists as `votes` on
-`GET /initiatives/:id`, each entry with `deputies`, how many deputies it stands for:
-
-```jsonc
-"lastVote": {
-  "date": "2026-12-04", "phase": "Votação na generalidade", "result": "Rejeitado", "unanimous": false,
-  "favor":      [{ "party": "pan", "count": null, "deputies": 1 }, { "party": "livre", "count": null, "deputies": 6 }],
-  "against":    [{ "party": "psd", "count": null, "deputies": 89 }, { "party": "chega", "count": null, "deputies": 60 }],
-  "abstention": [{ "party": "ps", "count": null, "deputies": 57 }, { "party": "ps", "count": 1, "deputies": 1 }],
-  "absent": []
-}
-```
-
-- `party` and `count` as on `GET /initiatives/:id` (our slug, or the parliament's acronym for groups we don't list).
-- `deputies`: `count` when the record gives one; for a whole group (`count: null`), the group's seats on the vote's
-  day, less those of its deputies listed elsewhere in the same vote. `null` when that isn't known: the bar is then left
-  out and only the acronyms show.
-- The same `deputies` on `GET /initiatives/:id` `votes` would let the detail page use the same bar (not needed now).
-- Order within each list: most deputies first.
 
 ## Search, one request per section (10 Dec 2026)
 
