@@ -117,7 +117,7 @@ test("no section's own filter looks like the site's search", async ({ page }) =>
 test("3 results a section; «Mostrar mais» shows more there, and the section's title opens its full list", async ({ page }) => {
   await page.goto("/orcamento");
   await openFromHeader(page);
-  await box(page).fill("lei");
+  await box(page).fill("saúde");
   const section = palette(page).getByRole("group", { name: "Iniciativas no Parlamento" });
   const more = section.getByRole("option", { name: "Mostrar mais" });
   await expect(more).toBeVisible();
@@ -133,7 +133,8 @@ test("3 results a section; «Mostrar mais» shows more there, and the section's 
   await expect.poll(async () => section.getByRole("option").count()).toBeGreaterThan(5);
   // Still not it: the whole list for these words, from the section's last line or its title.
   await expect(section.getByRole("option", { name: "Ver todos em Iniciativas no Parlamento" })).toBeVisible();
-  await section.getByRole("link", { name: "Iniciativas no Parlamento" }).click();
-  await expect(page).toHaveURL(/\/iniciativas\?q=lei$/);
+  // The title, for the mouse (a list box holds only options: the keyboard has the line above).
+  await section.locator("a", { hasText: "Iniciativas no Parlamento" }).click();
+  await expect(page).toHaveURL(/\/iniciativas\?q=sa(%C3%BA|ú)de$/);
   await expect(palette(page)).toBeHidden();
 });

@@ -284,17 +284,23 @@ export function SearchPalette({ ref }: { ref: Ref<HTMLDialogElement> }) {
                 <div key={group.key} role="group" aria-labelledby={headingId} className="mb-2">
                   <div id={headingId} className="px-2 pb-1 pt-2 font-mono text-xs font-bold uppercase tracking-widest text-muted">
                     {list ? (
-                      <a
-                        href={list}
-                        onClick={(event) => {
-                          event.preventDefault();
-                          go(list);
-                        }}
-                        className="rounded hover:text-ink hover:underline"
-                      >
-                        {group.label}
-                        <span aria-hidden="true"> →</span>
-                      </a>
+                      <>
+                        {/* A list box holds only options: the title is a shortcut for the mouse, and the keyboard has
+                            the same place in the section's last line («Mostrar mais», then «Ver todos em …»). */}
+                        <span className="sr-only">{group.label}</span>
+                        <a
+                          href={list}
+                          aria-hidden="true"
+                          tabIndex={-1}
+                          onClick={(event) => {
+                            event.preventDefault();
+                            go(list);
+                          }}
+                          className="rounded hover:text-ink hover:underline"
+                        >
+                          {group.label} →
+                        </a>
+                      </>
                     ) : (
                       group.label
                     )}
