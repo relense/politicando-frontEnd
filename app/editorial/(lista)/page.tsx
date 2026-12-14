@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { SidebarFooter } from "@/components/FollowUs";
 import Link from "next/link";
 import { EpisodeList, PodcastBox } from "@/components/PodcastBox";
-import { getEarlierEpisodes, getLatestEpisode } from "@/lib/api/podcast";
+import { getEarlierEpisodes, getEpisodePage, getLatestEpisode } from "@/lib/api/podcast";
+import { EpisodeArchive } from "@/components/EpisodeArchive";
 import { getPodcast } from "@/lib/podcast";
 import { Fragment } from "react";
 import { SearchToggle } from "@/components/SearchToggle";
@@ -161,7 +162,10 @@ export default async function EditorialIndexPage({ searchParams }: Props) {
   const showOnly = (kind: EditorialKind) => kind === "podcast" && Boolean(podcast) && counts.podcast === 0;
   const podcastOnTop = view.kind === "podcast" && showOnly("podcast");
   // On the Podcasts filter only: the episodes before the newest, under the box that plays it.
-  const earlier = podcast && view.kind === "podcast" ? await getEarlierEpisodes() : [];
+  // Every episode of our feed, one page at a time, each with its own page; Spotify's latest ones while the API has none.
+  const archive = view.kind === "podcast" ? await getEpisodePage(view.page) : null;
+  const hasArchive = Boolean(archive && archive.items.length > 0);
+  const earlier = podcast && view.kind === "podcast" && !hasArchive ? await getEarlierEpisodes() : [];
   const count = publicationCount(shown.length, { showInstead: podcastOnTop });
   const partyOf = (tag: string) => parties.find((party) => party.slug === tag || party.acronym.toLowerCase() === tag) ?? null;
   const now = requestTime();
@@ -367,8 +371,12 @@ export default async function EditorialIndexPage({ searchParams }: Props) {
 
           {podcastOnTop && podcast ? (
             <>
-              <PodcastBox podcast={podcast} episode={episode} headingId="podcast-blog" wide />
-              <EpisodeList podcast={podcast} episodes={earlier} className="mt-8" />
+              {view.page === 1 && <PodcastBox podcast={podcast} episode={episode} headingId="podcast-blog" wide />}
+              {archive && hasArchive ? (
+                <EpisodeArchive archive={archive} pageHref={(page) => pathOf(view, { page })} className={view.page === 1 ? "mt-8" : ""} />
+              ) : (
+                <EpisodeList podcast={podcast} episodes={earlier} className="mt-8" />
+              )}
             </>
           ) : onPage.length === 0 ? (
             <p className="rounded-2xl border border-dashed border-line p-8 text-center text-muted">
@@ -530,8 +538,14 @@ export default async function EditorialIndexPage({ searchParams }: Props) {
       {/* The podcast, at the end of the blog: the newest episode, ready to play here or in Spotify. */}
       {podcast && !podcastOnTop && (
         <>
-          <PodcastBox podcast={podcast} episode={episode} headingId="podcast-blog" className="mt-12" wide />
-          <EpisodeList podcast={podcast} episodes={earlier} className="mt-8" />
+          {view.page === 1 || !hasArchive ? (
+            <PodcastBox podcast={podcast} episode={episode} headingId="podcast-blog" className="mt-12" wide />
+          ) : null}
+          {archive && hasArchive ? (
+            <EpisodeArchive archive={archive} pageHref={(page) => pathOf(view, { page })} className="mt-8" />
+          ) : (
+            <EpisodeList podcast={podcast} episodes={earlier} className="mt-8" />
+          )}
         </>
       )}
     </div>

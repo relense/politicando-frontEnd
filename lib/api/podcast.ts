@@ -1,8 +1,11 @@
 import { z } from "zod";
 import { ApiError, hourly, request } from "@/lib/api/client";
 import { safeHttpUrl } from "@/lib/api/mappers";
-import { podcastFromUrl } from "@/lib/podcast";
+import { episodePath, podcastFromUrl } from "@/lib/podcast";
 import { PODCAST_SHOW_URL } from "@/lib/site";
+import { isAllowedCover } from "@/lib/podcastCovers";
+import { parseShowNotes, type ShowNode } from "@/lib/showNotes";
+import { decodeEntities } from "#decode-entities";
 
 /** The newest episode, for the player-style bar: shown without loading anything from Spotify in the reader's browser. */
 export type PodcastEpisode = {
@@ -15,6 +18,8 @@ export type PodcastEpisode = {
   url: string | null;
   /** This episode's own player; null plays the show, which starts on its newest episode. */
   embedUrl: string | null;
+  /** Its page on the site (/podcast/[slug]), once the API sends the slug with the newest episode; else null. */
+  pagePath: string | null;
 };
 
 // GET /podcast/latest (backend docs/podcast-api.md): read hourly from Spotify's show page. 404 until the first read.
@@ -25,6 +30,8 @@ const latestSchema = z.object({
   durationSeconds: z.number().positive().nullable().optional(),
   imageUrl: z.string().nullable().optional(),
   spotifyUrl: z.string().nullable().optional(),
+  /** Its page on the site, when the API sends it (asked of the backend); tolerated when absent or malformed. */
+  slug: z.string().nullish().catch(null),
 });
 
 // Spotify's public oEmbed for the show: the newest episode's title and cover, while the API has none.
@@ -43,6 +50,7 @@ export async function getLatestEpisode(): Promise<PodcastEpisode | null> {
       imageUrl: safeHttpUrl(latest.imageUrl),
       url: episode?.url ?? null,
       embedUrl: episode?.embedUrl ?? null,
+      pagePath: latest.slug && isEpisodeSlug(latest.slug) ? episodePath(latest.slug) : null,
     };
   } catch (error) {
     // None read yet or not deployed (404), or failing: Spotify's own summary of the show instead.
@@ -63,6 +71,7 @@ export async function getLatestEpisode(): Promise<PodcastEpisode | null> {
       imageUrl: safeHttpUrl(parsed.data.thumbnail_url),
       url: null,
       embedUrl: null,
+      pagePath: null,
     };
   } catch {
     return null;
@@ -116,7 +125,140 @@ async function listEpisodes(limit: number, skip: number, q?: string): Promise<Po
         imageUrl: safeHttpUrl(parsed.data.imageUrl),
         url: link.url,
         embedUrl: link.embedUrl,
+        pagePath: null,
       },
     ];
   });
+}
+
+/**
+ * An episode of our own feed (GET /podcast/episodes, backend docs/podcast-api.md), with a page of its own on the site
+ * (/podcast/[slug]). Its slug never changes once it's out.
+ */
+export type PodcastFeedEpisode = {
+  slug: string;
+  /** The episode page's full address, as the feed links to it; null when the API's isn't a web address. */
+  url: string | null;
+  title: string;
+  /** Plain text, up to ~300 characters. */
+  summary: string;
+  publishedAt: string | null;
+  durationSeconds: number | null;
+  episodeNumber: number | null;
+  /** Our CDN's copy, or Spotify's for a day; null from anywhere else. */
+  imageUrl: string | null;
+  audioUrl: string | null;
+  audioBytes: number | null;
+  /** This episode on Spotify, once the API sends it; never the show. */
+  spotifyUrl: string | null;
+  /** How it was made: script by AI, synthetic voice, reviewed by a person. AI and synthetic unless the API says not. */
+  ai: { script: boolean; syntheticVoice: boolean; reviewed: boolean };
+};
+
+export type PodcastEpisodeDetail = PodcastFeedEpisode & {
+  /** The show notes, cleaned (lib/showNotes.ts). */
+  notes: ShowNode[];
+  /** The one before (older) and after (newer), for the navigation. */
+  previous: { slug: string; title: string } | null;
+  next: { slug: string; title: string } | null;
+};
+
+export type PodcastEpisodePage = { items: PodcastFeedEpisode[]; total: number; page: number; pages: number };
+
+/** Dates and words, as in 2026-12-14-bruno-nunes-sai-do-chega: nothing that could leave the /podcast/ path. */
+const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+export const isEpisodeSlug = (value: string) => value.length <= 200 && SLUG.test(value);
+
+const feedEpisodeSchema = z.object({
+  slug: z.string().refine(isEpisodeSlug),
+  url: z.string().nullish().catch(null),
+  title: z.string().trim().min(1),
+  summary: z.string().nullish().catch(null),
+  publishedAt: z.string().nullish().catch(null),
+  durationSeconds: z.number().positive().nullish().catch(null),
+  episodeNumber: z.number().int().positive().nullish().catch(null),
+  imageUrl: z.string().nullish().catch(null),
+  audioUrl: z.string().nullish().catch(null),
+  audioBytes: z.number().positive().nullish().catch(null),
+  spotifyUrl: z.string().nullish().catch(null),
+  aiGenerated: z.boolean().nullish().catch(null),
+  syntheticVoice: z.boolean().nullish().catch(null),
+  humanReviewed: z.boolean().nullish().catch(null),
+});
+
+const neighbourSchema = z
+  .object({ slug: z.string().refine(isEpisodeSlug), title: z.string().trim().min(1) })
+  .nullish()
+  .catch(null)
+  .transform((value) => value ?? null);
+
+const detailSchema = z.object({ descriptionHtml: z.string().nullish().catch(null), previous: neighbourSchema, next: neighbourSchema });
+
+const pageSchema = z.object({
+  items: z.array(z.unknown()).catch([]),
+  total: z.number().int().nonnegative().catch(0),
+  page: z.number().int().positive().catch(1),
+  limit: z.number().int().positive().catch(20),
+});
+
+const plain = (value: string) =>
+  decodeEntities(value)
+    .replace(/<[^>]*>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+/** One episode; null when it has no safe slug or no title. */
+export function mapEpisode(value: unknown): PodcastFeedEpisode | null {
+  const parsed = feedEpisodeSchema.safeParse(value);
+  if (!parsed.success) return null;
+  const episode = parsed.data;
+  const spotify = podcastFromUrl(episode.spotifyUrl);
+  return {
+    slug: episode.slug,
+    url: safeHttpUrl(episode.url),
+    title: episode.title,
+    summary: plain(episode.summary ?? ""),
+    publishedAt: episode.publishedAt ?? null,
+    durationSeconds: episode.durationSeconds ?? null,
+    episodeNumber: episode.episodeNumber ?? null,
+    imageUrl: isAllowedCover(episode.imageUrl ?? null) ? episode.imageUrl! : null,
+    audioUrl: episode.audioUrl?.startsWith("https://") ? safeHttpUrl(episode.audioUrl) : null,
+    audioBytes: episode.audioBytes ?? null,
+    spotifyUrl: spotify?.kind === "episode" ? spotify.url : null,
+    ai: { script: episode.aiGenerated ?? true, syntheticVoice: episode.syntheticVoice ?? true, reviewed: episode.humanReviewed ?? false },
+  };
+}
+
+export const EPISODES_PER_PAGE = 20;
+
+/** A page of episodes, newest first; null when the API doesn't have the list yet or fails (the blog then shows Spotify's). */
+export async function getEpisodePage(page: number): Promise<PodcastEpisodePage | null> {
+  try {
+    const answer = await request(`/podcast/episodes?page=${page}&limit=${EPISODES_PER_PAGE}`, pageSchema, { next: { revalidate: 300 } });
+    const items = answer.items.flatMap((item) => mapEpisode(item) ?? []);
+    return { items, total: answer.total, page: answer.page, pages: Math.max(1, Math.ceil(answer.total / answer.limit)) };
+  } catch (error) {
+    if (error instanceof ApiError) return null;
+    throw error;
+  }
+}
+
+/** One episode with its show notes; null when there is none (404) or the slug can't be one. Throws when the API fails. */
+export async function getEpisode(slug: string): Promise<PodcastEpisodeDetail | null> {
+  if (!isEpisodeSlug(slug)) return null;
+  try {
+    const raw = await request(`/podcast/episodes/${slug}`, z.unknown(), { next: { revalidate: 300 } });
+    const episode = mapEpisode(raw);
+    const detail = detailSchema.safeParse(raw);
+    if (!episode || !detail.success) return null;
+    return {
+      ...episode,
+      notes: parseShowNotes(detail.data.descriptionHtml ?? ""),
+      previous: detail.data.previous,
+      next: detail.data.next,
+    };
+  } catch (error) {
+    if (error instanceof ApiError && (error.status === 404 || error.status === 400)) return null;
+    throw error;
+  }
 }
