@@ -1,5 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { focusEventOf, mapUrl, nextEventOf, placeLabel, summaryParts, toIcs, type AgendaItem } from "@/lib/agenda";
+import {
+  daysOfEvents,
+  focusEventOf,
+  isLive,
+  mapUrl,
+  monthGrid,
+  nextBroadcasts,
+  nextEventOf,
+  placeLabel,
+  summaryParts,
+  toIcs,
+  type AgendaItem,
+} from "@/lib/agenda";
 import { setupServer } from "msw/node";
 import { afterAll, beforeAll } from "vitest";
 import { getAgenda, getNextEvent, mapAgendaItem } from "@/lib/api/agenda";
@@ -172,5 +184,63 @@ describe("focusEventOf: where /agenda opens", () => {
       at("late", "2026-12-11T21:00:00+00:00"),
     ];
     expect(focusEventOf(items, evening)).toBe("hearing");
+  });
+});
+
+describe("the side calendar", () => {
+  it("lays a month out in weeks from Monday, blank before the 1st and after the last day", () => {
+    // December 2026 starts on a Tuesday and ends on a Thursday.
+    const weeks = monthGrid("2026-12");
+    expect(weeks[0]).toEqual([null, "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05", "2026-12-06"]);
+    expect(weeks.at(-1)).toEqual(["2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31", null, null, null]);
+    expect(weeks.every((week) => week.length === 7)).toBe(true);
+    // February 2027 starts on a Monday: no blank first.
+    expect(monthGrid("2027-02")[0]![0]).toBe("2027-02-01");
+  });
+
+  it("puts each event on its Lisbon day, an event over several days on each of them, cancelled ones too", () => {
+    const items: AgendaItem[] = [
+      { ...base, id: "late", start: "2026-12-15T23:30:00Z", end: null },
+      { ...base, id: "congress", start: "2026-12-19", end: "2026-12-21", allDay: true },
+      { ...base, id: "off", start: "2026-12-16T10:00:00Z", status: "cancelled" },
+    ];
+    const days = daysOfEvents(items);
+    expect(days.get("2026-12-15")?.map((item) => item.id)).toEqual(["late"]);
+    expect(days.get("2026-12-16")?.map((item) => item.id)).toEqual(["off"]);
+    expect(["2026-12-19", "2026-12-20", "2026-12-21"].map((day) => days.get(day)?.[0]?.id)).toEqual(["congress", "congress", "congress"]);
+    expect(days.has("2026-12-22")).toBe(false);
+  });
+});
+
+describe("«Como assistir»: the Parliament's next sessions on Canal Parlamento", () => {
+  const plenary = (id: string, start: string, end: string | null, extra: Partial<AgendaItem> = {}): AgendaItem => ({
+    ...base,
+    id,
+    start,
+    end,
+    ...extra,
+  });
+  const now = Date.parse("2026-12-16T15:30:00Z");
+
+  it("is live only between a known start and end: without an end it never says so", () => {
+    expect(isLive(plenary("a", "2026-12-16T15:00:00Z", "2026-12-16T18:00:00Z"), now)).toBe(true);
+    expect(isLive(plenary("b", "2026-12-16T15:00:00Z", null), now)).toBe(false);
+    expect(isLive(plenary("c", "2026-12-16T16:00:00Z", "2026-12-16T18:00:00Z"), now)).toBe(false);
+    expect(isLive(plenary("d", "2026-12-16T15:00:00Z", "2026-12-16T18:00:00Z", { status: "cancelled" }), now)).toBe(false);
+    expect(isLive(plenary("e", "2026-12-16", "2026-12-16", { allDay: true }), now)).toBe(false);
+  });
+
+  it("lists the Parliament's sessions running now or still to start, soonest first, leaving out the rest", () => {
+    const items = [
+      plenary("over", "2026-12-16T09:00:00Z", "2026-12-16T12:00:00Z"),
+      plenary("started-no-end", "2026-12-16T15:00:00Z", null),
+      plenary("live", "2026-12-16T15:00:00Z", "2026-12-16T18:00:00Z"),
+      plenary("tomorrow", "2026-12-17T15:00:00Z", null),
+      plenary("cancelled", "2026-12-17T10:00:00Z", null, { status: "cancelled" }),
+      plenary("committee", "2026-12-17T09:00:00Z", null, { kind: "committee" }),
+      plenary("friday", "2026-12-18T10:00:00Z", null),
+      plenary("later", "2026-12-22T15:00:00Z", null),
+    ];
+    expect(nextBroadcasts(items, now, 3).map((item) => item.id)).toEqual(["live", "tomorrow", "friday"]);
   });
 });
