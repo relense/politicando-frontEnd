@@ -20,6 +20,10 @@ only `lib/api/` knows their shape. For local work, run either the mock (`npm run
 
 ## Being deployed
 
+- **Official links on each initiative (backend branch `initiative-links`):** `pageUrl` (always set: the initiative's
+  page on parlamento.pt) and `textUrl` read again daily from that page (null until the first syncs fill it, and for
+  a few days on new initiatives). The initiative page shows «Ver no site do Parlamento ↗» and «Ler o texto oficial ↗».
+
 - **Não inscritos and leader checks (backend PR #84):**
   - `GET /parliament` gives seats and groups with `group: "Ninsc"` and `party: null`. The frontend reads them as a grey
     «Não inscritos» bench (`NON_ATTACHED` in `lib/parliament.ts`), and the parties page has a card for them. Before
@@ -59,24 +63,6 @@ These were asked before and may already be done; check with the backend before b
   it at import.
 - **Hiding comments in admin,** without SQL.
 - **A dedicated sitemap list,** instead of walking pages of articles.
-
-## Asked: the official links on each initiative (14 Dec 2026)
-
-The owner wants every initiative's page to link straight to the official source on parlamento.pt, for transparency.
-Today `textUrl` is null everywhere: the open data no longer carries `IniLinkTexto`. As a result, the page's «Ler o
-texto oficial ↗» button never shows.
-
-On `GET /initiatives/:id` and each item of `GET /initiatives`:
-
-- `pageUrl`: the initiative's page on parlamento.pt, built from `IniId`:
-  `"https://www.parlamento.pt/ActividadeParlamentar/Paginas/DetalheIniciativa.aspx?BID=315671"`. That address was
-  checked on 14 Dec 2026 and opens the 2026 Budget. Send null only when there's no such page, for example if a past
-  legislature uses other ids.
-- `textUrl` back: that page's «Texto da iniciativa» section links the text's PDF (and DOCX). If the backend can read
-  it from there, or from another field of the open data, fill `textUrl`. The summary above can then use it too.
-
-The frontend will show «Ler o texto oficial ↗» when `textUrl` is set and «Ver no site do Parlamento ↗» when
-`pageUrl` is set. Both open parlamento.pt in a new tab. Until then, nothing new shows.
 
 ## Asked: what each initiative proposes (12 Dec 2026)
 

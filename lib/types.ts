@@ -137,6 +137,8 @@ export type Initiative = {
   submittedAt: string | null;
   publishedAt: string | null;
   textUrl: string | null;
+  /** The initiative's page on parlamento.pt (texts, stages, votes); null from an older API. */
+  pageUrl: string | null;
   authors: { parties: ArticleParty[]; deputies: { id: number; name: string; partySlug: string | null }[]; other: string | null };
   lastVote: {
     date: string | null;

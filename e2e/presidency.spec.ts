@@ -65,6 +65,10 @@ test("initiatives: plain titles, topic and status filters, more on demand, and t
   await expect(page.getByText("Título oficial:")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Como votaram os partidos" })).toBeVisible();
   await expect(page.getByRole("link", { name: /Ler o texto oficial/ })).toHaveAttribute("href", /^https:/);
+  await expect(page.getByRole("link", { name: /Ver no site do Parlamento/ })).toHaveAttribute(
+    "href",
+    /^https:\/\/www\.parlamento\.pt\/ActividadeParlamentar\/Paginas\/DetalheIniciativa\.aspx\?BID=\d+$/,
+  );
   await expect(page.getByRole("link", { name: "Discutir no fórum" })).toHaveAttribute("href", /\/forum\/geral\?iniciativa=\d+#nova/);
 });
 

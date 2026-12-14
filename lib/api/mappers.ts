@@ -272,6 +272,7 @@ export function mapInitiative(initiative: ApiInitiative): Initiative {
     submittedAt: initiative.submittedAt ?? null,
     publishedAt: initiative.publishedAt ?? null,
     textUrl: secureUrl(initiative.textUrl),
+    pageUrl: secureUrl(initiative.pageUrl),
     authors: {
       parties: initiative.authors.parties,
       deputies: initiative.authors.deputies.map(({ party, ...author }) => ({ ...author, partySlug: party })),
