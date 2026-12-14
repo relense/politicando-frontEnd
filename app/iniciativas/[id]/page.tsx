@@ -9,7 +9,8 @@ import { ProposalNews } from "@/components/RelatedArticles";
 import { StageProgress } from "@/components/StageProgress";
 import { ApiError, getInitiative, getParties } from "@/lib/api/client";
 import { formatDate } from "@/lib/format";
-import { hasPlainTitle, headlineOf, initiativePath, presidencyLabel, stageDate } from "@/lib/initiatives";
+import { GLOSSARY, meaningIn } from "@/lib/glossary";
+import { hasPlainTitle, headlineOf, initiativePath, presidencyLabel, stageDate, vetoNote, votesAfterVeto } from "@/lib/initiatives";
 import { partyColor, STATUS_LABELS } from "@/lib/parliament";
 import type { InitiativeDetail, Vote, VotePosition } from "@/lib/types";
 import { breadcrumbs, jsonLd, legislationLd, pageTitle } from "@/lib/seo";
@@ -58,6 +59,7 @@ export default async function InitiativePage({ params }: Props) {
   const acronyms = new Map(parties.map((party) => [party.slug, party.acronym]));
   const acronym = (slug: string) => acronyms.get(slug) ?? slug.toUpperCase();
   const { plain, presidency, authors } = initiative;
+  const afterVeto = new Set(presidency ? votesAfterVeto(initiative.votes, presidency).map((vote) => vote.id) : []);
   const stage = stageDate(initiative.phaseDate);
 
   return (
@@ -238,58 +240,25 @@ export default async function InitiativePage({ params }: Props) {
               {presidency.by && <span className="font-normal text-muted"> · {presidency.by}</span>}
             </p>
             <ol className="mt-3 flex flex-col gap-2 border-l-2 border-line pl-4 text-sm">
-              {presidency.sentAt && <li>Enviada para Belém a {formatDate(presidency.sentAt)}</li>}
-              {(presidency.vetoes.length > 0
-                ? presidency.vetoes
-                : presidency.vetoedAt
-                  ? [{ date: presidency.vetoedAt, kind: presidency.vetoKind, constitutionalCourt: presidency.constitutionalCourt }]
-                  : []
-              ).map((veto, index) => (
-                <li key={`${veto.date}-${index}`}>
-                  {veto.kind === "unconstitutionality" ? (
-                    <Term id="veto por inconstitucionalidade">Vetada por inconstitucionalidade</Term>
-                  ) : (
-                    <Term id={veto.kind === "political" ? "veto político" : "veto"}>Vetada</Term>
-                  )}
-                  {veto.date && ` a ${formatDate(veto.date)}`}
-                  {veto.constitutionalCourt.length > 0 && (
-                    <>
-                      , depois {veto.constitutionalCourt.length === 1 ? "do acórdão" : "dos acórdãos"} do{" "}
-                      <Term id="Tribunal Constitucional">Tribunal Constitucional</Term>{" "}
-                      {veto.constitutionalCourt.map((item, at) => (
-                        <span key={item.ruling}>
-                          {at > 0 && ", "}
-                          {item.url ? (
-                            <a href={item.url} target="_blank" rel="noopener noreferrer" className="text-link underline">
-                              n.º {item.ruling}
-                              <span className="sr-only"> (abre num novo separador)</span>
-                            </a>
-                          ) : (
-                            `n.º ${item.ruling}`
-                          )}
-                        </span>
-                      ))}
-                    </>
-                  )}
+              {presidencyEvents(initiative).map((event) => (
+                <li key={event.key} className={event.muted ? "text-muted" : undefined}>
+                  {event.node}
                 </li>
               ))}
-              {presidency.promulgatedAt && (
-                <li>
-                  <Term id="promulgada">Promulgada</Term> a {formatDate(presidency.promulgatedAt)}
-                </li>
-              )}
-              {presidency.status === "promulgated" && !presidency.promulgationRecorded && (
-                <li>
-                  Promulgada{initiative.publishedAt && <>; publicada em Diário da República a {formatDate(initiative.publishedAt)}</>}
-                  <span className="block text-xs text-muted">O registo do Parlamento não tem a data da promulgação.</span>
-                </li>
-              )}
-              {presidency.status === "pending" && <li className="text-muted">À espera da decisão do Presidente</li>}
             </ol>
+            {vetoNote(presidency, initiative.publishedAt) && (
+              <p className="mt-3 rounded-xl bg-surface p-3 text-sm leading-relaxed">
+                <b>O que aconteceu:</b> {vetoNote(presidency, initiative.publishedAt)} Depois de um veto, a lei volta ao Parlamento, que a
+                pode confirmar por maioria absoluta dos deputados (em alguns casos, dois terços), e então o Presidente é obrigado a
+                promulgá-la, ou alterá-la e aprová-la de novo, como uma lei nova que o Presidente volta a avaliar. Também a pode deixar
+                cair.
+              </p>
+            )}
             <p className="mt-3 text-sm text-muted">
-              <Link href="/presidente" className="text-link underline">
+              {/* A full load, so the browser marks the card it lands on (:target): a client navigation wouldn't. */}
+              <a href="/presidente#promulga-ou-veta" className="text-link underline">
                 O que faz o Presidente com as leis
-              </Link>
+              </a>
             </p>
           </section>
         )}
@@ -301,13 +270,16 @@ export default async function InitiativePage({ params }: Props) {
           {initiative.votes.length === 0 ? (
             <p className="text-muted">Ainda não foi votada.</p>
           ) : (
-            <ol className="flex flex-col gap-4">
-              {[...initiative.votes].reverse().map((vote) => (
-                <li key={vote.id}>
-                  <VoteCard vote={vote} acronym={acronym} />
-                </li>
-              ))}
-            </ol>
+            <>
+              {initiative.votes.length > 1 && <p className="mb-3 text-sm text-muted">Da votação mais recente para a mais antiga.</p>}
+              <ol className="flex flex-col gap-4">
+                {[...initiative.votes].reverse().map((vote) => (
+                  <li key={vote.id}>
+                    <VoteCard vote={vote} acronym={acronym} afterVeto={afterVeto.has(vote.id)} />
+                  </li>
+                ))}
+              </ol>
+            </>
           )}
           <p className="mt-3 text-xs text-muted">
             O Parlamento regista os votos por partido. Um número antes da sigla quer dizer que só esses deputados do partido votaram assim.
@@ -325,7 +297,119 @@ export default async function InitiativePage({ params }: Props) {
   );
 }
 
-function VoteCard({ vote, acronym }: { vote: Vote; acronym: (slug: string) => string }) {
+type PresidencyEvent = { key: string; date: string | null; node: React.ReactNode; muted?: boolean };
+
+/**
+ * What happened at Belém, in the order it happened: sent, vetoed, voted again in Parliament, sent again, promulgated.
+ * The Parliament's record keeps only the latest sending, so after a veto it reads «Enviada de novo».
+ */
+function presidencyEvents(initiative: InitiativeDetail): PresidencyEvent[] {
+  const presidency = initiative.presidency!;
+  const vetoes =
+    presidency.vetoes.length > 0
+      ? presidency.vetoes
+      : presidency.vetoedAt
+        ? [{ date: presidency.vetoedAt, kind: presidency.vetoKind, constitutionalCourt: presidency.constitutionalCourt }]
+        : [];
+  const firstVeto = vetoes[0]?.date?.slice(0, 10) ?? null;
+  const events: PresidencyEvent[] = [];
+  if (presidency.sentAt) {
+    const again = firstVeto !== null && presidency.sentAt.slice(0, 10) > firstVeto;
+    events.push({
+      key: "sent",
+      date: presidency.sentAt,
+      node: `${again ? "Enviada de novo" : "Enviada"} para Belém a ${formatDate(presidency.sentAt)}`,
+    });
+  }
+  vetoes.forEach((veto, index) =>
+    events.push({
+      key: `veto-${index}`,
+      date: veto.date,
+      node: (
+        <>
+          {veto.kind === "unconstitutionality" ? (
+            <Term id="veto por inconstitucionalidade">Vetada por inconstitucionalidade</Term>
+          ) : (
+            <Term id={veto.kind === "political" ? "veto político" : "veto"}>Vetada</Term>
+          )}
+          {veto.date && ` a ${formatDate(veto.date)}`}
+          {veto.constitutionalCourt.length > 0 && (
+            <>
+              , depois {veto.constitutionalCourt.length === 1 ? "do acórdão" : "dos acórdãos"} do{" "}
+              <Term id="Tribunal Constitucional">Tribunal Constitucional</Term>{" "}
+              {veto.constitutionalCourt.map((item, at) => (
+                <span key={item.ruling}>
+                  {at > 0 && ", "}
+                  {item.url ? (
+                    <a href={item.url} target="_blank" rel="noopener noreferrer" className="text-link underline">
+                      n.º {item.ruling}
+                      <span className="sr-only"> (abre num novo separador)</span>
+                    </a>
+                  ) : (
+                    `n.º ${item.ruling}`
+                  )}
+                </span>
+              ))}
+            </>
+          )}
+        </>
+      ),
+    }),
+  );
+  // How it came back: Parliament's votes after the veto.
+  for (const vote of votesAfterVeto(initiative.votes, presidency))
+    events.push({
+      key: `vote-${vote.id}`,
+      date: vote.date,
+      node: (
+        <>
+          O Parlamento voltou a votá-la a {formatDate(vote.date)}: {vote.result.toLowerCase()}
+          {vote.unanimous && " por unanimidade"}
+          {vote.phase && (
+            <span className="text-muted">
+              {" "}
+              (<Explained>{vote.phase}</Explained>)
+            </span>
+          )}
+        </>
+      ),
+    });
+  if (presidency.promulgatedAt)
+    events.push({
+      key: "promulgated",
+      date: presidency.promulgatedAt,
+      node: (
+        <>
+          <Term id="promulgada">Promulgada</Term> a {formatDate(presidency.promulgatedAt)}
+        </>
+      ),
+    });
+  if (presidency.status === "promulgated" && !presidency.promulgationRecorded)
+    events.push({
+      key: "published",
+      date: initiative.publishedAt,
+      node: (
+        <>
+          Promulgada{initiative.publishedAt && <>; publicada em Diário da República a {formatDate(initiative.publishedAt)}</>}
+          <span className="block text-xs text-muted">O registo do Parlamento não tem a data da promulgação.</span>
+        </>
+      ),
+    });
+  // Oldest first; the undated (and «à espera») last.
+  const sorted = events.sort((a, b) => (a.date ?? "9999").slice(0, 10).localeCompare((b.date ?? "9999").slice(0, 10)));
+  if (presidency.status === "pending") sorted.push({ key: "pending", date: null, node: "À espera da decisão do Presidente", muted: true });
+  return sorted;
+}
+
+/** What a vote after a veto was, said on the card itself: these phases mean little to anyone outside Parliament. */
+function afterVetoMeaning(phase: string | null): string {
+  const key = meaningIn(phase);
+  return key === "novo decreto" || key === "confirmação" || key === "reapreciação"
+    ? GLOSSARY[key]
+    : "Depois do veto, o Parlamento voltou a votar a lei.";
+}
+
+function VoteCard({ vote, acronym, afterVeto = false }: { vote: Vote; acronym: (slug: string) => string; afterVeto?: boolean }) {
   return (
     <div className="rounded-2xl border border-line p-4">
       <p className="font-mono text-xs text-muted">
@@ -336,6 +420,11 @@ function VoteCard({ vote, acronym }: { vote: Vote; acronym: (slug: string) => st
         {vote.result}
         {vote.unanimous && " por unanimidade"}
       </p>
+      {afterVeto && (
+        <p className="mt-2 rounded-lg bg-surface px-3 py-2 text-sm leading-relaxed">
+          <b>O que foi esta votação:</b> {afterVetoMeaning(vote.phase)}
+        </p>
+      )}
       {!vote.unanimous && (
         <dl className="mt-3 flex flex-col gap-2">
           {POSITIONS.map(({ key, label }) => (

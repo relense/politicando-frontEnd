@@ -1,5 +1,5 @@
-import { lisbonDay } from "@/lib/format";
-import type { Initiative, InitiativePresidency, PlainStage } from "./types";
+import { formatDate, lisbonDay } from "@/lib/format";
+import type { Initiative, InitiativePresidency, PlainStage, Vote } from "./types";
 
 export const initiativePath = (id: number) => `/iniciativas/${id}`;
 
@@ -120,6 +120,49 @@ export function presidencyLabel(presidency: InitiativePresidency): string {
   if (presidency.status === "promulgated" && presidency.vetoedAt) return "Vetada e depois promulgada";
   if (presidency.status === "vetoed" && presidency.vetoKind === "unconstitutionality") return "Vetada por inconstitucionalidade";
   return PRESIDENCY_LABELS[presidency.status];
+}
+
+/** Every veto, oldest first: the list when the API sends it, else the latest one alone. */
+const vetoesOf = (presidency: InitiativePresidency) =>
+  presidency.vetoes.length > 0
+    ? presidency.vetoes
+    : presidency.vetoedAt
+      ? [{ date: presidency.vetoedAt, kind: presidency.vetoKind, constitutionalCourt: presidency.constitutionalCourt }]
+      : [];
+
+/**
+ * A law vetoed and then promulgated, in two sentences: «Vetada a 12-03-2026. O Parlamento voltou a aprová-la e foi
+ * promulgada a 03-05-2026.» After a veto a law only comes back to the President if Parliament passes it again
+ * (confirmed or changed), so that much is always true. `publishedAt`: the date to use when the Parliament's record
+ * skips the promulgation. Null for anything else.
+ */
+export function vetoNote(presidency: InitiativePresidency, publishedAt: string | null = null): string | null {
+  const vetoes = vetoesOf(presidency);
+  const last = vetoes.at(-1);
+  if (presidency.status !== "promulgated" || !last) return null;
+  const date = formatDate(last.date);
+  const vetoed =
+    vetoes.length > 1
+      ? `Vetada ${vetoes.length} vezes${date ? `, a última a ${date}` : ""}.`
+      : `Vetada${last.kind === "unconstitutionality" ? " por inconstitucionalidade" : ""}${date ? ` a ${date}` : ""}.`;
+  const promulgated = formatDate(presidency.promulgatedAt);
+  const published = !presidency.promulgationRecorded ? formatDate(publishedAt) : null;
+  const then = promulgated
+    ? ` e foi promulgada a ${promulgated}.`
+    : published
+      ? `, foi promulgada e publicada a ${published}.`
+      : " e foi promulgada.";
+  return `${vetoed} O Parlamento voltou a aprová-la${then}`;
+}
+
+/** Parliament's votes after the first veto and up to the promulgation (or today): how it passed the law again. */
+export function votesAfterVeto(votes: Vote[], presidency: InitiativePresidency): Vote[] {
+  const first = vetoesOf(presidency)[0]?.date?.slice(0, 10);
+  if (!first) return [];
+  const until = presidency.promulgatedAt?.slice(0, 10) ?? "9999-12-31";
+  return votes
+    .filter((vote) => vote.date && vote.date.slice(0, 10) > first && vote.date.slice(0, 10) <= until)
+    .sort((a, b) => a.date!.localeCompare(b.date!));
 }
 
 /**
