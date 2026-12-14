@@ -346,6 +346,16 @@ export const initiativeDetails: ApiInitiativeDetailInput[] = Array.from({ length
         },
     topics: TOPICS[index % SUBJECTS.length] ?? [],
     plain: plainOf(index, type, status),
+    // «O que propõe» (docs/parliament-api.md): null on some, as before its text is read. Fictional text.
+    summary:
+      index % 4 === 3
+        ? null
+        : {
+            text: `${SUBJECTS[index % SUBJECTS.length]!}. Texto de exemplo: diz em poucas frases o que a iniciativa muda e para quem.`,
+            source: `https://app.parlamento.pt/webutils/docs/doc.pdf?mock=${id}`,
+            generated: true,
+            updatedAt: "2026-12-14",
+          },
     presidency,
     // A few initiatives have related news (the handler attaches the articles).
     coverage: index % 5 === 0 ? { articles: 3, sources: 2, lastAt: "2026-11-14T20:20:00.000Z" } : { articles: 0, sources: 0, lastAt: null },
@@ -391,6 +401,7 @@ export const initiativeDetails: ApiInitiativeDetailInput[] = Array.from({ length
 export const initiatives: ApiInitiativeInput[] = initiativeDetails.map((detail) => {
   const summary = { ...detail };
   delete summary.votes;
+  delete summary.summary;
   return summary;
 });
 

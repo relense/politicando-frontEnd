@@ -353,11 +353,19 @@ const STAGES: readonly PlainStage[] = [
 const knownStage = (stage: string | null | undefined): PlainStage | null =>
   stage && STAGES.includes(stage as PlainStage) ? (stage as PlainStage) : null;
 
+/** Plain text only; a source that isn't a web link is dropped. Unless the API says otherwise, it was written by AI. */
+function mapInitiativeSummary(summary: ApiInitiativeDetail["summary"]): InitiativeDetail["summary"] {
+  const text = summary ? plainText(summary.text).trim() : "";
+  if (!summary || !text) return null;
+  return { text, source: safeHttpUrl(summary.source), generated: summary.generated ?? true };
+}
+
 export function mapInitiativeDetail(initiative: ApiInitiativeDetail): InitiativeDetail {
   const positions = (list: { party: string; count: number | null }[]) => list.map(({ party, count }) => ({ partySlug: party, count }));
   return {
     ...mapInitiative(initiative),
     legislature: initiative.legislature ?? null,
+    summary: mapInitiativeSummary(initiative.summary),
     votes: initiative.votes.map((vote) => ({
       id: vote.id,
       date: vote.date ?? null,

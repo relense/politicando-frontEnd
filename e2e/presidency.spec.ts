@@ -105,6 +105,21 @@ test("initiatives: plain titles, topic and status filters, more on demand, and t
   await expect(page.getByRole("link", { name: "Discutir no fórum" })).toHaveAttribute("href", /\/forum\/geral\?iniciativa=\d+#nova/);
 });
 
+test("an initiative says what it proposes, written by AI from its official text; without a summary, nothing shows", async ({ page }) => {
+  await page.goto("/iniciativas/5000");
+  const section = page.getByRole("region", { name: "O que propõe" });
+  await expect(section).toContainText("Texto de exemplo: diz em poucas frases o que a iniciativa muda e para quem.");
+  await expect(section).toContainText("Resumo escrito por IA a partir do texto oficial");
+  await expect(section.getByRole("link", { name: /texto oficial/ })).toHaveAttribute("href", /^https:\/\/app\.parlamento\.pt\//);
+  await expect(section.getByRole("link", { name: "Como usamos IA" })).toHaveAttribute("href", "/sobre#inteligencia-artificial");
+  await noSeriousA11yIssues(page);
+
+  // The mock's fourth initiative has no summary yet.
+  await page.goto("/iniciativas/4997");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByRole("region", { name: "O que propõe" })).toHaveCount(0);
+});
+
 test("initiatives: search the titles and change the order, keeping the topic", async ({ page }) => {
   await page.goto("/iniciativas?tema=saude");
   const list = page.getByRole("list", { name: "Iniciativas" });
