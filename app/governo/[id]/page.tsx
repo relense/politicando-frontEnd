@@ -20,7 +20,7 @@ import { governmentMemberSummary } from "@/lib/personSummary";
 import { breadcrumbs, jsonLd, personLd, pageTitle } from "@/lib/seo";
 import { WhoIs } from "@/components/WhoIs";
 import { Duties, ExplanationNote, OneLiner, TitleNote } from "@/components/GovernmentRole";
-import { AI_FROM_NEWS, quickQuestions, ROLE_PATHS } from "@/lib/governmentExplained";
+import { AI_FROM_LAW, AI_FROM_NEWS, quickQuestions, ROLE_PATHS } from "@/lib/governmentExplained";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -265,6 +265,11 @@ export default async function GovernmentMemberPage({ params }: Props) {
                   </>
                 )}
               </div>
+              {[fit.above, ...(fit.below?.people ?? [])].some((person) => person?.summary) && (
+                <p className="mt-2 font-mono text-[11px] text-muted">
+                  O que cada um faz: {AI_FROM_LAW.charAt(0).toLowerCase() + AI_FROM_LAW.slice(1)}
+                </p>
+              )}
             </Section>
           )}
 

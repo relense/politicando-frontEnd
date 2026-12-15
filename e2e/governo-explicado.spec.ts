@@ -55,6 +55,7 @@ test("a member's page: in one sentence, what the post does, where it fits, what 
   const fit = page.locator("#onde-encaixa");
   await expect(fit).toContainText("Os ministros");
   await expect(fit.getByRole("link", { name: /Teresa Monforte/ })).toBeVisible();
+  await expect(fit).toContainText("O que cada um faz: texto gerado por IA a partir da lei orgânica do Governo.");
   const practice = page.locator("#na-pratica");
   await expect(practice.getByRole("listitem")).toHaveCount(2);
   await expect(practice.getByRole("link", { name: /portugal\.gov\.pt/ }).first()).toHaveAttribute("href", /^https:\/\/portugal\.gov\.pt\//);
