@@ -201,8 +201,13 @@ export default async function HomePage({ searchParams }: Props) {
                   ? [{ after: 4, node: <BudgetBox data={budgetShown} now={requestTime()} headingId="caixa-orcamento-feed" /> }]
                   : []),
                 ...(spotlight ? [{ after: 5, node: <BlogRow post={spotlight} /> }] : []),
+                // «Passa ou chumba?» lives in the feed, on every screen: one vote here and there, the three as the reader scrolls.
                 ...(predictions.length > 0
-                  ? [{ after: 6, node: <PredictionsCard initial={predictions} headingId="passa-ou-chumba-feed" /> }]
+                  ? [6, 15, 21].map((after, index) => ({
+                      after,
+                      node: <PredictionsCard initial={predictions} index={index} headingId={`passa-ou-chumba-feed-${index + 1}`} />,
+                      everywhere: true,
+                    }))
                   : []),
                 // Rarely: deep in the feed, at most once a week, gone for good once dismissed.
                 // Accounts without a confirmed email, once in a while (the API decides when: askForEmail).
@@ -227,11 +232,10 @@ export default async function HomePage({ searchParams }: Props) {
         <aside aria-label="Ao lado das notícias" className="hidden xl:block">
           <ScrollableSide className="no-scrollbar sticky top-20 flex max-h-[calc(100vh-6rem)] flex-col gap-4 overflow-y-auto overflow-x-hidden overscroll-contain pb-2">
             {podcast && <PodcastBox podcast={podcast} episode={episode} own={own} />}
+            {spotlight && <BlogSpotlight post={spotlight} />}
             {budgetShown && <BudgetBox data={budgetShown} now={requestTime()} />}
             {countsShown && <TodayCounts {...countsShown} />}
             {today.length > 1 && <TodayInFive stories={today} />}
-            {predictions.length > 0 && <PredictionsCard initial={predictions} />}
-            {spotlight && <BlogSpotlight post={spotlight} />}
             <PowerNow data={sidebar.power} />
             <MostCommented articles={sidebar.mostCommented} />
             <SidebarFooter />

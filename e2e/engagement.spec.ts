@@ -78,6 +78,27 @@ test("Seguir and Guardar: asked for an account first; with one, kept after a rel
   await expect(threads).toHaveCount(0);
 });
 
+test("the home page: «Passa ou chumba?» comes up in the feed, one vote at a time; beside the news, the blog comes after the podcast", async ({
+  page,
+  isMobile,
+}) => {
+  await page.goto("/");
+  const feed = page.locator("main").getByRole("region", { name: /^Passa ou chumba\? Votação [123]$/ });
+  await expect(feed).toHaveCount(3);
+  // Three different votes, not the same one three times.
+  const texts = await feed.evaluateAll((sections) => sections.map((section) => section.textContent));
+  expect(new Set(texts).size).toBe(3);
+  if (!isMobile) {
+    const side = page.getByRole("complementary", { name: "Ao lado das notícias" });
+    await expect(side.getByRole("region", { name: /^Passa ou chumba\?/ })).toHaveCount(0);
+    const order = await side
+      .locator("section[aria-labelledby]")
+      .evaluateAll((sections) => sections.map((section) => section.getAttribute("aria-labelledby")));
+    expect(order.slice(0, 2)).toEqual(["podcast", "destaque-blog"]);
+  }
+  await noSeriousA11yIssues(page);
+});
+
 test("Passa ou chumba: anyone sees the votes; picking needs an account, and only then shows how the others picked", async ({
   page,
 }, testInfo) => {

@@ -465,20 +465,36 @@ function WeekVotes({ items, onChoose, chosen }: { items: Prediction[]; onChoose:
   );
 }
 
-/** On the front page: the next vote to guess, and a way to the rest. */
-export function PredictionsCard({ initial, headingId = "passa-ou-chumba" }: { initial: Prediction[]; headingId?: string }) {
-  const items = useOpen(initial, 3);
-  const first = items.find((item) => item.state === "open") ?? items[0];
-  if (!first) return null;
-  const more = items.filter((item) => item.state === "open").length - 1;
+/** The vote for the feed's slot `index`: the open ones in turn; the first slot falls back to any (e.g. upcoming), the others to none. */
+export function predictionAt(items: Prediction[], index: number): Prediction | null {
+  const open = items.filter((item) => item.state === "open");
+  return open[index] ?? (index === 0 ? (items[0] ?? null) : null);
+}
+
+/**
+ * On the front page, between the news: one vote to guess (`index`: the first, second or third open one, so the
+ * three come up as the reader scrolls), and a way to the rest.
+ */
+export function PredictionsCard({
+  initial,
+  index = 0,
+  headingId = "passa-ou-chumba",
+}: {
+  initial: Prediction[];
+  index?: number;
+  headingId?: string;
+}) {
+  const shown = predictionAt(useOpen(initial, 3), index);
+  if (!shown) return null;
   return (
     <section aria-labelledby={headingId}>
+      {/* Each its own name: the three sit on the same page. */}
       <h2 id={headingId} className="sr-only">
-        Passa ou chumba?
+        Passa ou chumba? Votação {index + 1}
       </h2>
-      <PollCard item={first} />
+      <PollCard item={shown} />
       <Link prefetch={false} href="/previsoes" className="mt-2 inline-block font-mono text-[11px] font-bold underline underline-offset-2">
-        {more > 0 ? `Mais ${more} ${more === 1 ? "votação" : "votações"} para prever →` : "Todas as votações →"}
+        Todas as votações →
       </Link>
     </section>
   );

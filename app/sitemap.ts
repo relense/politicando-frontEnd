@@ -95,6 +95,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     at("/parlamento", { changeFrequency: "daily" }),
     at("/partidos", { changeFrequency: "weekly" }),
     at("/governo", { changeFrequency: "weekly" }),
+    at("/governo/cargos/primeiro-ministro", { changeFrequency: "yearly" }),
     at("/presidente", { changeFrequency: "weekly" }),
     at("/agenda", { changeFrequency: "daily" }),
     at("/forum", { changeFrequency: "daily" }),

@@ -1,0 +1,93 @@
+import { expect, test } from "@playwright/test";
+import { noSeriousA11yIssues } from "./helpers";
+
+const PM = "/governo/00000000000000000000000000000001";
+
+test("the Government page explains itself: how a government is born, who is who, what each ministry and member does", async ({ page }) => {
+  await page.goto("/governo");
+  await expect(page.getByRole("heading", { level: 1, name: "Quem governa" })).toBeVisible();
+  const born = page.getByRole("region", { name: /Como nasce um governo/ });
+  await expect(born.getByRole("listitem")).toHaveCount(4);
+  await expect(born).toContainText("E como cai?");
+
+  const tiers = page.getByRole("region", { name: /Quem é quem/ });
+  await expect(tiers.getByRole("heading", { level: 3 })).toHaveText(["Primeiro-Ministro", "Ministros", "Secretários de Estado"]);
+  // Only the Prime Minister's post has its page explained so far.
+  await expect(tiers.getByRole("link", { name: "O cargo explicado →" })).toHaveCount(1);
+  await expect(tiers.getByRole("link", { name: "O cargo explicado →" })).toHaveAttribute("href", "/governo/cargos/primeiro-ministro");
+
+  // Each ministry says what it deals with; the note says AI wrote it, from the law.
+  const ministries = page.getByRole("list", { name: "Ministérios" });
+  await expect(ministries.getByRole("button", { name: /Finanças/ })).toContainText("Trata de assuntos de exemplo da área Finanças.");
+  await expect(page.getByText(/«Trata de» e «O que faz»: texto gerado por IA a partir da lei orgânica/)).toBeVisible();
+  await expect(page.getByText("A ordem oficial de precedência", { exact: false })).toBeVisible();
+
+  // The table has what each one does, and searches it.
+  const members = page.getByRole("region", { name: "Todos os membros do Governo" });
+  await members.getByRole("searchbox").fill("Resumo fictício do que faz: Ministra das Finanças");
+  await expect(members.getByRole("row")).toHaveCount(2);
+  await noSeriousA11yIssues(page);
+});
+
+test("the side card: «O cargo» says what the post does, «A pessoa» who they are", async ({ page }) => {
+  await page.goto("/governo");
+  await page
+    .getByRole("list", { name: "Ministérios" })
+    .getByRole("button", { name: /Finanças/ })
+    .click();
+  const card = page.getByRole("region", { name: "Teresa Monforte" });
+  await expect(card.getByRole("tab", { name: "O cargo" })).toHaveAttribute("aria-selected", "true");
+  const role = card.getByRole("tabpanel");
+  await expect(role).toContainText("Em poucas palavras");
+  await expect(role).toContainText("Explicação fictícia, numa frase, do cargo de Ministra das Finanças.");
+  await expect(role).toContainText("Primeira tarefa.");
+  await expect(role).toContainText("Responde a");
+  await expect(role).toContainText("Texto gerado por IA a partir da lei orgânica do Governo.");
+  await card.getByRole("tab", { name: "A pessoa" }).click();
+  await expect(card.getByRole("tabpanel")).toContainText("é uma pessoa fictícia");
+  await noSeriousA11yIssues(page);
+});
+
+test("a member's page: in one sentence, what the post does, where it fits, what they did, and quick questions", async ({ page }) => {
+  await page.goto(PM);
+  await expect(page.getByText("Numa frase", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "O que faz este cargo" })).toBeVisible();
+  const fit = page.locator("#onde-encaixa");
+  await expect(fit).toContainText("Os ministros");
+  await expect(fit.getByRole("link", { name: /Teresa Monforte/ })).toBeVisible();
+  await expect(fit).toContainText("O que cada um faz: texto gerado por IA a partir da lei orgânica do Governo.");
+  const practice = page.locator("#na-pratica");
+  await expect(practice.getByRole("listitem")).toHaveCount(2);
+  await expect(practice.getByRole("link", { name: /portugal\.gov\.pt/ }).first()).toHaveAttribute("href", /^https:\/\/portugal\.gov\.pt\//);
+  await expect(practice).toContainText("Resumos gerados por IA a partir de portugal.gov.pt.");
+  const questions = page.getByRole("region", { name: "Perguntas rápidas" });
+  await expect(questions).toContainText("Foi eleito para este cargo?");
+  await page.getByRole("link", { name: /O que faz o Primeiro-Ministro\?/ }).click();
+  await expect(page).toHaveURL(/\/governo\/cargos\/primeiro-ministro$/);
+  await noSeriousA11yIssues(page);
+});
+
+test("a secretary of state's page, with no post explained yet, shows where they fit and nothing empty", async ({ page }) => {
+  await page.goto("/governo");
+  const members = page.getByRole("region", { name: "Todos os membros do Governo" });
+  await members.getByRole("button", { name: /^Secretários de Estado/ }).click();
+  await members.getByRole("row").nth(1).getByRole("link").click();
+  await expect(page).toHaveURL(/\/governo\/[0-9a-f]{32}$/);
+  await expect(page.getByText("Numa frase", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "O que faz este cargo" })).toHaveCount(0);
+  await expect(page.locator("#onde-encaixa")).toContainText("Responde a");
+  await expect(page.getByRole("region", { name: "Perguntas rápidas" })).not.toContainText("O que é um secretário de Estado?");
+  await noSeriousA11yIssues(page);
+});
+
+test("«O que faz o Primeiro-Ministro?»: in 30 seconds, the common idea, what it can and can't do, and not to confuse", async ({ page }) => {
+  await page.goto("/governo/cargos/primeiro-ministro");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("O que faz o Primeiro-Ministro?");
+  await expect(page.getByRole("link", { name: /Quem é agora.*Henrique Valadares/ })).toHaveAttribute("href", PM);
+  await expect(page.getByRole("region", { name: "Em 30 segundos" }).getByRole("listitem")).toHaveCount(3);
+  await expect(page.getByRole("list", { name: "Pode", exact: true }).getByRole("listitem")).toHaveCount(4);
+  await expect(page.getByRole("list", { name: "Não pode" }).getByRole("listitem")).toHaveCount(4);
+  await expect(page.getByRole("table")).toContainText("Presidente da Assembleia");
+  await expect(page.getByText(/Texto gerado por IA a partir da Constituição da República Portuguesa\. Fonte: Constituição/)).toBeVisible();
+  await noSeriousA11yIssues(page);
+});

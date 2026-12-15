@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { MIN_FOR_PERCENT, minimumOf, tallyText, timeLeft, topicInsight } from "@/components/Predictions";
+import { MIN_FOR_PERCENT, minimumOf, predictionAt, tallyText, timeLeft, topicInsight } from "@/components/Predictions";
+import type { Prediction } from "@/lib/api/engagement";
 import { myPredictionsSchema, openPredictionsSchema, predictionSchema } from "@/lib/api/engagement";
 
 const NOW = Date.parse("2026-11-18T12:00:00Z");
@@ -91,5 +92,22 @@ describe("tallyText", () => {
     expect(tallyText("Aprovado", { ...none, unanimous: true })).toBe("Aprovado por unanimidade");
     expect(tallyText("Rejeitado", null)).toBe("Rejeitado");
     expect(tallyText("Rejeitado", none)).toBe("Rejeitado");
+  });
+});
+
+describe("predictionAt (the feed's three «Passa ou chumba?» slots)", () => {
+  const item = (id: number, state: "open" | "upcoming") => ({ id, state }) as unknown as Prediction;
+
+  it("gives each slot the next open vote", () => {
+    const items = [item(1, "open"), item(2, "upcoming"), item(3, "open"), item(4, "open")];
+    expect([0, 1, 2].map((index) => predictionAt(items, index)?.id)).toEqual([1, 3, 4]);
+  });
+
+  it("leaves the later slots empty with too few open votes; the first falls back to any", () => {
+    const items = [item(7, "upcoming"), item(8, "upcoming")];
+    expect(predictionAt(items, 0)?.id).toBe(7);
+    expect(predictionAt(items, 1)).toBeNull();
+    expect(predictionAt(items, 2)).toBeNull();
+    expect(predictionAt([], 0)).toBeNull();
   });
 });
