@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { PodcastEpisode, PodcastFeedEpisode } from "@/lib/api/podcast";
 import { AppIcons } from "@/components/podcast/AppLinks";
+import { CardPlayer } from "@/components/podcast/CardPlayer";
 import { EpisodePlayer } from "@/components/podcast/EpisodePlayer";
 import { ListeningProvider } from "@/components/podcast/Listening";
 import { ListeningLabel } from "@/components/podcast/RowProgress";
@@ -145,6 +146,10 @@ function OwnPodcastBox({
   const title = episodeTitle(own.title);
   const date = own.publishedAt ? shortDate(own.publishedAt) : null;
   const playable = { slug: own.slug, audioUrl, durationSeconds: own.durationSeconds };
+  const cover = (sizes: string) =>
+    isAllowedCover(own.imageUrl) && (
+      <Image src={own.imageUrl} unoptimized={isCdnImage(own.imageUrl)} alt="" fill sizes={sizes} className="object-cover" />
+    );
   return (
     <ListeningProvider>
       <section
@@ -165,33 +170,46 @@ function OwnPodcastBox({
             O dia de ontem na política{minutes ? `, em ${minutes} minutos` : ""}
           </Link>
         </h2>
-        <p className="mt-1 text-sm leading-relaxed text-muted">
-          {wide
-            ? "De segunda a sexta, de manhã, um resumo do dia anterior: o que se votou no Parlamento, o que decidiu o Governo e o que disseram os partidos. Para ouvir a caminho do trabalho."
-            : "De segunda a sexta, o essencial de ontem."}
-        </p>
-        <p className="mt-1 font-mono text-[11px] text-muted">Voz e guião gerados por IA</p>
-
-        <div className="relative z-10 mt-3 flex items-center gap-3">
-          <span className="relative size-14 shrink-0 overflow-hidden rounded-lg bg-surface">
-            {isAllowedCover(own.imageUrl) && (
-              <Image src={own.imageUrl} unoptimized={isCdnImage(own.imageUrl)} alt="" fill sizes="56px" className="object-cover" />
-            )}
-          </span>
-          <span className="min-w-0 flex-1">
-            <Link href={episodePath(own.slug)} className="line-clamp-2 text-sm font-bold leading-snug hover:underline">
-              {title}
-            </Link>
-            <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 font-mono text-[11px] text-muted">
-              {[date, minutes ? `${minutes} min` : null].filter(Boolean).join(" · ")}
-              <ListeningLabel slug={own.slug} />
-            </span>
-          </span>
-        </div>
-        <div className="relative z-10 mt-3">
-          <EpisodePlayer episode={playable} title={title} chapters={own.chapters} compact={!wide} />
-        </div>
-        <div className="relative z-10 mt-3 flex items-center justify-end gap-2 text-xs text-muted">
+        {wide ? (
+          <>
+            <p className="mt-1 text-sm leading-relaxed text-muted">
+              De segunda a sexta, de manhã, um resumo do dia anterior: o que se votou no Parlamento, o que decidiu o Governo e o que
+              disseram os partidos. Para ouvir a caminho do trabalho.
+            </p>
+            <p className="mt-1 font-mono text-[11px] text-muted">Voz e guião gerados por IA</p>
+            <div className="relative z-10 mt-3 flex items-center gap-3">
+              <span className="relative size-14 shrink-0 overflow-hidden rounded-lg bg-surface">{cover("56px")}</span>
+              <span className="min-w-0 flex-1">
+                <Link href={episodePath(own.slug)} className="line-clamp-2 text-sm font-bold leading-snug hover:underline">
+                  {title}
+                </Link>
+                <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 font-mono text-[11px] text-muted">
+                  {[date, minutes ? `${minutes} min` : null].filter(Boolean).join(" · ")}
+                  <ListeningLabel slug={own.slug} />
+                </span>
+              </span>
+            </div>
+            <div className="relative z-10 mt-3">
+              <EpisodePlayer episode={playable} title={title} chapters={own.chapters} />
+            </div>
+          </>
+        ) : (
+          <>
+            <p className="mt-1 text-sm text-muted">Segunda a sexta · Voz e guião por IA</p>
+            {/* The owner's design: the episode in a card with a big ▶, which opens into the player while it plays. */}
+            <div className="relative z-10 mt-4">
+              <CardPlayer
+                episode={playable}
+                title={title}
+                href={episodePath(own.slug)}
+                date={date}
+                cover={cover("88px")}
+                chapters={own.chapters}
+              />
+            </div>
+          </>
+        )}
+        <div className={`relative z-10 mt-4 flex items-center gap-2 text-sm text-muted ${wide ? "justify-end" : "justify-between"}`}>
           <span aria-hidden="true">Ouvir em</span>
           <AppIcons apps={podcastApps(own)} label={`Ouvir em: ${title}`} />
         </div>
