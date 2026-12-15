@@ -1,6 +1,5 @@
-import Link from "next/link";
 import { Term } from "@/components/Glossary";
-import { HOW_A_GOVERNMENT_IS_BORN, ROLE_PATHS, TIERS } from "@/lib/governmentExplained";
+import { HOW_A_GOVERNMENT_IS_BORN, TIERS } from "@/lib/governmentExplained";
 import type { GovernmentMemberKind } from "@/lib/types";
 
 const HEADING = "font-mono text-sm font-bold uppercase tracking-widest";
@@ -40,53 +39,35 @@ export function HowAGovernmentIsBorn() {
   );
 }
 
-/** «Quem é quem»: the Prime Minister, the ministers and the secretaries of State, what each does, with how many there are. */
-export function WhoIsWho({ counts }: { counts: Record<GovernmentMemberKind, number> }) {
+/**
+ * One tier of «quem é quem» (the Prime Minister, the ministers, the secretaries of State), shown where its people are:
+ * what the tier does and «Pensa nisto como». The page's own links to the explained post sit by the person's card.
+ */
+export function TierNote({ kind, className = "" }: { kind: GovernmentMemberKind; className?: string }) {
+  const tier = TIERS.find((item) => item.kind === kind)!;
   return (
-    <section aria-labelledby="quem-e-quem" className="mb-10">
-      <h2 id="quem-e-quem" className={HEADING}>
-        Quem é quem <span className="font-normal normal-case tracking-normal text-muted">· três degraus</span>
-      </h2>
-      <p className="mt-1 text-sm text-muted">Pensa no Governo como uma grande organização. Cada degrau tem um papel diferente.</p>
-      <ul className="mt-4 divide-y divide-line overflow-hidden rounded-2xl border border-line">
-        {TIERS.map((tier) => {
-          const count = counts[tier.kind];
-          const path = ROLE_PATHS[tier.kind];
-          return (
-            <li key={tier.kind} className="grid gap-4 p-4 sm:grid-cols-[5rem_minmax(0,1fr)_minmax(0,0.8fr)] sm:p-5">
-              <p className="flex items-baseline gap-2 sm:flex-col sm:gap-0">
-                <span className="text-3xl font-bold leading-none tabular-nums">{count}</span>
-                <span className="font-mono text-[11px] text-muted">{count === 1 ? tier.unit[0] : tier.unit[1]}</span>
-              </p>
-              <div>
-                <h3 className="text-lg font-bold leading-snug">{tier.title}</h3>
-                <p className="mt-1 text-sm leading-relaxed">
-                  {tier.kind === "minister" ? (
-                    <>
-                      Cada um manda numa área: finanças, saúde, defesa… Juntos formam o{" "}
-                      <Term id="Conselho de Ministros">Conselho de Ministros</Term>, que aprova decretos e a proposta de Orçamento do
-                      Estado.
-                    </>
-                  ) : (
-                    tier.text
-                  )}
-                </p>
-                {path && (
-                  <Link href={path} className="mt-2 inline-block font-mono text-xs font-bold text-link underline">
-                    O cargo explicado →
-                  </Link>
-                )}
-              </div>
-              <p className="border-l-2 border-line pl-4 text-sm text-muted">
-                <span className="mb-1 block font-mono text-[11px] font-bold uppercase tracking-widest text-[color:var(--stage-debate)]">
-                  Pensa nisto como
-                </span>
-                {tier.likeA}
-              </p>
-            </li>
-          );
-        })}
-      </ul>
-    </section>
+    <div
+      role="note"
+      aria-label={`Quem é: ${tier.title}`}
+      className={`grid gap-x-6 gap-y-2 rounded-xl border border-line bg-surface p-3 text-sm leading-relaxed sm:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)] sm:p-4 ${className}`}
+    >
+      <p>
+        <span className="mr-2 font-mono text-[11px] font-bold uppercase tracking-widest text-muted">Quem é</span>
+        {tier.kind === "minister" ? (
+          <>
+            Cada um manda numa área: finanças, saúde, defesa… Juntos formam o <Term id="Conselho de Ministros">Conselho de Ministros</Term>,
+            que aprova decretos e a proposta de Orçamento do Estado.
+          </>
+        ) : (
+          tier.text
+        )}
+      </p>
+      <p className="text-muted sm:border-l-2 sm:border-line sm:pl-4">
+        <span className="mr-2 font-mono text-[11px] font-bold uppercase tracking-widest text-[color:var(--stage-debate)]">
+          Pensa nisto como
+        </span>
+        {tier.likeA}
+      </p>
+    </div>
   );
 }
