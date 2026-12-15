@@ -19,6 +19,8 @@ import type { Government, GovernmentMember, GovernmentMemberKind } from "@/lib/t
 import { governmentMemberSummary } from "@/lib/personSummary";
 import { breadcrumbs, jsonLd, personLd, pageTitle } from "@/lib/seo";
 import { WhoIs } from "@/components/WhoIs";
+import { Duties, ExplanationNote, OneLiner, TitleNote } from "@/components/GovernmentRole";
+import { AI_FROM_NEWS, quickQuestions, ROLE_PATHS } from "@/lib/governmentExplained";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -69,37 +71,40 @@ function roleOf(kind: GovernmentMemberKind, female: boolean) {
 
 type TeamGroup = { label: string; people: GovernmentMember[] };
 
-/**
- * The people this member works with in the Government in office: the Prime Minister's ministers, a minister's
- * secretaries of state, a secretary of state's minister and colleagues. Empty for someone no longer in it.
- */
-function teamOf(id: string, government: Government | null): { team: TeamGroup[]; teamNote: string | null } {
-  if (!government) return { team: [], teamNote: null };
+/** «Onde encaixa»: whom they answer to, and who works under them (or beside them, for a secretary of state). */
+type Fit = { above: GovernmentMember | null; below: TeamGroup | null; note: string | null };
+
+function fitOf(id: string, government: Government | null): Fit | null {
+  if (!government) return null;
   const pm = government.primeMinister;
   if (pm?.id === id) {
-    const ministers = government.ministries.flatMap((ministry) => (ministry.minister ? [ministry.minister] : []));
-    return {
-      team: [{ label: "Os ministros", people: ministers }],
-      teamNote: "Quem chefia cada ministério e responde ao Primeiro-Ministro.",
-    };
+    const ministers = government.ministries.flatMap((ministry) =>
+      ministry.minister && ministry.minister.id !== id ? [ministry.minister] : [],
+    );
+    return { above: null, below: ministers.length ? { label: "Os ministros", people: ministers } : null, note: "Chefia o Governo." };
   }
   const own = government.ministries.find((ministry) => ministry.minister?.id === id);
-  if (own) {
-    const team: TeamGroup[] = [];
-    if (own.secretaries.length > 0) team.push({ label: "Secretários de Estado", people: own.secretaries });
-    if (pm) team.push({ label: "Responde a", people: [pm] });
-    return { team, teamNote: own.name };
-  }
+  if (own)
+    return {
+      above: pm,
+      below: own.secretaries.length ? { label: "Secretários de Estado", people: own.secretaries } : null,
+      note: own.name,
+    };
   const under = government.ministries.find((ministry) => ministry.secretaries.some((person) => person.id === id));
   if (under) {
-    const team: TeamGroup[] = [];
-    if (under.minister) team.push({ label: "Responde a", people: [under.minister] });
     const others = under.secretaries.filter((person) => person.id !== id);
-    if (others.length > 0) team.push({ label: "Na mesma equipa", people: others });
-    return { team, teamNote: under.name };
+    return { above: under.minister, below: others.length ? { label: "Na mesma equipa", people: others } : null, note: under.name };
   }
-  return { team: [], teamNote: null };
+  return null;
 }
+
+/** "fev. 2026" for «Na prática». */
+const monthOf = (date: string) => {
+  const parsed = new Date(`${date.slice(0, 10)}T12:00:00Z`);
+  return Number.isNaN(parsed.getTime())
+    ? date
+    : new Intl.DateTimeFormat("pt-PT", { month: "short", year: "numeric", timeZone: "Europe/Lisbon" }).format(parsed);
+};
 
 /** "XXV" from "XXV Governo Constitucional". */
 const romanOf = (name: string) => name.split(" ")[0] ?? name;
@@ -112,7 +117,9 @@ export default async function GovernmentMemberPage({ params }: Props) {
   const { member, path, government, parties, current, party, governmentName, summary } = loaded;
   const female = member.gender === "F";
   const color = member.partySlug ? partyColor(member.partySlug) : "var(--ink)";
-  const { team, teamNote } = teamOf(member.id, government);
+  const fit = member.inOffice ? fitOf(member.id, government) : null;
+  const role = member.role;
+  const kind = current?.kind ?? "minister";
   const since =
     member.positions
       .map((position) => position.startDate)
@@ -194,6 +201,11 @@ export default async function GovernmentMemberPage({ params }: Props) {
             <ArticleActions title={member.name} />
           </div>
         </div>
+        {role?.oneLiner && (
+          <div className="mt-5">
+            <OneLiner text={role.oneLiner} />
+          </div>
+        )}
         {member.deputy && (
           <p className="mt-5 flex flex-wrap items-center gap-2 rounded-xl bg-surface p-3 text-sm">
             <span>
@@ -208,6 +220,82 @@ export default async function GovernmentMemberPage({ params }: Props) {
 
       <div className="mt-8 grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="min-w-0">
+          {role && (role.duties.length > 0 || role.titleNote) && (
+            <Section title="O que faz este cargo" id="o-cargo">
+              <Duties duties={role.duties} layout="cards" />
+              {role.titleNote && (
+                <div className="mt-4">
+                  <TitleNote title={role.title} note={role.titleNote} />
+                </div>
+              )}
+              <div className="mt-3">
+                <ExplanationNote source={role.source} aiGenerated={role.aiGenerated} />
+              </div>
+            </Section>
+          )}
+
+          {fit && (fit.above || fit.below) && (
+            <Section title="Onde encaixa" id="onde-encaixa">
+              <div className="flex flex-col items-center rounded-2xl border border-line bg-surface p-4 sm:p-6">
+                {fit.above && (
+                  <>
+                    <p className="mb-1 font-mono text-[10px] uppercase tracking-widest text-muted">Responde a</p>
+                    <PersonChip person={fit.above} />
+                    <span aria-hidden="true" className="h-6 w-0.5 bg-line" />
+                  </>
+                )}
+                <div className="flex items-center gap-3 rounded-xl border-2 bg-paper px-4 py-2.5" style={{ borderColor: color }}>
+                  <GovernmentPortrait name={member.name} photoUrl={member.photoUrl} size="xs" />
+                  <span>
+                    <span className="block font-bold leading-snug">{member.name}</span>
+                    <span className="block text-xs text-muted">{fit.note ? `${fit.note} · está aqui` : "Está aqui"}</span>
+                  </span>
+                </div>
+                {fit.below && (
+                  <>
+                    <span aria-hidden="true" className="h-6 w-0.5 bg-line" />
+                    <p className="mb-2 font-mono text-[10px] uppercase tracking-widest text-muted">{fit.below.label}</p>
+                    <ul className="grid w-full max-w-2xl gap-2 sm:grid-cols-2">
+                      {fit.below.people.map((person) => (
+                        <li key={person.id}>
+                          <PersonChip person={person} wide />
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+              </div>
+            </Section>
+          )}
+
+          {member.inPractice.length > 0 && (
+            <Section title="Na prática" id="na-pratica" note="o que fez no cargo">
+              <ol className="divide-y divide-line">
+                {member.inPractice.map((item) => (
+                  <li key={`${item.date}-${item.url}`} className="grid gap-1 py-3 sm:grid-cols-[7rem_minmax(0,1fr)] sm:gap-4">
+                    <span className="font-mono text-xs font-bold capitalize text-muted">
+                      <time dateTime={item.date}>{monthOf(item.date)}</time>
+                    </span>
+                    <span className="leading-relaxed">
+                      {item.text}{" "}
+                      <a
+                        href={item.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="whitespace-nowrap font-mono text-xs text-link underline"
+                      >
+                        {item.sourceLabel ?? "Fonte"} ↗<span className="sr-only"> (abre num novo separador)</span>
+                      </a>
+                    </span>
+                  </li>
+                ))}
+              </ol>
+              {member.inPractice.some((item) => item.aiGenerated) && (
+                <p className="mt-2 font-mono text-[11px] text-muted">{AI_FROM_NEWS}</p>
+              )}
+            </Section>
+          )}
+
           <WhoIs name={member.name} sentences={summary.sentences} />
           {FEATURES.record && path && <RecordsBox records={path.records} kind="government" id={member.id} />}
 
@@ -342,34 +430,26 @@ export default async function GovernmentMemberPage({ params }: Props) {
             </section>
           )}
 
-          {team.length > 0 && (
-            <section aria-labelledby="equipa" className="rounded-2xl border border-line p-4">
-              <h2 id="equipa" className="font-mono text-xs font-bold uppercase tracking-widest">
-                A equipa
+          {member.inOffice && (
+            <section aria-labelledby="perguntas" className="rounded-2xl border border-line p-4">
+              <h2 id="perguntas" className="mb-1 font-mono text-xs font-bold uppercase tracking-widest text-[color:var(--stage-debate)]">
+                Perguntas rápidas
               </h2>
-              {teamNote && <p className="mt-1 text-xs text-muted">{teamNote}</p>}
-              {team.map((group) => (
-                <div key={group.label} className="mt-3">
-                  <p className="mb-1 font-mono text-[10px] uppercase tracking-widest text-muted">{group.label}</p>
-                  <ul className="space-y-0.5">
-                    {group.people.map((person) => (
-                      <li key={person.id}>
-                        <Link
-                          href={`/governo/${person.id}`}
-                          className="flex items-center gap-2.5 rounded-lg px-1.5 py-1.5 hover:bg-surface"
-                        >
-                          <GovernmentPortrait name={person.name} photoUrl={person.photoUrl} size="xs" />
-                          <span className="min-w-0">
-                            <span className="block text-sm font-bold leading-snug">{person.name}</span>
-                            <span className="block text-xs leading-snug text-muted">{person.title}</span>
-                          </span>
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
+              {quickQuestions(kind, member.gender).map((item, index) => (
+                <details key={item.question} open={index < 2} className="border-b border-line py-2.5 last:border-0">
+                  <summary className="cursor-pointer text-sm font-bold">{item.question}</summary>
+                  <p className="mt-1.5 text-sm leading-relaxed text-muted">{item.answer}</p>
+                </details>
               ))}
             </section>
+          )}
+
+          {/* Only the Prime Minister's post is explained so far: it's where every Government starts. */}
+          {ROLE_PATHS.prime_minister && (
+            <Link href={ROLE_PATHS.prime_minister} className="flex flex-col gap-0.5 rounded-2xl border border-line p-4 hover:bg-surface">
+              <span className="font-mono text-[10px] uppercase tracking-widest text-muted">Aprende mais</span>
+              <span className="font-bold">O que faz o Primeiro-Ministro? →</span>
+            </Link>
           )}
 
           <p className="font-mono text-[11px] leading-relaxed text-muted">
@@ -402,10 +482,28 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
   );
 }
 
-function Section({ title, id, children }: { title: string; id?: string; children: React.ReactNode }) {
+function PersonChip({ person, wide = false }: { person: GovernmentMember; wide?: boolean }) {
+  return (
+    <Link
+      href={`/governo/${person.id}`}
+      className={`flex items-center gap-2.5 rounded-xl border border-line bg-paper px-3 py-2 hover:bg-surface ${wide ? "w-full" : ""}`}
+    >
+      <GovernmentPortrait name={person.name} photoUrl={person.photoUrl} size="xs" />
+      <span className="min-w-0">
+        <span className="block text-sm font-bold leading-snug">{person.name}</span>
+        <span className="block text-xs leading-snug text-muted">{person.summary ?? person.title}</span>
+      </span>
+    </Link>
+  );
+}
+
+function Section({ title, id, note, children }: { title: string; id?: string; note?: string; children: React.ReactNode }) {
   return (
     <section id={id} className="mb-10 scroll-mt-20">
-      <h2 className="mb-3 border-b-2 border-ink pb-2 font-mono text-sm font-bold uppercase tracking-widest">{title}</h2>
+      <h2 className="mb-3 border-b-2 border-ink pb-2 font-mono text-sm font-bold uppercase tracking-widest">
+        {title}
+        {note && <span className="font-normal normal-case tracking-normal text-muted"> · {note}</span>}
+      </h2>
       {children}
     </section>
   );
