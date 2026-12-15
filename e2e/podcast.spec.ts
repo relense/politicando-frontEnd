@@ -71,7 +71,7 @@ test("an episode's page: how it was made, where to listen, the show notes, the s
     "https://open.spotify.com/show/6qMcWa60jvf3CqsSZtzPtT",
   );
   await expect(apps.getByRole("link", { name: /^RSS/ })).toHaveAttribute("href", "https://api.politicando.pt/podcast.xml");
-  await expect(apps.getByRole("button", { name: "Copiar a ligação do episódio" })).toBeVisible();
+  await expect(apps.getByRole("button", { name: "Copiar link do episódio" })).toBeVisible();
 
   // The show notes: links open in a new tab; a script and a script link never get through.
   const notes = page.getByRole("region", { name: "Sobre este episódio" });

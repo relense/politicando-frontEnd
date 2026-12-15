@@ -6,7 +6,7 @@ import { cache } from "react";
 import { BreadcrumbLd } from "@/components/BreadcrumbLd";
 import { PartyChips } from "@/components/PartyChips";
 import { ShowNotes } from "@/components/ShowNotes";
-import { AppPills, FollowButton } from "@/components/podcast/AppLinks";
+import { AppPills, FollowButton, ShareButton } from "@/components/podcast/AppLinks";
 import { ChapterList, EpisodePlayer } from "@/components/podcast/EpisodePlayer";
 import { ListeningProvider } from "@/components/podcast/Listening";
 import { NewToday } from "@/components/podcast/When";
@@ -191,10 +191,13 @@ export default async function PodcastEpisodePage({ params }: Props) {
           </div>
 
           <section aria-labelledby="ouvir-na-app" className="mt-5">
-            <h2 id="ouvir-na-app" className="mb-2 font-mono text-[11px] font-bold uppercase tracking-widest text-muted">
-              Ouvir na tua app
-            </h2>
-            <AppPills apps={apps} link={{ url: episodePath(episode.slug), title }} />
+            <div className="mb-2 flex items-center justify-between gap-3">
+              <h2 id="ouvir-na-app" className="font-mono text-[11px] font-bold uppercase tracking-widest text-muted">
+                Ouvir na tua app
+              </h2>
+              <ShareButton url={episodePath(episode.slug)} title={title} variant="copy-text" />
+            </div>
+            <AppPills apps={apps} />
           </section>
         </section>
 

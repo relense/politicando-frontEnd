@@ -1570,11 +1570,14 @@ test("the blog's Podcasts filter lists every episode of our feed, the newest fea
     .first();
   await expect(row).toContainText("Sexta, 11 dez.");
   await expect(row.getByRole("button", { name: "Ouvir: A semana no Parlamento começa com a saúde" })).toBeVisible();
-  // ▶ sits in the middle of the cover.
+  // ▶ sits in the cover's bottom-right corner; the chips and apps take the whole row, from under the cover.
   const cover = await row.locator("span.relative.self-start").first().boundingBox();
   const play = await row.getByRole("button", { name: "Ouvir: A semana no Parlamento começa com a saúde" }).boundingBox();
-  expect(Math.abs(cover!.y + cover!.height / 2 - (play!.y + play!.height / 2))).toBeLessThan(2);
-  expect(Math.abs(cover!.x + cover!.width / 2 - (play!.x + play!.width / 2))).toBeLessThan(2);
+  expect(Math.abs(cover!.x + cover!.width - (play!.x + play!.width))).toBeLessThan(8);
+  expect(Math.abs(cover!.y + cover!.height - (play!.y + play!.height))).toBeLessThan(8);
+  const chipsLine = await row.getByRole("list", { name: "Partidos mencionados" }).boundingBox();
+  expect(Math.abs(chipsLine!.x - cover!.x)).toBeLessThan(2);
+  expect(chipsLine!.y).toBeGreaterThan(cover!.y + cover!.height);
   // Parties, each with its logo, then the topics on the line below.
   const parties = row.getByRole("list", { name: "Partidos mencionados" });
   await expect(parties).toContainText("PS");
