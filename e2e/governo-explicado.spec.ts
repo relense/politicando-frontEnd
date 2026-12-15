@@ -42,7 +42,7 @@ test("the side card: «O cargo» says what the post does, «A pessoa» who they 
   await expect(role).toContainText("Explicação fictícia, numa frase, do cargo de Ministra das Finanças.");
   await expect(role).toContainText("Primeira tarefa.");
   await expect(role).toContainText("Responde a");
-  await expect(role).toContainText("Texto gerado por IA a partir do Decreto-Lei n.º 0-A/2025");
+  await expect(role).toContainText("Texto gerado por IA. Fonte: Decreto-Lei n.º 0-A/2025");
   await card.getByRole("tab", { name: "A pessoa" }).click();
   await expect(card.getByRole("tabpanel")).toContainText("é uma pessoa fictícia");
   await noSeriousA11yIssues(page);
@@ -75,7 +75,7 @@ test("a secretary of state's page: the post explained from their delegation orde
   await expect(page).toHaveURL(/\/governo\/[0-9a-f]{32}$/);
   await expect(page.getByText("Numa frase", { exact: true })).toBeVisible();
   const post = page.locator("#o-cargo");
-  await expect(post).toContainText("Texto gerado por IA a partir do Despacho n.º");
+  await expect(post).toContainText("Texto gerado por IA. Fonte: Despacho n.º");
   await expect(post.getByRole("link", { name: /Despacho n\.º/ })).toHaveAttribute("href", /^https:\/\/diariodarepublica\.pt\//);
   await expect(post).not.toContainText("Porquê");
   await noSeriousA11yIssues(page);

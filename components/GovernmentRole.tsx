@@ -3,13 +3,14 @@ import type { ExplanationSource, GovernmentRole } from "@/lib/types";
 
 /**
  * Where an explanation comes from, and that AI wrote it when it did, naming the source itself: the organic law for a
- * minister, the delegation order (despacho) for a secretary of state. «Texto gerado por IA a partir do Despacho n.º …».
+ * minister, the delegation order (despacho) for a secretary of state. «Texto gerado por IA. Fonte: Despacho n.º …».
  */
 export function ExplanationNote({ source, aiGenerated }: { source: ExplanationSource | null; aiGenerated: boolean }) {
   if (!source && !aiGenerated) return null;
   return (
     <p className="font-mono text-[11px] leading-relaxed text-muted">
-      {aiGenerated ? (source ? "Texto gerado por IA a partir do " : "Texto gerado por IA.") : source ? "Fonte: " : null}
+      {aiGenerated && "Texto gerado por IA. "}
+      {source && "Fonte: "}
       {source &&
         (source.url ? (
           <a href={source.url} target="_blank" rel="noopener noreferrer" className="underline hover:text-ink">

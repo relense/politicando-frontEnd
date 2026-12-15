@@ -523,13 +523,15 @@ function MemberCard({
 /** Under the ministries: that AI wrote the «Trata de» lines, and from which law (each ministry's article is on its page). */
 function LawNote({ seats }: { seats: CouncilSeat[] }) {
   const explained = seats.filter((seat) => seat.summary);
-  if (explained.length === 0) return null;
   // Secretaries of state's lines (in the table and the side card) come from their delegation orders.
   const withSecretaries = seats.some((seat) => seat.secretaries.some((secretary) => secretary.summary));
+  if (explained.length === 0 && !withSecretaries) return null;
   const law = explained.find((seat) => seat.source?.url)?.source ?? null;
   return (
     <p className="mt-3 font-mono text-[11px] leading-relaxed text-muted">
-      {explained.some((seat) => seat.aiGenerated) && <>«Trata de» e «O que faz»: {aiSummariesNote(withSecretaries)} </>}
+      {(explained.some((seat) => seat.aiGenerated) || withSecretaries) && (
+        <>«Trata de» e «O que faz»: {aiSummariesNote(withSecretaries)} </>
+      )}
       {law?.url && (
         <a href={law.url} target="_blank" rel="noopener noreferrer" className="underline hover:text-ink">
           Ler a lei orgânica
