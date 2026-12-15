@@ -371,9 +371,10 @@ export default async function EditorialIndexPage({ searchParams }: Props) {
 
           {podcastOnTop && podcast ? (
             <>
-              {view.page === 1 && <PodcastBox podcast={podcast} episode={episode} headingId="podcast-blog" wide />}
+              {/* With our feed's list, its featured newest episode takes the Spotify box's place. */}
+              {!hasArchive && <PodcastBox podcast={podcast} episode={episode} headingId="podcast-blog" wide />}
               {archive && hasArchive ? (
-                <EpisodeArchive archive={archive} pageHref={(page) => pathOf(view, { page })} className={view.page === 1 ? "mt-8" : ""} />
+                <EpisodeArchive archive={archive} pageHref={(page) => pathOf(view, { page })} />
               ) : (
                 <EpisodeList podcast={podcast} episodes={earlier} className="mt-8" />
               )}
@@ -538,11 +539,9 @@ export default async function EditorialIndexPage({ searchParams }: Props) {
       {/* The podcast, at the end of the blog: the newest episode, ready to play here or in Spotify. */}
       {podcast && !podcastOnTop && (
         <>
-          {view.page === 1 || !hasArchive ? (
-            <PodcastBox podcast={podcast} episode={episode} headingId="podcast-blog" className="mt-12" wide />
-          ) : null}
+          {!hasArchive && <PodcastBox podcast={podcast} episode={episode} headingId="podcast-blog" className="mt-12" wide />}
           {archive && hasArchive ? (
-            <EpisodeArchive archive={archive} pageHref={(page) => pathOf(view, { page })} className="mt-8" />
+            <EpisodeArchive archive={archive} pageHref={(page) => pathOf(view, { page })} className="mt-12" />
           ) : (
             <EpisodeList podcast={podcast} episodes={earlier} className="mt-8" />
           )}

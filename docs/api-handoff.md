@@ -37,6 +37,15 @@ only `lib/api/` knows their shape. For local work, run either the mock (`npm run
   for covers; deputies, Government and President already skip it for anything but their source hosts). Once the CDN
   addresses are in production, the `/fotos/deputados/[id]` proxy route and its `localPatterns` entry can go.
 
+- **Podcast episode pages, round 2 (backend PR #92, contract in its `docs/podcast-api.md`):** `parties`, `topics`,
+  `chapters` and `spotifyUrl` on every episode; `scriptHtml` and `related` on the detail; `slug` on `GET /podcast/latest`.
+  All read (`lib/api/podcast.ts`); an episode without them shows no chips, chapters, script or «Ler mais». One list:
+  the Spotify-era episodes are the same ones, all with pages.
+  - **Still open:** an email when a new episode is out (owner's choice; no contract yet). Until then the pages say
+    «Segue o podcast na tua app».
+  - Other apps (Apple Podcasts, YouTube Music, Pocket Casts, Amazon Music): fill the show's address in `PODCAST_APPS`
+    (`lib/site.ts`) when it goes live there.
+
 - **Não inscritos and leader checks (backend PR #84):**
   - `GET /parliament` gives seats and groups with `group: "Ninsc"` and `party: null`. The frontend reads them as a grey
     «Não inscritos» bench (`NON_ATTACHED` in `lib/parliament.ts`), and the parties page has a card for them. Before
@@ -67,19 +76,6 @@ only `lib/api/` knows their shape. For local work, run either the mock (`npm run
   map's names don't add up to the seats), `council.source` (`{ name, url, asOf }`, `asOf` the latest rectification), and
   on a parish `juntaPresident` (`{ name, list, label, parties, election }`). The frontend reads them already
   (`lib/api/places.ts`); without them the page keeps the seats only.
-
-## Asked: podcast episode pages (14 Dec 2026)
-
-The frontend reads `GET /podcast/episodes` and `GET /podcast/episodes/:slug` as the backend described them: every
-episode on the blog's Podcasts filter (`/podcast` redirects there), and `/podcast/[slug]` for each one. Until the
-endpoints answer, the filter keeps Spotify's latest episodes. Three things are asked:
-
-- **`slug` on `GET /podcast/latest`:** the play bar's title links to that episode's page. Read already
-  (`lib/api/podcast.ts`); until it comes, the title isn't a link.
-- **`spotifyUrl` on each episode** (list and detail): the exact episode on Spotify, null until it's there. Read already;
-  until then «Ouvir no Spotify» opens the show.
-- **Which episodes are listed:** only those published through Studio, or also the ones read from Spotify since
-  2026-11-18? Each needs a slug and an `audioUrl`, or it can't have a page.
 
 ## Open, not confirmed
 

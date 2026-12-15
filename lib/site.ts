@@ -17,6 +17,25 @@ export const LEGAL_UPDATED = "2026-12-10";
 /** Our podcast's show on Spotify: its player always starts on the newest episode, so this never changes. */
 export const PODCAST_SHOW_URL = "https://open.spotify.com/show/6qMcWa60jvf3CqsSZtzPtT";
 
+/** Our own feed, for any podcast app. */
+export const PODCAST_FEED_URL = "https://api.politicando.pt/podcast.xml";
+/**
+ * The apps where the show can be followed, in this order. Only those with an address are shown: fill one in when the
+ * show goes live there (its show page), and its icon appears on every episode and on the list.
+ */
+export const PODCAST_APPS: {
+  key: "spotify" | "apple" | "youtube-music" | "pocket-casts" | "amazon-music" | "rss";
+  name: string;
+  url: string | null;
+}[] = [
+  { key: "spotify", name: "Spotify", url: PODCAST_SHOW_URL },
+  { key: "apple", name: "Apple Podcasts", url: null },
+  { key: "youtube-music", name: "YouTube Music", url: null },
+  { key: "pocket-casts", name: "Pocket Casts", url: null },
+  { key: "amazon-music", name: "Amazon Music", url: null },
+  { key: "rss", name: "RSS", url: PODCAST_FEED_URL },
+];
+
 export const X_HANDLE = "@politicando_pt";
 
 /** Our profiles elsewhere: the footer, the side menu, and the structured data that tells Google they are ours. */

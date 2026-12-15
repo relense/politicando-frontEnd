@@ -6,6 +6,7 @@ import { PODCAST_SHOW_URL } from "@/lib/site";
 import { isAllowedCover } from "@/lib/podcastCovers";
 import { parseShowNotes, type ShowNode } from "@/lib/showNotes";
 import { decodeEntities } from "#decode-entities";
+import { editorialPath } from "@/lib/editorial";
 
 /** The newest episode, for the player-style bar: shown without loading anything from Spotify in the reader's browser. */
 export type PodcastEpisode = {
@@ -153,11 +154,20 @@ export type PodcastFeedEpisode = {
   spotifyUrl: string | null;
   /** How it was made: script by AI, synthetic voice, reviewed by a person. AI and synthetic unless the API says not. */
   ai: { script: boolean; syntheticVoice: boolean; reviewed: boolean };
+  /** The parties and subjects it covers, as chips; [] until the API sends them (asked: round 2). */
+  parties: { slug: string; acronym: string }[];
+  topics: { slug: string; label: string }[];
+  /** Its parts, in order from 0 (seconds); [] when the API sends none. */
+  chapters: { start: number; title: string }[];
 };
 
 export type PodcastEpisodeDetail = PodcastFeedEpisode & {
   /** The show notes, cleaned (lib/showNotes.ts). */
   notes: ShowNode[];
+  /** The episode's script, cleaned the same way; [] when there is none. */
+  script: ShowNode[];
+  /** A blog post about its main story, for «Ler mais». */
+  related: { path: string; title: string; excerpt: string | null; readingMinutes: number | null } | null;
   /** The one before (older) and after (newer), for the navigation. */
   previous: { slug: string; title: string } | null;
   next: { slug: string; title: string } | null;
@@ -184,7 +194,20 @@ const feedEpisodeSchema = z.object({
   aiGenerated: z.boolean().nullish().catch(null),
   syntheticVoice: z.boolean().nullish().catch(null),
   humanReviewed: z.boolean().nullish().catch(null),
+  parties: z.array(z.unknown()).catch([]).nullish(),
+  topics: z.array(z.unknown()).catch([]).nullish(),
+  chapters: z.array(z.unknown()).catch([]).nullish(),
 });
+
+const partySchema = z.object({ slug: z.string().regex(/^[a-z0-9-]+$/), acronym: z.string().trim().min(1) });
+const topicSchema = z.object({ slug: z.string().regex(/^[a-z0-9-]+$/), label: z.string().trim().min(1) });
+const chapterSchema = z.object({ start: z.number().nonnegative(), title: z.string().trim().min(1) });
+/** Each item on its own: a malformed one is left out, not the whole list. */
+const each = <T>(items: unknown[] | null | undefined, schema: z.ZodType<T>): T[] =>
+  (items ?? []).flatMap((item) => {
+    const parsed = schema.safeParse(item);
+    return parsed.success ? [parsed.data] : [];
+  });
 
 const neighbourSchema = z
   .object({ slug: z.string().refine(isEpisodeSlug), title: z.string().trim().min(1) })
@@ -192,7 +215,24 @@ const neighbourSchema = z
   .catch(null)
   .transform((value) => value ?? null);
 
-const detailSchema = z.object({ descriptionHtml: z.string().nullish().catch(null), previous: neighbourSchema, next: neighbourSchema });
+const relatedSchema = z
+  .object({
+    kind: z.literal("editorial"),
+    slug: z.string().regex(/^[a-z0-9-]+$/),
+    title: z.string().trim().min(1),
+    excerpt: z.string().nullish().catch(null),
+    readingMinutes: z.number().positive().nullish().catch(null),
+  })
+  .nullish()
+  .catch(null);
+
+const detailSchema = z.object({
+  descriptionHtml: z.string().nullish().catch(null),
+  scriptHtml: z.string().nullish().catch(null),
+  related: relatedSchema,
+  previous: neighbourSchema,
+  next: neighbourSchema,
+});
 
 const pageSchema = z.object({
   items: z.array(z.unknown()).catch([]),
@@ -226,6 +266,9 @@ export function mapEpisode(value: unknown): PodcastFeedEpisode | null {
     audioBytes: episode.audioBytes ?? null,
     spotifyUrl: spotify?.kind === "episode" ? spotify.url : null,
     ai: { script: episode.aiGenerated ?? true, syntheticVoice: episode.syntheticVoice ?? true, reviewed: episode.humanReviewed ?? false },
+    parties: each(episode.parties, partySchema),
+    topics: each(episode.topics, topicSchema),
+    chapters: each(episode.chapters, chapterSchema).sort((a, b) => a.start - b.start),
   };
 }
 
@@ -254,6 +297,15 @@ export async function getEpisode(slug: string): Promise<PodcastEpisodeDetail | n
     return {
       ...episode,
       notes: parseShowNotes(detail.data.descriptionHtml ?? ""),
+      script: parseShowNotes(detail.data.scriptHtml ?? ""),
+      related: detail.data.related
+        ? {
+            path: editorialPath(detail.data.related.slug),
+            title: plain(detail.data.related.title),
+            excerpt: detail.data.related.excerpt ? plain(detail.data.related.excerpt) : null,
+            readingMinutes: detail.data.related.readingMinutes ?? null,
+          }
+        : null,
       previous: detail.data.previous,
       next: detail.data.next,
     };
