@@ -10,8 +10,26 @@ const day = (offset: number) => {
 /** An instant on that day at that Lisbon hour (winter or summer, the offset is close enough for a mock). */
 const at = (offset: number, time: string) => new Date(`${day(offset)}T${time}:00Z`).toISOString();
 
-/** Fictional events, always in the coming days, in the shape of the backend contract (docs/agenda-api.md in the backend repo). */
+/** Fictional events, in the coming days (and one that started earlier today), in the shape of the backend contract (docs/agenda-api.md in the backend repo). */
 const items = () => [
+  // Started two hours ago: /agenda hides it unless asked for.
+  {
+    id: "audicao-comecou",
+    kind: "parliament",
+    title: "Audição de exemplo que já começou",
+    summary: null,
+    start: new Date(Date.now() - 2 * 3_600_000).toISOString(),
+    end: null,
+    allDay: false,
+    status: "scheduled",
+    place: null,
+    online: null,
+    attend: { open: false, how: null, url: null },
+    organizer: "Assembleia da República",
+    parties: [],
+    sourceUrl: "https://example.com/agenda-parlamento",
+    featured: false,
+  },
   {
     id: "plenario-1",
     kind: "parliament",

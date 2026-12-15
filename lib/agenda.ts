@@ -238,18 +238,15 @@ export function nextEventOf(items: AgendaItem[], now: number): AgendaItem | null
 }
 
 /**
- * Where /agenda opens: the latest timed event that already started (it may still be running: the Parliament rarely
- * says when things end), with the earlier ones above it. Null when nothing started yet, or when that event is first
- * on the page anyway.
+ * Over for the reader: a timed event that started more than an hour ago, unless its own end says it's still on.
+ * /agenda hides these; «Mostrar os que já começaram» brings them back. All-day events stay all day.
  */
-export function focusEventOf(items: AgendaItem[], now: number): string | null {
-  let latest: number | null = null;
-  items.forEach((item, index) => {
-    if (item.allDay || item.status === "cancelled") return;
-    const start = Date.parse(item.start);
-    if (Number.isFinite(start) && start <= now) latest = index;
-  });
-  return latest === null || latest === 0 ? null : items[latest]!.id;
+export function isOver(item: AgendaItem, now: number): boolean {
+  if (item.allDay) return false;
+  const start = Date.parse(item.start);
+  if (!Number.isFinite(start) || start > now - 3_600_000) return false;
+  const end = item.end ? Date.parse(item.end) : NaN;
+  return !(Number.isFinite(end) && end > now);
 }
 
 /** A month ("2026-12") in weeks from Monday, each day as "2026-12-01", null for the blanks before the 1st and after the last day. */

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   daysOfEvents,
-  focusEventOf,
+  isOver,
   isLive,
   mapUrl,
   monthGrid,
@@ -159,31 +159,21 @@ describe("nextEventOf: the front page's «Próximo evento»", () => {
   });
 });
 
-describe("focusEventOf: where /agenda opens", () => {
+describe("isOver: /agenda hides what started more than an hour ago", () => {
   const at = (id: string, start: string, extra: Partial<AgendaItem> = {}): AgendaItem => ({ ...base, id, start, end: null, ...extra });
-  const evening = Date.parse("2026-12-11T20:32:00Z");
-  it("is the latest event that already started, so 09:00 and 10:00 stay above it (11 Dec at 20:32)", () => {
-    const items = [
-      at("hearing", "2026-12-11T09:00:00+00:00"),
-      at("plenary", "2026-12-11T10:00:00+00:00"),
-      at("late", "2026-12-11T21:00:00+00:00"),
-    ];
-    expect(focusEventOf(items, evening)).toBe("plenary");
-    expect(focusEventOf(items, Date.parse("2026-12-11T10:40:00Z"))).toBe("plenary");
+  const now = Date.parse("2026-12-15T21:00:00Z");
+  it("hides a timed event once an hour has passed since it started", () => {
+    expect(isOver(at("morning", "2026-12-15T08:30:00Z"), now)).toBe(true);
+    expect(isOver(at("hour", "2026-12-15T20:00:00Z"), now)).toBe(true);
   });
-  it("is none before anything started, or when the latest started is already first on the page", () => {
-    const items = [at("hearing", "2026-12-11T09:00:00+00:00"), at("plenary", "2026-12-11T10:00:00+00:00")];
-    expect(focusEventOf(items, Date.parse("2026-12-11T08:00:00Z"))).toBeNull();
-    expect(focusEventOf(items, Date.parse("2026-12-11T09:30:00Z"))).toBeNull();
+  it("keeps one that started less than an hour ago, or hasn't started", () => {
+    expect(isOver(at("recent", "2026-12-15T20:01:00Z"), now)).toBe(false);
+    expect(isOver(at("later", "2026-12-15T22:00:00Z"), now)).toBe(false);
   });
-  it("skips all-day and cancelled events", () => {
-    const items = [
-      at("day", "2026-12-11", { allDay: true }),
-      at("hearing", "2026-12-11T09:00:00+00:00"),
-      at("cancelled", "2026-12-11T10:00:00+00:00", { status: "cancelled" }),
-      at("late", "2026-12-11T21:00:00+00:00"),
-    ];
-    expect(focusEventOf(items, evening)).toBe("hearing");
+  it("keeps one still running by its own end, and all-day events", () => {
+    expect(isOver(at("congress", "2026-12-15T09:00:00Z", { end: "2026-12-15T23:00:00Z" }), now)).toBe(false);
+    expect(isOver(at("congress", "2026-12-15T09:00:00Z", { end: "2026-12-15T18:00:00Z" }), now)).toBe(true);
+    expect(isOver(at("day", "2026-12-15", { allDay: true }), now)).toBe(false);
   });
 });
 

@@ -1036,6 +1036,14 @@ test("agenda: what is coming by day, filters, how to attend, add to calendar, an
   await expect(page).toHaveURL(/\/agenda$/);
   await expect(page.getByRole("heading", { level: 1, name: "Agenda política" })).toBeVisible();
   await expect(page.getByText("4 eventos")).toBeVisible();
+  // What started more than an hour ago is hidden, and the page doesn't jump anywhere; the filter shows it.
+  await expect(page.getByRole("article", { name: "Audição de exemplo que já começou" })).toHaveCount(0);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  await page.getByRole("link", { name: "Mostrar os que já começaram (1)" }).click();
+  await expect(page).toHaveURL(/anteriores=1/);
+  await expect(page.getByRole("article", { name: "Audição de exemplo que já começou" })).toBeVisible();
+  await expect(page.getByText("5 eventos")).toBeVisible();
+  await page.goto("/agenda");
   await expect(page.getByRole("heading", { level: 2, name: /^Amanhã · / })).toBeVisible();
   const debate = page.getByRole("article", { name: "Debate quinzenal com o Primeiro-Ministro" });
   await expect(debate).toContainText("Aberto ao público");
