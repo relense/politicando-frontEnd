@@ -180,7 +180,10 @@ describe("Government and votes", () => {
     expect(finance.source).toEqual({ label: expect.stringContaining("Decreto-Lei"), url: expect.stringMatching(/^https:\/\//) });
     expect(finance.aiGenerated).toBe(true);
     expect(finance.minister?.summary).toBeTruthy();
-    expect(finance.secretaries[0]!.summary).toBeNull();
+    // Secretaries of state have one too, from their delegation order; one with no order found yet has none.
+    expect(finance.secretaries[0]!.summary).toBeTruthy();
+    const education = parsed.ministries.find((ministry) => ministry.area === "educacao")!;
+    expect(education.secretaries[0]!.summary).toBeNull();
 
     const older = governmentSchema.parse({
       ...government,

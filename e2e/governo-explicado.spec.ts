@@ -42,7 +42,7 @@ test("the side card: «O cargo» says what the post does, «A pessoa» who they 
   await expect(role).toContainText("Explicação fictícia, numa frase, do cargo de Ministra das Finanças.");
   await expect(role).toContainText("Primeira tarefa.");
   await expect(role).toContainText("Responde a");
-  await expect(role).toContainText("Texto gerado por IA a partir da lei orgânica do Governo.");
+  await expect(role).toContainText("Texto gerado por IA a partir do Decreto-Lei n.º 0-A/2025");
   await card.getByRole("tab", { name: "A pessoa" }).click();
   await expect(card.getByRole("tabpanel")).toContainText("é uma pessoa fictícia");
   await noSeriousA11yIssues(page);
@@ -67,11 +67,37 @@ test("a member's page: in one sentence, what the post does, where it fits, what 
   await noSeriousA11yIssues(page);
 });
 
-test("a secretary of state's page, with no post explained yet, shows where they fit and nothing empty", async ({ page }) => {
+test("a secretary of state's page: the post explained from their delegation order, no «de Estado» note", async ({ page }) => {
   await page.goto("/governo");
   const members = page.getByRole("region", { name: "Todos os membros do Governo" });
   await members.getByRole("button", { name: /^Secretários de Estado/ }).click();
-  await members.getByRole("row").nth(1).getByRole("link").click();
+  await members.getByRole("link", { name: /Rui Albergaria/ }).click();
+  await expect(page).toHaveURL(/\/governo\/[0-9a-f]{32}$/);
+  await expect(page.getByText("Numa frase", { exact: true })).toBeVisible();
+  const post = page.locator("#o-cargo");
+  await expect(post).toContainText("Texto gerado por IA a partir do Despacho n.º");
+  await expect(post.getByRole("link", { name: /Despacho n\.º/ })).toHaveAttribute("href", /^https:\/\/diariodarepublica\.pt\//);
+  await expect(post).not.toContainText("Porquê");
+  await noSeriousA11yIssues(page);
+});
+
+test("a minister's team: their secretaries' lines say they come from the delegation orders too", async ({ page }) => {
+  await page.goto("/governo");
+  await page
+    .getByRole("list", { name: "Ministérios" })
+    .getByRole("button", { name: /Finanças/ })
+    .click();
+  await page.getByRole("region", { name: "Teresa Monforte" }).getByRole("link", { name: "Abrir página completa" }).click();
+  await expect(page.locator("#onde-encaixa")).toContainText(
+    "O que cada um faz: texto gerado por IA a partir da lei orgânica do Governo e dos despachos de delegação de competências.",
+  );
+});
+
+test("a secretary of state with no delegation order found yet shows where they fit and nothing empty", async ({ page }) => {
+  await page.goto("/governo");
+  const members = page.getByRole("region", { name: "Todos os membros do Governo" });
+  await members.getByRole("button", { name: /^Secretários de Estado/ }).click();
+  await members.getByRole("link", { name: /Carla Meireles/ }).click();
   await expect(page).toHaveURL(/\/governo\/[0-9a-f]{32}$/);
   await expect(page.getByText("Numa frase", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "O que faz este cargo" })).toHaveCount(0);

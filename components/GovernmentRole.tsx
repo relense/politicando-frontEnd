@@ -1,26 +1,25 @@
-import { AI_FROM_LAW, titleNoteHeading } from "@/lib/governmentExplained";
+import { titleNoteHeading } from "@/lib/governmentExplained";
 import type { ExplanationSource, GovernmentRole } from "@/lib/types";
 
-/** Where an explanation comes from, and that AI wrote it when it did: «Texto gerado por IA a partir da lei orgânica…». */
+/**
+ * Where an explanation comes from, and that AI wrote it when it did, naming the source itself: the organic law for a
+ * minister, the delegation order (despacho) for a secretary of state. «Texto gerado por IA a partir do Despacho n.º …».
+ */
 export function ExplanationNote({ source, aiGenerated }: { source: ExplanationSource | null; aiGenerated: boolean }) {
   if (!source && !aiGenerated) return null;
   return (
     <p className="font-mono text-[11px] leading-relaxed text-muted">
-      {aiGenerated && <>{AI_FROM_LAW} </>}
-      {source && (
-        <>
-          Fonte:{" "}
-          {source.url ? (
-            <a href={source.url} target="_blank" rel="noopener noreferrer" className="underline hover:text-ink">
-              {source.label}
-              <span className="sr-only"> (abre num novo separador)</span>
-            </a>
-          ) : (
-            source.label
-          )}
-          .
-        </>
-      )}
+      {aiGenerated ? (source ? "Texto gerado por IA a partir do " : "Texto gerado por IA.") : source ? "Fonte: " : null}
+      {source &&
+        (source.url ? (
+          <a href={source.url} target="_blank" rel="noopener noreferrer" className="underline hover:text-ink">
+            {source.label}
+            <span className="sr-only"> (abre num novo separador)</span>
+          </a>
+        ) : (
+          source.label
+        ))}
+      {source && "."}
     </p>
   );
 }

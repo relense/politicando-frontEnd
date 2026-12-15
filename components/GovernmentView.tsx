@@ -9,7 +9,7 @@ import { durationLabel } from "@/lib/history";
 import { toneColor, type StageTone } from "@/lib/initiatives";
 import { partyColor } from "@/lib/parliament";
 import type { ExplanationSource, Government, GovernmentMember, Party } from "@/lib/types";
-import { AI_FROM_LAW, ROLE_PATHS } from "@/lib/governmentExplained";
+import { aiSummariesNote, ROLE_PATHS } from "@/lib/governmentExplained";
 import { HowAGovernmentIsBorn, WhoIsWho } from "./GovernmentExplainer";
 import { GovernmentPortrait } from "./GovernmentPortrait";
 import { Duties, ExplanationNote, OneLiner, TitleNote } from "./GovernmentRole";
@@ -524,12 +524,12 @@ function MemberCard({
 function LawNote({ seats }: { seats: CouncilSeat[] }) {
   const explained = seats.filter((seat) => seat.summary);
   if (explained.length === 0) return null;
+  // Secretaries of state's lines (in the table and the side card) come from their delegation orders.
+  const withSecretaries = seats.some((seat) => seat.secretaries.some((secretary) => secretary.summary));
   const law = explained.find((seat) => seat.source?.url)?.source ?? null;
   return (
     <p className="mt-3 font-mono text-[11px] leading-relaxed text-muted">
-      {explained.some((seat) => seat.aiGenerated) && (
-        <>«Trata de» e «O que faz»: {AI_FROM_LAW.charAt(0).toLowerCase() + AI_FROM_LAW.slice(1)} </>
-      )}
+      {explained.some((seat) => seat.aiGenerated) && <>«Trata de» e «O que faz»: {aiSummariesNote(withSecretaries)} </>}
       {law?.url && (
         <a href={law.url} target="_blank" rel="noopener noreferrer" className="underline hover:text-ink">
           Ler a lei orgânica
