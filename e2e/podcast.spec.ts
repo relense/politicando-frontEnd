@@ -71,7 +71,7 @@ test("an episode's page: how it was made, where to listen, the show notes, the s
     "https://open.spotify.com/show/6qMcWa60jvf3CqsSZtzPtT",
   );
   await expect(apps.getByRole("link", { name: /^RSS/ })).toHaveAttribute("href", "https://api.politicando.pt/podcast.xml");
-  await expect(apps.getByRole("button", { name: "Copiar a ligação do episódio" })).toBeVisible();
+  await expect(apps.getByRole("button", { name: "Copiar link do episódio" })).toBeVisible();
 
   // The show notes: links open in a new tab; a script and a script link never get through.
   const notes = page.getByRole("region", { name: "Sobre este episódio" });
@@ -187,6 +187,30 @@ test("the podcast box on the home page plays our newest episode right there; the
   await box.getByRole("button", { name: "Pausa: O Orçamento na reta final, explicado" }).click();
   await noSeriousA11yIssues(page);
   expect(spotify).toEqual([]);
+});
+
+test("«Copiar link» copies the episode's address and says so in its own place, even on a narrow phone", async ({
+  page,
+  context,
+  browserName,
+}) => {
+  test.skip(browserName !== "chromium", "clipboard permissions");
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.setViewportSize({ width: 320, height: 800 });
+  await stubCdn(page);
+  await page.goto(FIRST);
+  const apps = page.getByRole("region", { name: "Ouvir na tua app" });
+  // Its name changes with its text, so it's found by either.
+  const button = apps.getByRole("button", { name: /^(Copiar link do episódio|Ligação copiada)$/ });
+  await expect(button).toHaveAccessibleName("Copiar link do episódio");
+  await button.click();
+  await expect(button).toHaveText("Ligação copiada");
+  await expect(apps.getByRole("status")).toHaveText("Ligação copiada");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(new URL(FIRST, page.url()).href);
+  const heading = await apps.getByRole("heading", { name: "Ouvir na tua app" }).boundingBox();
+  const done = await button.boundingBox();
+  expect(done!.x).toBeGreaterThanOrEqual(heading!.x + heading!.width);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false);
 });
 
 for (const colorScheme of ["light", "dark"] as const) {
