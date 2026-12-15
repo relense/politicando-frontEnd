@@ -191,7 +191,7 @@ describe("GovernmentView", () => {
     const card = screen.getByRole("region", { name: ministry.minister!.name });
     expect(window.location.search).toBe(`?membro=${ministry.minister!.id}`);
     expect(within(card).getByText(/na ordem protocolar/)).toBeInTheDocument();
-    expect(within(card).getByRole("link", { name: /Percurso e notícias/ })).toHaveAttribute("href", `/governo/${ministry.minister!.id}`);
+    expect(within(card).getByRole("link", { name: "Abrir página completa" })).toHaveAttribute("href", `/governo/${ministry.minister!.id}`);
 
     const secretary = ministry.secretaries[0]!;
     await user.click(within(card).getByRole("button", { name: new RegExp(secretary.name) }));

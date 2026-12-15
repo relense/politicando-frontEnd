@@ -44,8 +44,9 @@ export default async function GovernmentPage({ searchParams }: Props) {
         Quem <span className="bg-[linear-gradient(transparent_55%,var(--marker)_55%,var(--marker)_92%,transparent_92%)] px-1">governa</span>
       </h1>
       <p className="mt-2 max-w-2xl leading-relaxed text-muted">
-        {government?.startDate && `Em funções desde ${formatLongDate(government.startDate)}. `}O Governo não é o Parlamento: é nomeado, não
-        é eleito, e quem vem do Parlamento suspende o mandato de deputado.{" "}
+        O Governo é a equipa que dirige o país no dia a dia: decide como se gasta o dinheiro público, aprova decretos e põe as leis em
+        prática. Não é o Parlamento: é nomeado, não é eleito, e quem vem do Parlamento suspende o mandato de deputado.
+        {government?.startDate && ` Em funções desde ${formatLongDate(government.startDate)}.`}{" "}
         <Link href="/parlamento#orgaos-titulo" className="text-link underline">
           Qual é a diferença?
         </Link>
