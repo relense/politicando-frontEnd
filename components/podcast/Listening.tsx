@@ -156,7 +156,9 @@ export function ListeningProvider({ children }: { children: ReactNode }) {
       setState((previous) => ({ ...previous, position: Math.max(0, seconds) }));
       if (play && player.paused) void player.play().catch(() => undefined);
       // Moved but not playing: keep the new place, as a pause would.
-      if (!play && player.paused && player.duration > 0) saveProgress(episode.slug, player.currentTime, player.duration);
+      // (Its length from the feed when the audio hasn't loaded yet, as on a row's bar.)
+      const length = player.duration > 0 ? player.duration : (episode.durationSeconds ?? 0);
+      if (!play && player.paused && length > 0) saveProgress(episode.slug, Math.max(0, seconds), length);
     },
     skip: (seconds) => {
       const player = audio.current;
@@ -211,12 +213,12 @@ export function PlayButton({
 }: {
   episode: Playable;
   title: string;
-  size?: "sm" | "md" | "lg";
+  size?: "xs" | "sm" | "md" | "lg";
   className?: string;
 }) {
   const listening = useListening();
   const playing = listening.current === episode.slug && listening.playing;
-  const sizes = { sm: "size-9", md: "size-12", lg: "size-14" };
+  const sizes = { xs: "size-7", sm: "size-9", md: "size-12", lg: "size-14" };
   return (
     <button
       type="button"
