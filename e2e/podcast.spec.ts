@@ -157,6 +157,39 @@ test("the player: plays our own audio, skips, follows the chapters, and remember
   await expect(page.getByRole("slider", { name: "Posição no episódio" })).toHaveAttribute("aria-valuetext", /^1:2\d de/);
 });
 
+test("a row's ▶ plays the episode in the list; its yellow bar shows from the first second, drags, and tells the time under the pointer", async ({
+  page,
+}) => {
+  await stubCdn(page);
+  await page.goto("/editorial?tipo=podcast");
+  const list = page.getByRole("region", { name: /^Todos os episódios/ });
+  const row = list
+    .locator("li")
+    .filter({ has: page.getByRole("heading", { name: "A semana no Parlamento começa com a saúde" }) })
+    .first();
+  await expect(row).not.toContainText("Faltam");
+  await row.getByRole("button", { name: "Ouvir: A semana no Parlamento começa com a saúde" }).click();
+  await expect(row.getByRole("button", { name: "Pausa: A semana no Parlamento começa com a saúde" })).toBeVisible();
+  await expect(row).toContainText(/Faltam [56] min/);
+  const bar = row.getByRole("slider", { name: "Posição em: A semana no Parlamento começa com a saúde" });
+  await expect(bar).toBeVisible();
+  // Paused, the bar can be dragged to another place, and the hover shows the time under the pointer.
+  await row.getByRole("button", { name: "Pausa: A semana no Parlamento começa com a saúde" }).click();
+  const box = (await bar.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(row.getByText(/^[23]:\d\d$/)).toBeVisible();
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.8, box.y + box.height / 2, { steps: 5 });
+  await page.mouse.up();
+  await expect(bar).toHaveAttribute("aria-valuetext", /^[45]:\d\d de \d:\d\d$/);
+  await expect(row).toContainText(/Faltam 1 min|Faltam 2 min/);
+  await expect(row.getByRole("button", { name: "Ouvir: A semana no Parlamento começa com a saúde" })).toBeVisible();
+  // ▶ is small and in the cover's corner, not over half of it.
+  const cover = await row.locator("span.relative.self-start").first().boundingBox();
+  const pause = await row.getByRole("button", { name: "Ouvir: A semana no Parlamento começa com a saúde" }).boundingBox();
+  expect(pause!.width).toBeLessThan(cover!.width / 2.5);
+});
+
 test("an episode that doesn't exist is the normal not-found page", async ({ page }) => {
   const response = await page.goto("/podcast/2020-01-01-nao-existe");
   expect(response?.status()).toBe(404);
