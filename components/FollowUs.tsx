@@ -88,7 +88,7 @@ export function FollowCard({ headingId = "segue-o-politicando" }: { headingId?: 
     >
       <p className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--accent)]">Segue o Politicando</p>
       <h2 id={headingId} className="mt-1.5 max-w-xl pr-8 text-xl font-bold leading-snug">
-        As notícias de hoje, explicadas em 60 segundos, no TikTok e no Instagram.
+        As notícias de hoje, explicadas em 60 segundos, no TikTok, no Instagram e no YouTube.
       </h2>
       <SocialLinks variant="pills" className="mt-4" />
       <button

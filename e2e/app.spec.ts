@@ -1619,6 +1619,10 @@ test("our profiles: X and the podcast in the footer and the menu, and in the sit
     "href",
     "https://www.tiktok.com/@politicandopt",
   );
+  await expect(footer.getByRole("link", { name: /@politicando_pt no YouTube/ })).toHaveAttribute(
+    "href",
+    "https://www.youtube.com/@politicando_pt",
+  );
   await expect(footer.getByRole("link", { name: /politicando\.pt no Facebook/ })).toHaveAttribute(
     "href",
     "https://www.facebook.com/politicando.pt/",
@@ -1636,7 +1640,7 @@ test("our profiles: X and the podcast in the footer and the menu, and in the sit
   await expect(page.locator('meta[name="twitter:site"]')).toHaveAttribute("content", "@politicando_pt");
   const site = await page.locator('script[type="application/ld+json"]').allTextContents();
   expect(site.join("")).toContain(
-    '"sameAs":["https://x.com/politicando_pt","https://www.instagram.com/politicando.pt/","https://www.facebook.com/politicando.pt/","https://www.tiktok.com/@politicandopt","https://www.threads.com/@politicando.pt","https://open.spotify.com/show/6qMcWa60jvf3CqsSZtzPtT"]',
+    '"sameAs":["https://x.com/politicando_pt","https://www.instagram.com/politicando.pt/","https://www.facebook.com/politicando.pt/","https://www.tiktok.com/@politicandopt","https://www.youtube.com/@politicando_pt","https://www.threads.com/@politicando.pt","https://open.spotify.com/show/6qMcWa60jvf3CqsSZtzPtT"]',
   );
 });
 
@@ -1659,6 +1663,10 @@ test("follow us: rarely in the feed until dismissed, at the side column's end, i
   await expect(card.getByRole("link", { name: /@politicandopt no TikTok/ })).toHaveAttribute(
     "href",
     "https://www.tiktok.com/@politicandopt",
+  );
+  await expect(card.getByRole("link", { name: /@politicando_pt no YouTube/ })).toHaveAttribute(
+    "href",
+    "https://www.youtube.com/@politicando_pt",
   );
   await noSeriousA11yIssues(page);
   await card.getByRole("button", { name: "Dispensar" }).click();
