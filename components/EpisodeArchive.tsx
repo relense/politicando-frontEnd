@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { PartyChips } from "@/components/PartyChips";
+import { partyPath } from "@/lib/parties";
 import { AppIcons, ShareButton } from "@/components/podcast/AppLinks";
 import { ListeningProvider, PlayButton } from "@/components/podcast/Listening";
 import { ListeningBar, ListeningLabel } from "@/components/podcast/RowProgress";
@@ -93,7 +93,7 @@ export function EpisodeArchive({
 }
 
 function Cover({ episode, size, behindPlay = false }: { episode: PodcastFeedEpisode; size: "md" | "lg"; behindPlay?: boolean }) {
-  const box = size === "lg" ? "size-20 sm:size-24" : "size-16 sm:size-[72px]";
+  const box = size === "lg" ? "size-24 sm:size-32" : "size-20 sm:size-24";
   return (
     <span className={`relative block shrink-0 overflow-hidden rounded-xl bg-surface ${box}`}>
       {episode.imageUrl ? (
@@ -119,19 +119,28 @@ function Cover({ episode, size, behindPlay = false }: { episode: PodcastFeedEpis
   );
 }
 
-/** The parties (each with its logo, opening its page), and the topics on the line below. */
+const CHIP = "flex h-6 items-center rounded-full border border-[var(--chip-line)] px-2.5 font-mono text-[11px] font-medium";
+
+/** The parties as plain acronyms (each opening its page), then the topics, on one line: the owner's design. */
 function Chips({ episode }: { episode: PodcastFeedEpisode }) {
   if (episode.parties.length === 0 && episode.topics.length === 0) return null;
   return (
-    <div className="relative z-10 flex flex-col items-start gap-1.5">
-      <PartyChips parties={episode.parties.map((party) => ({ ...party, name: party.name ?? party.acronym }))} />
+    <div className="relative z-10 flex flex-wrap items-center gap-1.5">
+      {episode.parties.length > 0 && (
+        <ul aria-label="Partidos mencionados" className="flex flex-wrap gap-1.5">
+          {episode.parties.map((party) => (
+            <li key={party.slug}>
+              <Link prefetch={false} href={partyPath(party.slug)} className={`${CHIP} hover:bg-[var(--button)]`}>
+                {party.acronym}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
       {episode.topics.length > 0 && (
         <ul aria-label="Temas" className="flex flex-wrap gap-1.5">
           {episode.topics.map((topic) => (
-            <li
-              key={topic.slug}
-              className="flex h-[30px] items-center rounded-full border border-[var(--chip-line)] px-3 font-mono text-xs text-muted"
-            >
+            <li key={topic.slug} className={`${CHIP} text-muted`}>
               {topic.label}
             </li>
           ))}
@@ -200,8 +209,8 @@ export function EpisodeRow({ episode, labelled = false }: { episode: PodcastFeed
         <span className="relative shrink-0 self-start">
           <Cover episode={episode} size="md" behindPlay={Boolean(play)} />
           {play && (
-            <span className="absolute bottom-1 right-1 z-10">
-              <PlayButton episode={play} title={title} size="sm" className="bg-black text-white" />
+            <span className="absolute bottom-1.5 right-1.5 z-10">
+              <PlayButton episode={play} title={title} size="xs" className="bg-black text-white" />
             </span>
           )}
         </span>
@@ -222,7 +231,7 @@ export function EpisodeRow({ episode, labelled = false }: { episode: PodcastFeed
             </Link>
           </Heading>
           {episode.summary && <p className="mt-1 line-clamp-2 text-sm leading-relaxed text-muted">{episode.summary}</p>}
-          <ListeningBar slug={episode.slug} />
+          <ListeningBar slug={episode.slug} episode={play} title={title} />
         </div>
       </div>
       {/* The chips and where to listen use the whole row, from under the cover. */}

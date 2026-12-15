@@ -396,12 +396,20 @@ body:has([data-bare]) [data-site-footer] {
 .podcast-range::-webkit-slider-runnable-track {
   height: 4px;
   border-radius: 9999px;
-  background: linear-gradient(to right, #1db954 var(--filled, 0%), color-mix(in srgb, var(--ink) 25%, transparent) var(--filled, 0%));
+  background: linear-gradient(
+    to right,
+    var(--fill-color, #1db954) var(--filled, 0%),
+    color-mix(in srgb, var(--ink) 25%, transparent) var(--filled, 0%)
+  );
 }
 .podcast-range::-moz-range-track {
   height: 4px;
   border-radius: 9999px;
-  background: linear-gradient(to right, #1db954 var(--filled, 0%), color-mix(in srgb, var(--ink) 25%, transparent) var(--filled, 0%));
+  background: linear-gradient(
+    to right,
+    var(--fill-color, #1db954) var(--filled, 0%),
+    color-mix(in srgb, var(--ink) 25%, transparent) var(--filled, 0%)
+  );
 }
 .podcast-range::-webkit-slider-thumb {
   appearance: none;
@@ -417,6 +425,23 @@ body:has([data-bare]) [data-site-footer] {
   border: 0;
   border-radius: 9999px;
   background: var(--ink);
+}
+/* Over a bar drawn under it (the home box's chapters): only the knob shows. */
+.podcast-range-bare::-webkit-slider-runnable-track {
+  background: transparent;
+}
+.podcast-range-bare::-moz-range-track {
+  background: transparent;
+}
+/* The row's bar: yellow, its knob only while hovered, held or focused. */
+.podcast-range-row {
+  --fill-color: var(--vote-up);
+}
+.podcast-range-row:not(:hover):not(:active):not(:focus-visible)::-webkit-slider-thumb {
+  opacity: 0;
+}
+.podcast-range-row:not(:hover):not(:active):not(:focus-visible)::-moz-range-thumb {
+  opacity: 0;
 }
 .podcast-range:focus-visible {
   outline: 2px solid var(--ink);

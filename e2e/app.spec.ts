@@ -412,6 +412,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     "/deputados/1100",
     "/governo",
     "/governo/00000000000000000000000000000001",
+    "/governo/cargos/primeiro-ministro",
     "/eleicoes",
     "/eleicoes/legislativas-2025",
     "/eleicoes/legislativas-2025/LOCAL-010000",
@@ -590,7 +591,7 @@ test("government: from the menu to a minister who came from Parliament, and on t
   await page.getByRole("button", { name: /Primeiro-Ministro.*Henrique Valadares/ }).click();
   await expect(page).toHaveURL(/membro=0+1$/);
   const card = page.getByRole("region", { name: "Henrique Valadares" });
-  await expect(card.getByRole("link", { name: /Percurso e notícias/ })).toBeVisible();
+  await expect(card.getByRole("link", { name: "Abrir página completa" })).toHaveAttribute("href", /\/governo\/0+1$/);
   await card.getByRole("button", { name: "Fechar" }).click();
   await expect(card).toHaveCount(0);
 
@@ -1578,13 +1579,14 @@ test("the blog's Podcasts filter lists every episode of our feed, the newest fea
   const chipsLine = await row.getByRole("list", { name: "Partidos mencionados" }).boundingBox();
   expect(Math.abs(chipsLine!.x - cover!.x)).toBeLessThan(2);
   expect(chipsLine!.y).toBeGreaterThan(cover!.y + cover!.height);
-  // Parties, each with its logo, then the topics on the line below.
+  // Parties as plain acronyms, then the topics, on one line (as in the owner's design).
   const parties = row.getByRole("list", { name: "Partidos mencionados" });
   await expect(parties).toContainText("PS");
-  await expect(parties.locator("img").first()).toBeVisible();
+  await expect(parties.locator("img")).toHaveCount(0);
   const partiesBox = await parties.boundingBox();
   const topicsBox = await row.getByRole("list", { name: "Temas" }).boundingBox();
-  expect(topicsBox!.y).toBeGreaterThanOrEqual(partiesBox!.y + partiesBox!.height);
+  expect(Math.abs(topicsBox!.y - partiesBox!.y)).toBeLessThan(2);
+  expect(topicsBox!.x).toBeGreaterThan(partiesBox!.x + partiesBox!.width - 1);
   await expect(row.getByRole("button", { name: "Partilhar: A semana no Parlamento começa com a saúde" })).toBeVisible();
   await expect(row.getByRole("list", { name: /^Ouvir em/ }).getByRole("link")).toHaveCount(2);
   await expect(list.locator("iframe")).toHaveCount(0);
