@@ -189,6 +189,30 @@ test("the podcast box on the home page plays our newest episode right there; the
   expect(spotify).toEqual([]);
 });
 
+test("«Copiar link» copies the episode's address and says so in its own place, even on a narrow phone", async ({
+  page,
+  context,
+  browserName,
+}) => {
+  test.skip(browserName !== "chromium", "clipboard permissions");
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.setViewportSize({ width: 320, height: 800 });
+  await stubCdn(page);
+  await page.goto(FIRST);
+  const apps = page.getByRole("region", { name: "Ouvir na tua app" });
+  // Its name changes with its text, so it's found by either.
+  const button = apps.getByRole("button", { name: /^(Copiar link do episódio|Ligação copiada)$/ });
+  await expect(button).toHaveAccessibleName("Copiar link do episódio");
+  await button.click();
+  await expect(button).toHaveText("Ligação copiada");
+  await expect(apps.getByRole("status")).toHaveText("Ligação copiada");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("http://localhost:3100" + FIRST);
+  const heading = await apps.getByRole("heading", { name: "Ouvir na tua app" }).boundingBox();
+  const done = await button.boundingBox();
+  expect(done!.x).toBeGreaterThanOrEqual(heading!.x + heading!.width);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false);
+});
+
 for (const colorScheme of ["light", "dark"] as const) {
   for (const path of [FIRST, "/editorial?tipo=podcast", "/editorial", "/"]) {
     test(`no accessibility violations, no sideways scroll: ${path} (${colorScheme})`, async ({ page }) => {

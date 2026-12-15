@@ -119,25 +119,28 @@ export function ShareButton({ url, title, variant = "share" }: { url: string; ti
     await copy();
   };
   const label = variant === "share" ? `Partilhar: ${title}` : "Copiar link do episódio";
+  // The button itself says it's done: no floating note to cover the heading beside it on a narrow phone.
   if (variant === "copy-text")
     return (
-      <span className="relative inline-flex">
+      <>
         <button
           type="button"
           onClick={() => void copy()}
-          aria-label={label}
-          className="flex items-center gap-1.5 rounded-full px-2 py-1 font-mono text-[11px] font-bold text-muted hover:bg-surface hover:text-ink"
+          className="flex items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-1 font-mono text-[11px] font-bold text-muted hover:bg-surface hover:text-ink"
         >
           <LinkIcon />
-          Copiar link
+          {done ? (
+            "Ligação copiada"
+          ) : (
+            <>
+              Copiar link<span className="sr-only"> do episódio</span>
+            </>
+          )}
         </button>
-        <span
-          role="status"
-          className="pointer-events-none absolute right-full top-1/2 mr-2 -translate-y-1/2 whitespace-nowrap font-mono text-[11px] text-muted"
-        >
+        <span role="status" className="sr-only">
           {done ? "Ligação copiada" : ""}
         </span>
-      </span>
+      </>
     );
   return (
     <span className="relative inline-flex">
