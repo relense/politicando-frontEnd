@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { PodcastEpisode } from "@/lib/api/podcast";
 import { embedsAllowed, setEmbedsAllowed, subscribeEmbeds } from "@/lib/consent";
-import { EPISODES_PATH, episodeTitle, type Podcast } from "@/lib/podcast";
+import { EPISODES_PATH, episodeTitle, latestTitleLink, type Podcast } from "@/lib/podcast";
 import { umamiEvent } from "@/lib/analytics";
 import { isAllowedCover, isCdnImage } from "@/lib/podcastCovers";
 import { lisbonDay, lisbonDayFrom } from "@/lib/format";
@@ -191,6 +191,7 @@ function EpisodeBar({ episode, onPlay }: { episode: PodcastEpisode | null; onPla
   // Spotify's titles start with the date ("18 nov. · …"): it goes on the details line, so the title has the room.
   const title = episode?.title ? episodeTitle(episode.title) : "Episódio mais recente";
   const date = episode?.publishedAt ? shortDate(episode.publishedAt) : null;
+  const titleLink = latestTitleLink(episode);
   const details = [date, episode?.durationSeconds ? `${Math.max(1, Math.round(episode.durationSeconds / 60))} min` : null].filter(Boolean);
   return (
     <div className="flex items-center gap-3 rounded-xl bg-[#121212] p-2.5 text-white">
@@ -213,8 +214,13 @@ function EpisodeBar({ episode, onPlay }: { episode: PodcastEpisode | null; onPla
       </span>
       <span className="min-w-0 flex-1">
         <span className="line-clamp-3 text-sm font-bold leading-snug">
-          {episode?.pagePath ? (
-            <Link href={episode.pagePath} className="hover:underline">
+          {titleLink?.external ? (
+            <a href={titleLink.href} target="_blank" rel="noopener noreferrer" className="hover:underline">
+              {title}
+              <span className="sr-only"> (abre o Spotify num novo separador)</span>
+            </a>
+          ) : titleLink ? (
+            <Link href={titleLink.href} className="hover:underline">
               {title}
             </Link>
           ) : (

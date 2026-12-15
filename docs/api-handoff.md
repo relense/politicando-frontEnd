@@ -42,8 +42,8 @@ only `lib/api/` knows their shape. For local work, run either the mock (`npm run
   All read (`lib/api/podcast.ts`); an episode without them shows no chips, chapters, script or «Ler mais». One list:
   the Spotify-era episodes are the same ones, all with pages.
   - **Live (15 Dec):** round 2, with `name` on each party (shown on the episode page's chips).
-  - **Asked:** `GET /podcast/latest` sends `slug: null` for episode 19, which is in our feed; the home play bar's title
-    can't link to its page until it's set.
+  - `slug` on `GET /podcast/latest` is null until Studio publishes that episode to our feed; until then the home play
+    bar's title opens the episode on Spotify (or isn't a link).
   - **Still open:** an email when a new episode is out (owner's choice; no contract yet). Until then the pages say
     «Segue o podcast na tua app».
   - Other apps (Apple Podcasts, YouTube Music, Pocket Casts, Amazon Music): fill the show's address in `PODCAST_APPS`

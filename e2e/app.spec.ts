@@ -1495,7 +1495,10 @@ test("the podcast box: the newest episode without Spotify, which loads and plays
   if (isMobile) await box.scrollIntoViewIfNeeded();
   // The episode comes from our server: title, number, date and length, and no player yet.
   // The date Spotify puts in front of the title goes on the line below, so the title has the room.
-  await expect(box.getByText("O Orçamento na reta final, explicado", { exact: true })).toBeVisible();
+  // Not in our feed yet (no slug): the title opens the episode on Spotify.
+  const title = box.getByRole("link", { name: "O Orçamento na reta final, explicado (abre o Spotify num novo separador)" });
+  await expect(title).toHaveAttribute("href", "https://open.spotify.com/episode/0000000000TesteEpis03");
+  await expect(title).toHaveAttribute("target", "_blank");
   await expect(box.getByText("18 nov · 24 min", { exact: true })).toBeVisible();
   await expect(box.locator("iframe")).toHaveCount(0);
   // "Abrir no Spotify" goes to the episode itself.
