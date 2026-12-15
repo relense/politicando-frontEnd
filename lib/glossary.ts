@@ -33,6 +33,7 @@ export const GLOSSARY = {
   "maioria absoluta": "Mais de metade dos lugares. No Parlamento, 116 dos 230 deputados.",
   "grupo parlamentar": "Os deputados eleitos por um partido, que trabalham juntos no Parlamento.",
   "moção de censura": "Uma votação para fazer cair o Governo. Se a maioria absoluta dos deputados a aprovar, o Governo é demitido.",
+  "Conselho de Ministros": "O Primeiro-Ministro e os ministros, reunidos. Aprova decretos e a proposta de Orçamento do Estado.",
   "moção de confiança": "O Governo pede ao Parlamento que confirme o seu apoio. Se for rejeitada, o Governo é demitido.",
   // Elections
   mandatos: "Os lugares ganhos numa eleição. No Parlamento, cada mandato é um deputado.",

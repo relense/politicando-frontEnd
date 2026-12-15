@@ -308,7 +308,12 @@ export type GovernmentMember = {
   independent: boolean;
   /** For former members: the ministry they were in. */
   areaName: string | null;
+  /** «O que faz», one line in plain words; null when not written yet. */
+  summary: string | null;
 };
+
+/** Where an explanation comes from (an article of the organic law); `url` null when it isn't a safe web address. */
+export type ExplanationSource = { label: string; url: string | null };
 
 export type Government = {
   code: string;
@@ -316,9 +321,32 @@ export type Government = {
   startDate: string | null;
   updatedAt: string | null;
   primeMinister: GovernmentMember | null;
-  ministries: { area: string; name: string; minister: GovernmentMember | null; secretaries: GovernmentMember[] }[];
+  ministries: {
+    area: string;
+    name: string;
+    minister: GovernmentMember | null;
+    secretaries: GovernmentMember[];
+    /** «Trata de …»; null when not written yet. */
+    summary: string | null;
+    source: ExplanationSource | null;
+    /** The summaries were written by AI from the source: the page says so. */
+    aiGenerated: boolean;
+  }[];
   former: GovernmentMember[];
 };
+
+/** What a member's post does, in plain words. */
+export type GovernmentRole = {
+  title: string;
+  oneLiner: string | null;
+  duties: { title: string; text: string }[];
+  /** What a word in the title means («de Estado»), from the law; null when there's nothing to explain. */
+  titleNote: string | null;
+  source: ExplanationSource | null;
+  aiGenerated: boolean;
+};
+
+export type GovernmentDeed = { date: string; text: string; url: string; sourceLabel: string | null; aiGenerated: boolean };
 
 export type GovernmentMemberDetail = {
   id: string;
@@ -343,6 +371,10 @@ export type GovernmentMemberDetail = {
     url: string | null;
   }[];
   articles: Article[];
+  /** Their post explained; null when not written yet. */
+  role: GovernmentRole | null;
+  /** «Na prática», latest first; only items with a safe source link. */
+  inPractice: GovernmentDeed[];
 };
 
 export type DeputyDetail = DeputySummary & {

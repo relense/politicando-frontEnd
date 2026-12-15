@@ -412,6 +412,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     "/deputados/1100",
     "/governo",
     "/governo/00000000000000000000000000000001",
+    "/governo/cargos/primeiro-ministro",
     "/eleicoes",
     "/eleicoes/legislativas-2025",
     "/eleicoes/legislativas-2025/LOCAL-010000",
@@ -590,7 +591,7 @@ test("government: from the menu to a minister who came from Parliament, and on t
   await page.getByRole("button", { name: /Primeiro-Ministro.*Henrique Valadares/ }).click();
   await expect(page).toHaveURL(/membro=0+1$/);
   const card = page.getByRole("region", { name: "Henrique Valadares" });
-  await expect(card.getByRole("link", { name: /Percurso e notícias/ })).toBeVisible();
+  await expect(card.getByRole("link", { name: "Abrir página completa" })).toHaveAttribute("href", /\/governo\/0+1$/);
   await card.getByRole("button", { name: "Fechar" }).click();
   await expect(card).toHaveCount(0);
 

@@ -182,7 +182,10 @@ describe("GovernmentView", () => {
     const cards = within(screen.getByRole("list", { name: "Ministérios" })).getAllByRole("button");
     expect(cards).toHaveLength(bench.length - 1);
     expect(screen.getByText("Carrega num ministério")).toBeInTheDocument();
-    expect(screen.getByText("no Conselho de Ministros")).toBeInTheDocument();
+    // The figures, in one line (the owner's design): time in office, ministers, secretaries, and who was elected.
+    expect(screen.getByRole("list", { name: "O Governo em números" })).toHaveTextContent(
+      "1 ano e 5 meses em funções5 ministros6 secretários de Estado1 dos 5 ministros foi eleito deputado",
+    );
 
     const ministry = government.ministries.find((m) => m.minister?.kind === "minister" && m.secretaries.length > 0)!;
     await user.click(
@@ -191,7 +194,7 @@ describe("GovernmentView", () => {
     const card = screen.getByRole("region", { name: ministry.minister!.name });
     expect(window.location.search).toBe(`?membro=${ministry.minister!.id}`);
     expect(within(card).getByText(/na ordem protocolar/)).toBeInTheDocument();
-    expect(within(card).getByRole("link", { name: /Percurso e notícias/ })).toHaveAttribute("href", `/governo/${ministry.minister!.id}`);
+    expect(within(card).getByRole("link", { name: "Abrir página completa" })).toHaveAttribute("href", `/governo/${ministry.minister!.id}`);
 
     const secretary = ministry.secretaries[0]!;
     await user.click(within(card).getByRole("button", { name: new RegExp(secretary.name) }));

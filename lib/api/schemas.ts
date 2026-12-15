@@ -391,7 +391,12 @@ export const governmentMemberSchema = z.object({
   /** True when public record says they belong to no party; false with no party means unknown. */
   independent: z.boolean().nullish(),
   areaName: z.string().nullish(),
+  /** «O que faz», one line; null when not written yet (secretaries of state, for now). */
+  summary: z.string().nullish().catch(null),
 });
+
+/** Where an explanation comes from: the article of the Government's organic law. */
+const explanationSourceSchema = z.object({ label: z.string(), url: z.string().nullish() }).nullish().catch(null);
 
 export const governmentSchema = z.object({
   government: z.object({ code: z.string(), name: z.string(), startDate: z.string().nullish(), updatedAt: z.string().nullish() }),
@@ -402,6 +407,11 @@ export const governmentSchema = z.object({
       name: z.string(),
       minister: governmentMemberSchema.nullable(),
       secretaries: list(governmentMemberSchema),
+      /** «Trata de …», from the organic law; null when not written yet. */
+      summary: z.string().nullish().catch(null),
+      source: explanationSourceSchema,
+      /** The summaries (the ministry's and its members') were written by AI from the source. */
+      aiGenerated: z.boolean().nullish().catch(null),
     }),
   ),
   former: list(governmentMemberSchema),
@@ -432,6 +442,28 @@ export const governmentMemberDetailSchema = z.object({
     }),
   ),
   articles: list(articleSchema),
+  /** What their post does (the current one, else the last); null for secretaries of state for now. */
+  role: z
+    .object({
+      title: z.string(),
+      oneLiner: z.string().nullish(),
+      duties: list(z.object({ title: z.string(), text: z.string() })),
+      titleNote: z.string().nullish(),
+      source: explanationSourceSchema,
+      aiGenerated: z.boolean().nullish(),
+    })
+    .nullish()
+    .catch(null),
+  /** «Na prática»: what they did, from the Government's own news; latest first. */
+  inPractice: list(
+    z.object({
+      date: z.string(),
+      text: z.string(),
+      url: z.string(),
+      sourceLabel: z.string().nullish(),
+      aiGenerated: z.boolean().nullish(),
+    }),
+  ),
 });
 
 /** Any string: a kind this site doesn't know yet is left out by the mapper, never failing the whole list. */

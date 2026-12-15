@@ -172,6 +172,56 @@ describe("Government and votes", () => {
     expect(member.positions[0]!.title).toBe("Primeiro-Ministro");
   });
 
+  it("reads what each ministry and member does, with its source and whether AI wrote it; an older API leaves them empty", () => {
+    const raw = governmentSchema.parse(government);
+    const parsed = mapGovernment(raw);
+    const finance = parsed.ministries.find((ministry) => ministry.area === "financas")!;
+    expect(finance.summary).toMatch(/^Trata /);
+    expect(finance.source).toEqual({ label: expect.stringContaining("Decreto-Lei"), url: expect.stringMatching(/^https:\/\//) });
+    expect(finance.aiGenerated).toBe(true);
+    expect(finance.minister?.summary).toBeTruthy();
+    expect(finance.secretaries[0]!.summary).toBeNull();
+
+    const older = governmentSchema.parse({
+      ...government,
+      ministries: government.ministries!.map(({ area, name, minister, secretaries }) => ({ area, name, minister, secretaries })),
+    });
+    const plain = mapGovernment(older).ministries.find((ministry) => ministry.area === "financas")!;
+    expect(plain).toMatchObject({ summary: null, source: null, aiGenerated: false });
+
+    // A source that isn't a web address isn't linked.
+    const unsafe = governmentSchema.parse({
+      ...government,
+      ministries: government.ministries!.map((ministry) => ({ ...ministry, source: { label: "Lei", url: "javascript:alert(1)" } })),
+    });
+    expect(mapGovernment(unsafe).ministries[1]!.source).toEqual({ label: "Lei", url: null });
+  });
+
+  it("reads a member's post explained and what they did in practice, dropping items without a safe source", () => {
+    const raw = governmentMember(parsedId(), [])!;
+    const member = mapGovernmentMemberDetail(
+      governmentMemberDetailSchema.parse({
+        ...raw,
+        inPractice: [
+          ...raw.inPractice!,
+          { date: "2026-01-02", text: "Sem fonte", url: "javascript:alert(1)", sourceLabel: "x", aiGenerated: true },
+        ],
+      }),
+    );
+    expect(member.role?.oneLiner).toBeTruthy();
+    expect(member.role?.duties.length).toBeGreaterThanOrEqual(2);
+    expect(member.role?.aiGenerated).toBe(true);
+    expect(member.inPractice.length).toBe(raw.inPractice!.length);
+    expect(member.inPractice.every((item) => item.url.startsWith("https://"))).toBe(true);
+
+    const older = { ...raw } as Record<string, unknown>;
+    delete older.role;
+    delete older.inPractice;
+    const plain = mapGovernmentMemberDetail(governmentMemberDetailSchema.parse(older));
+    expect(plain.role).toBeNull();
+    expect(plain.inPractice).toEqual([]);
+  });
+
   it("works out a deputy's votes from their group, naming those who broke ranks", () => {
     const deputy = parliament.deputies.find((item) => item.partySlug === "ps")!;
     const page = mapDeputyVotes(deputyVotesPageSchema.parse({ ...deputyVotes(deputy.id)!, nextCursor: null }));

@@ -16,6 +16,7 @@ import type {
   Government,
   GovernmentMember,
   GovernmentMemberDetail,
+  ExplanationSource,
   Initiative,
   InitiativeDetail,
   PlainStage,
@@ -452,7 +453,12 @@ export function mapGovernmentMember(member: ApiGovernmentMember): GovernmentMemb
     partySource: member.party ? (member.partySource ?? null) : null,
     independent: !member.party && member.independent === true,
     areaName: member.areaName ?? null,
+    summary: plainText(member.summary ?? "") || null,
   };
+}
+
+function mapExplanationSource(source: { label: string; url?: string | null } | null | undefined): ExplanationSource | null {
+  return source ? { label: source.label, url: safeHttpUrl(source.url) } : null;
 }
 
 export function mapGovernment(data: ApiGovernment): Government {
@@ -467,6 +473,9 @@ export function mapGovernment(data: ApiGovernment): Government {
       name: ministry.name,
       minister: ministry.minister ? mapGovernmentMember(ministry.minister) : null,
       secretaries: ministry.secretaries.map(mapGovernmentMember),
+      summary: plainText(ministry.summary ?? "") || null,
+      source: mapExplanationSource(ministry.source),
+      aiGenerated: ministry.aiGenerated === true,
     })),
     former: data.former.map(mapGovernmentMember),
   };
@@ -498,6 +507,30 @@ export function mapGovernmentMemberDetail(member: ApiGovernmentMemberDetail): Go
       url: safeHttpUrl(position.url),
     })),
     articles: member.articles.map(mapArticle),
+    role: member.role
+      ? {
+          title: member.role.title,
+          oneLiner: plainText(member.role.oneLiner ?? "") || null,
+          duties: member.role.duties.map((duty) => ({ title: plainText(duty.title), text: plainText(duty.text) })),
+          titleNote: plainText(member.role.titleNote ?? "") || null,
+          source: mapExplanationSource(member.role.source),
+          aiGenerated: member.role.aiGenerated === true,
+        }
+      : null,
+    inPractice: member.inPractice.flatMap((item) => {
+      const url = safeHttpUrl(item.url);
+      return url
+        ? [
+            {
+              date: item.date,
+              text: plainText(item.text),
+              url,
+              sourceLabel: item.sourceLabel ?? null,
+              aiGenerated: item.aiGenerated === true,
+            },
+          ]
+        : [];
+    }),
   };
 }
 

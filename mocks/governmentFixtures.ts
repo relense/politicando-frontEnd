@@ -21,7 +21,18 @@ const member = (n: number, name: string, title: string, kind: Kind, gender: "M" 
   endDate: null,
   deputyId: null,
   party: null,
+  summary: kind === "secretary_of_state" ? null : `Resumo fictício do que faz: ${title}.`,
   ...extra,
+});
+
+/** Like the real API: what each ministry does, written by AI from (here, a fictional) article of the organic law. */
+const explained = (area: string, name: string, article: number) => ({
+  summary: `Trata de assuntos de exemplo da área ${name}.`,
+  source: {
+    label: `Decreto-Lei n.º 0-A/2025, artigo ${article}.º (lei orgânica de exemplo)`,
+    url: `https://diariodarepublica.pt/exemplo/${area}`,
+  },
+  aiGenerated: true,
 });
 
 const primeMinister = member(1, "Henrique Valadares", "Primeiro-Ministro", "prime_minister", "M", { party: "psd", partySource: "curated" });
@@ -55,9 +66,10 @@ export const government: ApiGovernmentInput = {
   primeMinister,
   ministries: [
     { area: "primeiro-ministro", name: "Primeiro-Ministro", minister: primeMinister, secretaries: [] },
-    ...MINISTRIES.map(([area, name, [minister, gender], secretaries]) => ({
+    ...MINISTRIES.map(([area, name, [minister, gender], secretaries], index) => ({
       area,
       name,
+      ...explained(area, name, 11 + index),
       minister: member(
         n++,
         minister,
@@ -123,5 +135,43 @@ export function governmentMember(
       },
     ],
     articles,
+    // Secretaries of state have no post explained yet, like the real API.
+    role:
+      found.kind === "secretary_of_state"
+        ? null
+        : {
+            title: found.title,
+            oneLiner: `Explicação fictícia, numa frase, do cargo de ${found.title}.`,
+            duties: [
+              { title: "Primeira tarefa", text: "Descrição de exemplo da primeira tarefa do cargo." },
+              { title: "Segunda tarefa", text: "Descrição de exemplo da segunda tarefa do cargo." },
+              { title: "Terceira tarefa", text: "Descrição de exemplo da terceira tarefa do cargo." },
+            ],
+            titleNote: /^Ministr[oa] de Estado\b/.test(found.title) ? "Nota de exemplo sobre o que quer dizer «de Estado»." : null,
+            source: {
+              label: "Decreto-Lei n.º 0-A/2025, artigo 3.º (lei orgânica de exemplo)",
+              url: "https://diariodarepublica.pt/exemplo",
+            },
+            aiGenerated: true,
+          },
+    inPractice:
+      found.kind === "secretary_of_state"
+        ? []
+        : [
+            {
+              date: "2026-12-10",
+              text: "Um ato de exemplo, aprovado em Conselho de Ministros.",
+              url: "https://portugal.gov.pt/exemplo/1",
+              sourceLabel: "portugal.gov.pt",
+              aiGenerated: true,
+            },
+            {
+              date: "2026-10-02",
+              text: "Título de uma notícia de exemplo do portal do Governo.",
+              url: "https://portugal.gov.pt/exemplo/2",
+              sourceLabel: "portugal.gov.pt",
+              aiGenerated: false,
+            },
+          ],
   };
 }
