@@ -189,7 +189,7 @@ export function FollowButton({ apps }: { apps: App[] }) {
           // A click on the dialog element itself is a click on the backdrop.
           if (event.target === event.currentTarget) event.currentTarget.close();
         }}
-        className="m-auto w-[min(26rem,calc(100vw-2rem))] rounded-2xl border border-line bg-paper p-0 text-ink backdrop:bg-black/60"
+        className="m-auto max-h-[85dvh] w-[min(26rem,calc(100vw-2rem))] overflow-y-auto rounded-2xl border border-line bg-paper p-0 text-ink backdrop:bg-black/60"
       >
         <div className="p-5">
           <div className="flex items-start justify-between gap-3">
