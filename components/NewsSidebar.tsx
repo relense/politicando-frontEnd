@@ -161,7 +161,9 @@ export function BlogSpotlight({ post, headingId = "destaque-blog" }: { post: Edi
 }
 
 const kicker = "font-mono text-[11px] uppercase tracking-widest text-muted";
-const row = "-mx-2 block rounded-lg px-2 py-3 hover:bg-surface";
+// A light ink tint on hover: seen in light and dark (the surface colour is almost the box's own), still discreet.
+const HOVER = "transition-colors hover:bg-[color-mix(in_srgb,var(--ink)_7%,transparent)]";
+const row = `-mx-2 block rounded-lg px-2 py-3 ${HOVER}`;
 
 /**
  * Who holds power today, in plain words: the President, the Prime Minister and the party that won, how
@@ -262,11 +264,7 @@ export function PowerNow({ data }: { data: PowerNowData }) {
           <ul className="pt-2">
             {figures.map((item) => (
               <li key={item.label}>
-                <Link
-                  prefetch={false}
-                  href={item.href}
-                  className="-mx-2 flex items-center gap-2.5 rounded-lg px-2 py-2 text-sm hover:bg-surface"
-                >
+                <Link prefetch={false} href={item.href} className={`-mx-2 flex items-center gap-2.5 rounded-lg px-2 py-2 text-sm ${HOVER}`}>
                   <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ backgroundColor: item.color }} />
                   <span className="min-w-0 flex-1 first-letter:uppercase">{item.label}</span>
                   <span className="font-mono font-bold tabular-nums" style={{ color: item.color }}>
