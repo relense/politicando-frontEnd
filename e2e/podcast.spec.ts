@@ -206,7 +206,7 @@ test("«Copiar link» copies the episode's address and says so in its own place,
   await button.click();
   await expect(button).toHaveText("Ligação copiada");
   await expect(apps.getByRole("status")).toHaveText("Ligação copiada");
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("http://localhost:3100" + FIRST);
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(new URL(FIRST, page.url()).href);
   const heading = await apps.getByRole("heading", { name: "Ouvir na tua app" }).boundingBox();
   const done = await button.boundingBox();
   expect(done!.x).toBeGreaterThanOrEqual(heading!.x + heading!.width);
