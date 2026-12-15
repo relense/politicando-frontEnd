@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { episodeDates, latestTitleLink, nextEpisodeDay, podcastApps } from "@/lib/podcast";
+import { episodeDates, episodeMatches, latestTitleLink, nextEpisodeDay, podcastApps } from "@/lib/podcast";
 import { isListened, listeningLabel, readProgress, saveProgress, storedProgress } from "@/lib/listening";
 
 describe("where to listen", () => {
@@ -98,5 +98,33 @@ describe("the home play bar's title", () => {
     expect(latestTitleLink({ pagePath: null, url: spotify })).toEqual({ href: spotify, external: true });
     expect(latestTitleLink({ pagePath: null, url: null })).toBeNull();
     expect(latestTitleLink(null)).toBeNull();
+  });
+});
+
+describe("episodes in the blog's search and topics", () => {
+  const episode = {
+    title: "Bruno Nunes sai do Chega",
+    summary: "A reforma da Educação em debate.",
+    parties: [{ slug: "chega", acronym: "CH", name: "CHEGA" }],
+    topics: [
+      { slug: "habitacao", label: "Habitação e urbanismo" },
+      { slug: "saude", label: "Saúde" },
+    ],
+  };
+
+  it("matches every word in its title, summary, topics and parties, accents and case aside", () => {
+    expect(episodeMatches(episode, { tag: null, words: [] })).toBe(true);
+    expect(episodeMatches(episode, { tag: null, words: ["educacao", "nunes"] })).toBe(true);
+    expect(episodeMatches(episode, { tag: null, words: ["urbanismo"] })).toBe(true);
+    expect(episodeMatches(episode, { tag: null, words: ["chega"] })).toBe(true);
+    expect(episodeMatches(episode, { tag: null, words: ["educacao", "orcamento"] })).toBe(false);
+  });
+
+  it("matches a blog tag that names one of its topics or parties", () => {
+    expect(episodeMatches(episode, { tag: "saúde", words: [] })).toBe(true);
+    expect(episodeMatches(episode, { tag: "Habitação e urbanismo", words: [] })).toBe(true);
+    expect(episodeMatches(episode, { tag: "chega", words: [] })).toBe(true);
+    expect(episodeMatches(episode, { tag: "ch", words: [] })).toBe(true);
+    expect(episodeMatches(episode, { tag: "orçamento", words: [] })).toBe(false);
   });
 });

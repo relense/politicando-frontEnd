@@ -22,7 +22,7 @@ import { dayStart } from "@/lib/todayCounts";
 import { partyColor } from "@/lib/parliament";
 import { PodcastBox } from "@/components/PodcastBox";
 import { getPodcast } from "@/lib/podcast";
-import { getLatestEpisode } from "@/lib/api/podcast";
+import { getLatestEpisode, getNewestEpisode } from "@/lib/api/podcast";
 import { tidyName } from "@/lib/elections";
 import { FEED_COOKIE, isEmpty, orderKey, orderOf, orderPhrase, parseFilter, readSavedFilter } from "@/lib/feedFilter";
 import { ofParty, partyPath } from "@/lib/parties";
@@ -97,13 +97,15 @@ export default async function HomePage({ searchParams }: Props) {
     .filter(Boolean)
     .join(" · ");
   // The day's blocks, side by side ("Hoje", backend docs/engagement-api.md): each is cached on its own.
-  const [page, highlights, sidebar, nextEvent, episode, allToday, predictions, budget, counts] = await Promise.all([
+  const [page, highlights, sidebar, nextEvent, episode, own, allToday, predictions, budget, counts] = await Promise.all([
     // Null with the API down: the page still shows, with a calm line where the news go.
     loadFeed({ party: chosen.parties, q, source: chosen.sources, limit: FEED_PAGE_SIZE }, order).catch(() => null),
     loadHighlights(),
     loadNewsSidebar(),
     getNextEvent(),
     getLatestEpisode(),
+    // Our feed's newest, which the box plays here; Spotify's player only while there is none.
+    getNewestEpisode(),
     FEATURES.stories ? getToday() : Promise.resolve([]),
     // Anonymous, so cacheable: the reader's own picks come in the browser.
     getOpenPredictions(3, cached).catch(() => []),
@@ -207,7 +209,12 @@ export default async function HomePage({ searchParams }: Props) {
                 { after: 8, node: <EmailPrompt />, everywhere: true },
                 { after: 24, node: <FollowCard />, everywhere: true },
                 ...(podcast
-                  ? [{ after: 10, node: <PodcastBox podcast={podcast} episode={episode} headingId="podcast-feed" className="my-2" /> }]
+                  ? [
+                      {
+                        after: 10,
+                        node: <PodcastBox podcast={podcast} episode={episode} own={own} headingId="podcast-feed" className="my-2" />,
+                      },
+                    ]
                   : []),
                 // The agenda only lives in the feed, on every screen, to leave the side column room.
                 ...(nextEvent ? [{ after: 12, node: <EventRow item={nextEvent} now={requestTime()} />, everywhere: true }] : []),
@@ -219,7 +226,7 @@ export default async function HomePage({ searchParams }: Props) {
         </div>
         <aside aria-label="Ao lado das notícias" className="hidden xl:block">
           <ScrollableSide className="no-scrollbar sticky top-20 flex max-h-[calc(100vh-6rem)] flex-col gap-4 overflow-y-auto overflow-x-hidden overscroll-contain pb-2">
-            {podcast && <PodcastBox podcast={podcast} episode={episode} />}
+            {podcast && <PodcastBox podcast={podcast} episode={episode} own={own} />}
             {budgetShown && <BudgetBox data={budgetShown} now={requestTime()} />}
             {countsShown && <TodayCounts {...countsShown} />}
             {today.length > 1 && <TodayInFive stories={today} />}

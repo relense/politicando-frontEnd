@@ -58,11 +58,11 @@ test("links out to an outlet carry the outlet's domain for Umami's click count",
 
 test("the sign-up funnel: the account note says which action asked, and the sign-up page where they came from", async ({ page }) => {
   await recordEvents(page);
-  await gotoReady(page, "/editorial");
+  await gotoReady(page, "/editorial?tipo=opinion");
   const row = page.locator("main article").filter({ hasText: "A maioria que não existe" });
   await row.getByRole("button", { name: /dizem que «A maioria que não existe» importa/ }).click();
   await expect.poll(() => events(page)).toContainEqual({ name: "account-ask", data: { action: "importa" } });
-  // From the note to the sign-up page: where they were is the page to go back to.
+  // From the note to the sign-up page: where they were is the page to go back to; Umami gets its path only.
   await page
     .getByRole("dialog", { name: "Diz-nos que este artigo importa" })
     .getByRole("link", { name: /Criar conta/ })

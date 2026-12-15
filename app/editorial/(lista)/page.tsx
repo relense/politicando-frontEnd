@@ -2,9 +2,10 @@ import type { Metadata } from "next";
 import { SidebarFooter } from "@/components/FollowUs";
 import Link from "next/link";
 import { EpisodeList, PodcastBox } from "@/components/PodcastBox";
-import { getEarlierEpisodes, getEpisodePage, getLatestEpisode } from "@/lib/api/podcast";
-import { EpisodeArchive } from "@/components/EpisodeArchive";
-import { getPodcast } from "@/lib/podcast";
+import { getEarlierEpisodes, getEpisodePage, getLatestEpisode, type PodcastFeedEpisode } from "@/lib/api/podcast";
+import { EpisodeArchive, EpisodeRow, FeaturedEpisode } from "@/components/EpisodeArchive";
+import { ListeningProvider } from "@/components/podcast/Listening";
+import { episodeMatches, getPodcast } from "@/lib/podcast";
 import { Fragment } from "react";
 import { SearchToggle } from "@/components/SearchToggle";
 import { connection } from "next/server";
@@ -26,6 +27,8 @@ const PAGE_SIZE = 20;
 /** The blog is small: it is read whole (up to this many pages of 50), then searched and counted here. */
 const MAX_PAGES = 4;
 const POPULAR_DAYS = 7;
+/** Our feed's episodes, read whole like the blog: up to this many pages of 20. */
+const MAX_EPISODE_PAGES = 10;
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
@@ -104,6 +107,19 @@ async function loadAll(): Promise<EditorialPost[]> {
   return [...posts, ...own].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
 }
 
+/** Every episode of our feed (a few pages of 20), newest first; none while the API has none or is down. */
+async function loadEpisodes(): Promise<PodcastFeedEpisode[]> {
+  const episodes: PodcastFeedEpisode[] = [];
+  for (let page = 1; page <= MAX_EPISODE_PAGES; page++) {
+    const result = await getEpisodePage(page);
+    if (!result) break;
+    episodes.push(...result.items);
+    if (page >= result.pages || result.items.length === 0) break;
+  }
+  // Only those with a date can sit in a list by date.
+  return episodes.filter((episode) => episode.publishedAt);
+}
+
 /** The most read in the last days, when the API counts reads; null until then. */
 async function loadPopular(): Promise<EditorialPost[] | null> {
   try {
@@ -118,11 +134,12 @@ async function loadPopular(): Promise<EditorialPost[] | null> {
 export default async function EditorialIndexPage({ searchParams }: Props) {
   await connection();
   const params = await searchParams;
-  const [all, popular, parties, episode] = await Promise.all([
+  const [all, popular, parties, episode, episodes] = await Promise.all([
     loadAll(),
     loadPopular(),
     getParties().catch((): Party[] => []),
     getLatestEpisode(),
+    loadEpisodes(),
   ]);
   const podcast = getPodcast();
   const tags = tagCounts(all, parties);
@@ -138,21 +155,38 @@ export default async function EditorialIndexPage({ searchParams }: Props) {
     (!kind || post.kind === kind) &&
     (!view.tag || post.tags.includes(view.tag)) &&
     words.every((word) => fold(`${post.title} ${post.subtitle ?? ""} ${post.tags.join(" ")} ${post.authorName ?? ""}`).includes(word));
-  const counts = Object.fromEntries(EDITORIAL_KINDS.map((kind) => [kind, all.filter((post) => matches(post, kind)).length])) as Record<
-    EditorialKind,
-    number
-  >;
+  // Our feed's episodes are podcasts too: in «Tudo» and «Podcasts», searched and matched to a topic like the posts.
+  const episodesFound = episodes.filter((item) => episodeMatches(item, { tag: view.tag, words }));
+  const counts = Object.fromEntries(
+    EDITORIAL_KINDS.map((kind) => [
+      kind,
+      all.filter((post) => matches(post, kind)).length + (kind === "podcast" ? episodesFound.length : 0),
+    ]),
+  ) as Record<EditorialKind, number>;
   // "Mais lidos" keeps the API's order (by reads in the period, `recentViews`), not all-time reads.
   const rank = new Map((popular ?? []).map((post, index) => [post.slug, index]));
   const shown = all.filter((post) => matches(post));
   if (view.popular) shown.sort((a, b) => (rank.get(a.slug) ?? Infinity) - (rank.get(b.slug) ?? Infinity));
-  const pages = Math.max(1, Math.ceil(shown.length / PAGE_SIZE));
-  const onPage = shown.slice((view.page - 1) * PAGE_SIZE, view.page * PAGE_SIZE);
+  // "Mais lidos" ranks posts by reads, which episodes don't have.
+  // On the Podcasts filter with no search or topic, the episodes are the archive instead (one page at a time).
+  const archiveView = view.kind === "podcast" && Boolean(podcast) && !view.q && !view.tag && episodes.length > 0;
+  const episodesListed = view.popular || archiveView || (view.kind && view.kind !== "podcast") ? [] : episodesFound;
+  // «Tudo», on its first page: the newest episode on top, featured with its ▶, as on the Podcasts filter.
+  const featuredEpisode = !view.kind && !view.q && !view.tag && !view.popular && view.page === 1 ? (episodesListed[0] ?? null) : null;
+  const items: Item[] = [
+    ...shown.map((post): Item => ({ key: `post:${post.slug}`, publishedAt: post.publishedAt, post })),
+    ...episodesListed
+      .filter((item) => item !== featuredEpisode)
+      .map((item): Item => ({ key: `episode:${item.slug}`, publishedAt: item.publishedAt!, episode: item })),
+  ];
+  if (!view.popular) items.sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
+  const pages = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
+  const onPage = items.slice((view.page - 1) * PAGE_SIZE, view.page * PAGE_SIZE);
   const filtered = Boolean(view.kind || view.tag || view.q);
   /** After which post (by its slug) the newsletter comes on smaller screens; none on a short list. */
-  const insertAt = onPage.length > 4 ? onPage[3]!.slug : null;
-  const insert = (post: EditorialPost) =>
-    post.slug === insertAt && (
+  const insertAt = onPage.length > 4 ? onPage[3]!.key : null;
+  const insert = (item: Item) =>
+    item.key === insertAt && (
       <li className="py-3 xl:hidden">
         <Newsletter id="newsletter-lista" />
       </li>
@@ -160,13 +194,15 @@ export default async function EditorialIndexPage({ searchParams }: Props) {
   const soon = comingSoon(all, { podcastShow: Boolean(podcast) });
   /** Podcasts with no episode posts yet: the show itself, not an empty list or a "0". */
   const showOnly = (kind: EditorialKind) => kind === "podcast" && Boolean(podcast) && counts.podcast === 0;
-  const podcastOnTop = view.kind === "podcast" && showOnly("podcast");
-  // On the Podcasts filter only: the episodes before the newest, under the box that plays it.
-  // Every episode of our feed, one page at a time, each with its own page; Spotify's latest ones while the API has none.
-  const archive = view.kind === "podcast" ? await getEpisodePage(view.page) : null;
+  // The Podcasts filter, with no search or topic and no podcast posts: every episode of our feed, one page at a time,
+  // the newest featured; the Spotify box and its latest episodes while the API has none.
+  const podcastOnTop = view.kind === "podcast" && Boolean(podcast) && !view.q && !view.tag && shown.length === 0;
+  const archive = archiveView ? await getEpisodePage(view.page) : null;
   const hasArchive = Boolean(archive && archive.items.length > 0);
-  const earlier = podcast && view.kind === "podcast" && !hasArchive ? await getEarlierEpisodes() : [];
-  const count = publicationCount(shown.length, { showInstead: podcastOnTop });
+  const earlier = view.kind === "podcast" && podcast && !hasArchive ? await getEarlierEpisodes() : [];
+  const count = publicationCount(items.length + (archive?.total ?? 0), { showInstead: podcastOnTop && !hasArchive });
+  /** At the end of the blog, the podcast box: not when the list already has the episodes. */
+  const podcastAtEnd = Boolean(podcast) && !podcastOnTop && episodesListed.length === 0;
   const partyOf = (tag: string) => parties.find((party) => party.slug === tag || party.acronym.toLowerCase() === tag) ?? null;
   const now = requestTime();
   const chip = (active: boolean) =>
@@ -372,7 +408,7 @@ export default async function EditorialIndexPage({ searchParams }: Props) {
           {podcastOnTop && podcast ? (
             <>
               {/* With our feed's list, its featured newest episode takes the Spotify box's place. */}
-              {!hasArchive && <PodcastBox podcast={podcast} episode={episode} headingId="podcast-blog" wide />}
+              {!hasArchive && <PodcastBox podcast={podcast} episode={episode} own={episodes[0] ?? null} headingId="podcast-blog" wide />}
               {archive && hasArchive ? (
                 <EpisodeArchive archive={archive} pageHref={(page) => pathOf(view, { page })} />
               ) : (
@@ -385,33 +421,49 @@ export default async function EditorialIndexPage({ searchParams }: Props) {
             </p>
           ) : view.popular ? (
             <ol className="flex flex-col divide-y divide-line">
-              {onPage.map((post) => (
-                <Fragment key={post.slug}>
-                  <li>
-                    <BlogRow post={post} partyOf={partyOf} />
-                  </li>
-                  {insert(post)}
+              {onPage.map((item) => (
+                <Fragment key={item.key}>
+                  {item.post && (
+                    <li>
+                      <BlogRow post={item.post} partyOf={partyOf} />
+                    </li>
+                  )}
+                  {insert(item)}
                 </Fragment>
               ))}
             </ol>
           ) : (
-            byDay(onPage).map(({ day, posts }) => (
-              <section key={day} aria-labelledby={`dia-${day}`} className="mb-2">
-                <h2 id={`dia-${day}`} className="mb-1 mt-3 font-mono text-[11px] font-bold uppercase tracking-widest text-muted">
-                  {formatDayHeading(posts[0]!.publishedAt, now)}
-                </h2>
-                <ul className="flex flex-col divide-y divide-line">
-                  {posts.map((post) => (
-                    <Fragment key={post.slug}>
-                      <li>
-                        <BlogRow post={post} partyOf={partyOf} />
-                      </li>
-                      {insert(post)}
-                    </Fragment>
-                  ))}
-                </ul>
-              </section>
-            ))
+            <ListeningProvider>
+              {featuredEpisode && (
+                <section aria-labelledby="episodio-em-destaque" className="mb-4">
+                  <h2 id="episodio-em-destaque" className="font-mono text-[11px] font-bold uppercase tracking-widest text-muted">
+                    Podcast · o episódio mais recente
+                  </h2>
+                  <FeaturedEpisode episode={featuredEpisode} headingLevel={3} />
+                </section>
+              )}
+              {byDay(onPage).map(({ day, items: ofDay }) => (
+                <section key={day} aria-labelledby={`dia-${day}`} className="mb-2">
+                  <h2 id={`dia-${day}`} className="mb-1 mt-3 font-mono text-[11px] font-bold uppercase tracking-widest text-muted">
+                    {formatDayHeading(ofDay[0]!.publishedAt, now)}
+                  </h2>
+                  <ul className="flex flex-col divide-y divide-line">
+                    {ofDay.map((item) => (
+                      <Fragment key={item.key}>
+                        {item.post ? (
+                          <li>
+                            <BlogRow post={item.post} partyOf={partyOf} />
+                          </li>
+                        ) : (
+                          item.episode && <EpisodeRow episode={item.episode} labelled />
+                        )}
+                        {insert(item)}
+                      </Fragment>
+                    ))}
+                  </ul>
+                </section>
+              ))}
+            </ListeningProvider>
           )}
 
           {pages > 1 && (
@@ -537,9 +589,11 @@ export default async function EditorialIndexPage({ searchParams }: Props) {
       </div>
 
       {/* The podcast, at the end of the blog: the newest episode, ready to play here or in Spotify. */}
-      {podcast && !podcastOnTop && (
+      {podcast && podcastAtEnd && (
         <>
-          {!hasArchive && <PodcastBox podcast={podcast} episode={episode} headingId="podcast-blog" className="mt-12" wide />}
+          {!hasArchive && (
+            <PodcastBox podcast={podcast} episode={episode} own={episodes[0] ?? null} headingId="podcast-blog" className="mt-12" wide />
+          )}
           {archive && hasArchive ? (
             <EpisodeArchive archive={archive} pageHref={(page) => pathOf(view, { page })} className="mt-12" />
           ) : (
@@ -578,13 +632,16 @@ function Newsletter({ id, className = "" }: { id: string; className?: string }) 
   );
 }
 
-function byDay(posts: EditorialPost[]): { day: string; posts: EditorialPost[] }[] {
-  const days = new Map<string, EditorialPost[]>();
-  for (const post of posts) {
-    const day = lisbonDay(post.publishedAt) ?? post.publishedAt.slice(0, 10);
-    days.set(day, [...(days.get(day) ?? []), post]);
+/** A post or one of our feed's episodes, in one list by date. */
+type Item = { key: string; publishedAt: string; post?: EditorialPost; episode?: PodcastFeedEpisode };
+
+function byDay(items: Item[]): { day: string; items: Item[] }[] {
+  const days = new Map<string, Item[]>();
+  for (const item of items) {
+    const day = lisbonDay(item.publishedAt) ?? item.publishedAt.slice(0, 10);
+    days.set(day, [...(days.get(day) ?? []), item]);
   }
-  return [...days].map(([day, list]) => ({ day, posts: list }));
+  return [...days].map(([day, list]) => ({ day, items: list }));
 }
 
 /**

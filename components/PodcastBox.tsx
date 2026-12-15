@@ -3,9 +3,13 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import type { PodcastEpisode } from "@/lib/api/podcast";
+import type { PodcastEpisode, PodcastFeedEpisode } from "@/lib/api/podcast";
+import { AppIcons } from "@/components/podcast/AppLinks";
+import { EpisodePlayer } from "@/components/podcast/EpisodePlayer";
+import { ListeningProvider } from "@/components/podcast/Listening";
+import { ListeningLabel } from "@/components/podcast/RowProgress";
 import { embedsAllowed, setEmbedsAllowed, subscribeEmbeds } from "@/lib/consent";
-import { EPISODES_PATH, episodeTitle, latestTitleLink, type Podcast } from "@/lib/podcast";
+import { EPISODES_PATH, episodePath, episodeTitle, latestTitleLink, podcastApps, type Podcast } from "@/lib/podcast";
 import { umamiEvent } from "@/lib/analytics";
 import { isAllowedCover, isCdnImage } from "@/lib/podcastCovers";
 import { lisbonDay, lisbonDayFrom } from "@/lib/format";
@@ -18,6 +22,8 @@ type Props = {
   className?: string;
   /** Wider layout, for the bottom of the blog: the text beside the player instead of above it. */
   wide?: boolean;
+  /** Our feed's newest episode: with its mp3, the box plays it right here (our player); Spotify is one of the apps. */
+  own?: PodcastFeedEpisode | null;
 };
 
 /** Spotify's compact player. */
@@ -29,7 +35,11 @@ const PLAYER_HEIGHT = 152;
  * choosing to load Spotify's player, which then starts playing (or waits for a second press, if the browser or
  * Spotify won't start it). "Carregar sempre" shows the real player straight away on later visits.
  */
-export function PodcastBox({ podcast, episode, headingId = "podcast", className = "", wide = false }: Props) {
+export function PodcastBox(props: Props) {
+  return props.own?.audioUrl ? <OwnPodcastBox {...props} own={props.own} audioUrl={props.own.audioUrl} /> : <SpotifyBox {...props} />;
+}
+
+function SpotifyBox({ podcast, episode, headingId = "podcast", className = "", wide = false }: Props) {
   const remembered = useSyncExternalStore(subscribeEmbeds, embedsAllowed, () => false);
   const [pressed, setPressed] = useState(false);
   const embedUrl = episode?.embedUrl ?? podcast.embedUrl;
@@ -117,6 +127,76 @@ export function PodcastBox({ podcast, episode, headingId = "podcast", className 
         </div>
       </div>
     </section>
+  );
+}
+
+/**
+ * The box with our own episode: its cover, title (opening its page) and our player, with the chapters on the bar and
+ * where this browser left off; the apps it's on, for those who'd rather listen there. Nothing loads from Spotify.
+ */
+function OwnPodcastBox({
+  own,
+  audioUrl,
+  headingId = "podcast",
+  className = "",
+  wide = false,
+}: Props & { own: PodcastFeedEpisode; audioUrl: string }) {
+  const minutes = own.durationSeconds ? Math.max(1, Math.round(own.durationSeconds / 60)) : null;
+  const title = episodeTitle(own.title);
+  const date = own.publishedAt ? shortDate(own.publishedAt) : null;
+  const playable = { slug: own.slug, audioUrl, durationSeconds: own.durationSeconds };
+  return (
+    <ListeningProvider>
+      <section
+        aria-labelledby={headingId}
+        className={`relative shrink-0 overflow-hidden rounded-2xl border border-line bg-[color-mix(in_srgb,#1db954_9%,var(--paper))] p-4 ${
+          wide ? "sm:p-6" : ""
+        } ${className}`}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <p className="flex items-center gap-1.5 font-mono text-xs font-bold uppercase tracking-widest text-[color:var(--stage-debate)]">
+            <MicIcon /> {wide ? "Podcast · segunda a sexta" : "Podcast"}
+          </p>
+          <Freshness publishedAt={own.publishedAt} />
+        </div>
+        <h2 id={headingId} className={`mt-2 font-bold leading-snug ${wide ? "text-2xl sm:text-3xl" : "text-xl"}`}>
+          {/* The whole box opens every episode (the blog's Podcasts filter); the player and its links sit above this. */}
+          <Link href={EPISODES_PATH} className="after:absolute after:inset-0 hover:underline">
+            O dia de ontem na política{minutes ? `, em ${minutes} minutos` : ""}
+          </Link>
+        </h2>
+        <p className="mt-1 text-sm leading-relaxed text-muted">
+          {wide
+            ? "De segunda a sexta, de manhã, um resumo do dia anterior: o que se votou no Parlamento, o que decidiu o Governo e o que disseram os partidos. Para ouvir a caminho do trabalho."
+            : "De segunda a sexta, o essencial de ontem."}
+        </p>
+        <p className="mt-1 font-mono text-[11px] text-muted">Voz e guião gerados por IA</p>
+
+        <div className="relative z-10 mt-3 flex items-center gap-3">
+          <span className="relative size-14 shrink-0 overflow-hidden rounded-lg bg-surface">
+            {isAllowedCover(own.imageUrl) && (
+              <Image src={own.imageUrl} unoptimized={isCdnImage(own.imageUrl)} alt="" fill sizes="56px" className="object-cover" />
+            )}
+          </span>
+          <span className="min-w-0 flex-1">
+            <Link href={episodePath(own.slug)} className="line-clamp-2 text-sm font-bold leading-snug hover:underline">
+              {title}
+            </Link>
+            <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 font-mono text-[11px] text-muted">
+              {[date, minutes ? `${minutes} min` : null].filter(Boolean).join(" · ")}
+              <ListeningLabel slug={own.slug} />
+            </span>
+          </span>
+        </div>
+        <div className="relative z-10 mt-3">
+          <EpisodePlayer episode={playable} title={title} chapters={own.chapters} compact={!wide} />
+        </div>
+        <div className="relative z-10 mt-3 flex items-center justify-end gap-2 text-xs text-muted">
+          <span aria-hidden="true">Ouvir em</span>
+          <AppIcons apps={podcastApps(own)} label={`Ouvir em: ${title}`} />
+        </div>
+      </section>
+    </ListeningProvider>
   );
 }
 
