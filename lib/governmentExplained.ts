@@ -143,7 +143,7 @@ export const PRIME_MINISTER = {
       },
     ],
   },
-  source: "Constituição da República Portuguesa, artigos 133.º, 187.º, 195.º e 201.º.",
+  source: "Constituição da República Portuguesa, artigos 133.º, 187.º, 195.º e 201.º",
 };
 
 /** «Porquê "de Estado"?» for a title the note explains; the API only writes notes for «de Estado» so far. */
@@ -153,4 +153,6 @@ export function titleNoteHeading(title: string): string {
 
 /** The label for text an AI model wrote from a source (the API's `aiGenerated`). */
 export const AI_FROM_LAW = "Texto gerado por IA a partir da lei orgânica do Governo.";
-export const AI_FROM_NEWS = "Resumos gerados por IA a partir das notícias do portal do Governo.";
+export const AI_FROM_NEWS = "Resumos gerados por IA a partir de portugal.gov.pt.";
+/** The fixed explanations on this site (how a government is born, the posts, the Prime Minister's page). */
+export const AI_FROM_CONSTITUTION = "Texto gerado por IA a partir da Constituição da República Portuguesa.";

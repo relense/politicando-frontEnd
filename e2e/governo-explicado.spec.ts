@@ -59,7 +59,7 @@ test("a member's page: in one sentence, what the post does, where it fits, what 
   const practice = page.locator("#na-pratica");
   await expect(practice.getByRole("listitem")).toHaveCount(2);
   await expect(practice.getByRole("link", { name: /portugal\.gov\.pt/ }).first()).toHaveAttribute("href", /^https:\/\/portugal\.gov\.pt\//);
-  await expect(practice).toContainText("Resumos gerados por IA");
+  await expect(practice).toContainText("Resumos gerados por IA a partir de portugal.gov.pt.");
   const questions = page.getByRole("region", { name: "Perguntas rápidas" });
   await expect(questions).toContainText("Foi eleito para este cargo?");
   await page.getByRole("link", { name: /O que faz o Primeiro-Ministro\?/ }).click();
@@ -88,6 +88,6 @@ test("«O que faz o Primeiro-Ministro?»: in 30 seconds, the common idea, what i
   await expect(page.getByRole("list", { name: "Pode", exact: true }).getByRole("listitem")).toHaveCount(4);
   await expect(page.getByRole("list", { name: "Não pode" }).getByRole("listitem")).toHaveCount(4);
   await expect(page.getByRole("table")).toContainText("Presidente da Assembleia");
-  await expect(page.getByText(/Constituição da República Portuguesa/)).toBeVisible();
+  await expect(page.getByText(/Texto gerado por IA a partir da Constituição da República Portuguesa\. Fonte: Constituição/)).toBeVisible();
   await noSeriousA11yIssues(page);
 });

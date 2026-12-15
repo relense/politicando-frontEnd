@@ -5,6 +5,7 @@ import { GovernmentView } from "@/components/GovernmentView";
 import { OriginBadge } from "@/components/OrgansExplainer";
 import { ApiError, getGovernment, getParties } from "@/lib/api/client";
 import { formatDate, formatLongDate } from "@/lib/format";
+import { AI_FROM_CONSTITUTION } from "@/lib/governmentExplained";
 import type { Government, Party } from "@/lib/types";
 
 export const metadata: Metadata = {
@@ -101,7 +102,8 @@ export default async function GovernmentPage({ searchParams }: Props) {
       <p className="mt-12 border-t border-line pt-4 font-mono text-xs text-muted">
         Fonte: portal do Governo (portugal.gov.pt)
         {government?.updatedAt && ` · atualizado em ${formatDate(government.updatedAt)}`}. O portal não publica o partido: mostramos o
-        partido por que a pessoa foi eleita deputada, ou a filiação quando é pública. Sem fonte, não mostramos nenhum.
+        partido por que a pessoa foi eleita deputada, ou a filiação quando é pública. Sem fonte, não mostramos nenhum. «Como nasce um
+        governo» e «Quem é quem»: {AI_FROM_CONSTITUTION.charAt(0).toLowerCase() + AI_FROM_CONSTITUTION.slice(1)}
       </p>
     </div>
   );

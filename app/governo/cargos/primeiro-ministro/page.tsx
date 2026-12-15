@@ -5,7 +5,7 @@ import { Term } from "@/components/Glossary";
 import { GovernmentPortrait } from "@/components/GovernmentPortrait";
 import { getGovernment } from "@/lib/api/client";
 import { formatLongDate } from "@/lib/format";
-import { PRIME_MINISTER } from "@/lib/governmentExplained";
+import { AI_FROM_CONSTITUTION, PRIME_MINISTER } from "@/lib/governmentExplained";
 import { breadcrumbs, jsonLd, pageTitle } from "@/lib/seo";
 
 const PATH = "/governo/cargos/primeiro-ministro";
@@ -205,7 +205,7 @@ export default async function PrimeMinisterExplained() {
 
       <footer className="mt-12 border-t border-line pt-4">
         <p className="max-w-xl font-mono text-xs leading-relaxed text-muted">
-          Fonte: {PRIME_MINISTER.source} Texto escrito pela redação, em linguagem simples.
+          {AI_FROM_CONSTITUTION} Fonte: {PRIME_MINISTER.source}.
         </p>
       </footer>
     </article>
