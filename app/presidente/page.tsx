@@ -152,6 +152,38 @@ export default async function PresidentPage() {
         </p>
       </header>
 
+      <section aria-labelledby="o-que-faz" className="mb-10">
+        <h2 id="o-que-faz" className="mb-4 border-b-2 border-ink pb-2 font-mono text-sm font-bold uppercase tracking-widest">
+          O que faz o Presidente da República
+        </h2>
+        <p className="max-w-3xl text-lg leading-relaxed">
+          É o chefe de Estado, eleito diretamente por cinco anos, no máximo dois mandatos seguidos. Não governa: quem governa é o Governo,
+          que responde perante o Parlamento. O seu poder do dia a dia é sobre as leis.
+        </p>
+        <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {POWERS.map((power) => (
+            <li
+              key={power.title}
+              id={power.anchor}
+              className="scroll-mt-24 rounded-2xl border border-line p-5 target:border-ink target:ring-2 target:ring-ink"
+            >
+              <span aria-hidden="true" className="mb-4 flex size-9 items-center justify-center rounded-lg" style={tinted(power.tone, 18)}>
+                <svg
+                  viewBox="0 0 20 20"
+                  className="size-5 fill-none stroke-current stroke-[1.6]"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d={power.icon} />
+                </svg>
+              </span>
+              <h3 className="font-bold leading-snug">{power.title}</h3>
+              <p className="mt-2 text-sm leading-relaxed text-muted">{power.text}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
+
       <section
         aria-label={president.name}
         className="grid overflow-hidden rounded-2xl border border-line md:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]"
@@ -222,38 +254,6 @@ export default async function PresidentPage() {
             more={{ status: "promulgated", label: "Ver todas as leis publicadas" }}
           />
         </div>
-      </section>
-
-      <section aria-labelledby="o-que-faz" className="mt-14">
-        <h2 id="o-que-faz" className="mb-4 border-b-2 border-ink pb-2 font-mono text-sm font-bold uppercase tracking-widest">
-          O que faz o Presidente da República
-        </h2>
-        <p className="max-w-3xl text-lg leading-relaxed">
-          É o chefe de Estado, eleito diretamente por cinco anos, no máximo dois mandatos seguidos. Não governa: quem governa é o Governo,
-          que responde perante o Parlamento. O seu poder do dia a dia é sobre as leis.
-        </p>
-        <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {POWERS.map((power) => (
-            <li
-              key={power.title}
-              id={power.anchor}
-              className="scroll-mt-24 rounded-2xl border border-line p-5 target:border-ink target:ring-2 target:ring-ink"
-            >
-              <span aria-hidden="true" className="mb-4 flex size-9 items-center justify-center rounded-lg" style={tinted(power.tone, 18)}>
-                <svg
-                  viewBox="0 0 20 20"
-                  className="size-5 fill-none stroke-current stroke-[1.6]"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path d={power.icon} />
-                </svg>
-              </span>
-              <h3 className="font-bold leading-snug">{power.title}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-muted">{power.text}</p>
-            </li>
-          ))}
-        </ul>
       </section>
 
       <div className="mt-14 grid gap-10 lg:grid-cols-[minmax(0,1fr)_20rem]">

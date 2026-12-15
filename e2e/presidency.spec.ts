@@ -20,6 +20,10 @@ test("president page: profile, the laws in this term, the explainer and former P
   await expect(choices.getByRole("listitem")).toHaveCount(3);
   await expect(desk.getByText("Possíveis decisões:").first()).toBeVisible();
   await expect(page.getByRole("heading", { name: "O que faz o Presidente da República" })).toBeVisible();
+  // As on the Government page, the post is explained first: before the person and the laws.
+  const order = await page.locator("main h2").allTextContents();
+  expect(order.indexOf("O que faz o Presidente da República")).toBeLessThan(order.indexOf("Teresa Albuquerque"));
+  expect(order.indexOf("Teresa Albuquerque")).toBeLessThan(order.indexOf("As leis do Parlamento neste mandato"));
   await expect(page.getByText("Jorge Vilalobos")).toBeVisible();
 
   const ld = await page.locator('main script[type="application/ld+json"]').textContent();
