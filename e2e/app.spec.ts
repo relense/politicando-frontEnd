@@ -1360,7 +1360,7 @@ test("news menu: save, hide with undo, why, and report", async ({ page }) => {
 
 test('blog: readers mark a post "Importa", in the list and on its page', async ({ page }) => {
   await signUp(page);
-  await page.goto("/editorial");
+  await page.goto("/editorial?tipo=opinion");
   const row = page.locator("main article").filter({ hasText: "A maioria que não existe" });
   const importa = row.getByRole("button", { name: /dizem que «A maioria que não existe» importa/ });
   // One mark, no down-vote.
@@ -1471,51 +1471,71 @@ test("feed view: cards or a compact list, remembered; the order tabs", async ({ 
   await expect(page).not.toHaveURL(/ordem=/);
 });
 
-test("the podcast box: the newest episode without Spotify, which loads and plays on ▶; also at the end of the blog", async ({
+test("the podcast box at the end of the blog's other filters plays our newest episode too", async ({ page }) => {
+  await page.route(/cdn\.politicando\.pt\//, (route) => route.fulfill({ status: 404, body: "" }));
+  // At the end of the blog's other filters; «Tudo» lists the episodes themselves.
+  await page.goto("/editorial?tipo=article");
+  const end = page.getByRole("region", { name: /^O dia de ontem na política/ });
+  await expect(end.getByRole("button", { name: "Ouvir: O Orçamento na reta final, explicado" })).toBeVisible();
+  await expect(end.getByRole("list", { name: /^Ouvir em/ }).getByRole("link", { name: /^Spotify/ })).toBeVisible();
+  await expect(end.locator("iframe")).toHaveCount(0);
+});
+
+test("the blog's «Tudo» has the posts and our feed's episodes together, by date, counted, searched and matched to a topic", async ({
   page,
-  isMobile,
 }) => {
-  // Spotify is never contacted. Its iFrame API is replaced by a stand-in that records what the box asks of it.
-  await page.route(/open\.spotify\.com/, (route) =>
-    route.request().url().includes("/embed/iframe-api/")
-      ? route.fulfill({
-          contentType: "text/javascript",
-          body: `window.onSpotifyIframeApiReady({ createController(element, options, done) {
-            const [, kind, id] = options.uri.split(":");
-            const frame = document.createElement("iframe");
-            frame.src = "https://open.spotify.com/embed/" + kind + "/" + id;
-            element.replaceWith(frame);
-            done({ addListener(event, callback) { if (event === "ready") callback(); }, play() { window.__spotifyPlay = true; } });
-          } });`,
-        })
-      : route.fulfill({ status: 200, contentType: "text/html", body: "<p>leitor</p>" }),
+  await page.route(/cdn\.politicando\.pt\//, (route) => route.fulfill({ status: 404, body: "" }));
+  await page.goto("/editorial");
+  const formats = page.getByRole("list", { name: "Formato" });
+  const countOf = async (name: RegExp) => Number((await formats.getByRole("link", { name }).innerText()).replace(/\D/g, ""));
+  // Every episode of the feed (25) plus the one podcast post; «Tudo» is every kind added up.
+  expect(await countOf(/^Podcasts/)).toBe(26);
+  const kinds = await Promise.all([/^Artigos/, /^Opinião/, /^Podcasts/, /^Entrevistas/, /^Vídeos/].map(countOf));
+  expect(await countOf(/^Tudo/)).toBe(kinds.reduce((sum, count) => sum + count, 0));
+
+  // The newest first: an episode, as a row that plays here and opens its page, marked as a podcast.
+  const main = page.locator("main");
+  const newest = main.getByRole("heading", { level: 3 }).first();
+  await expect(newest).toHaveText("O Orçamento na reta final, explicado");
+  await expect(page.getByRole("region", { name: "Podcast · o episódio mais recente" })).toContainText(
+    "O Orçamento na reta final, explicado",
   );
-  await page.goto("/");
-  const box = page.getByRole("region", { name: /^O dia de ontem na política/ }).filter({ visible: true });
-  if (isMobile) await box.scrollIntoViewIfNeeded();
-  // The episode comes from our server: title, number, date and length, and no player yet.
-  // The date Spotify puts in front of the title goes on the line below, so the title has the room.
-  // Not in our feed yet (no slug): the title opens the episode on Spotify.
-  const title = box.getByRole("link", { name: "O Orçamento na reta final, explicado (abre o Spotify num novo separador)" });
-  await expect(title).toHaveAttribute("href", "https://open.spotify.com/episode/0000000000TesteEpis03");
-  await expect(title).toHaveAttribute("target", "_blank");
-  await expect(box.getByText("18 nov · 24 min", { exact: true })).toBeVisible();
-  await expect(box.locator("iframe")).toHaveCount(0);
-  // "Abrir no Spotify" goes to the episode itself.
-  await expect(box.getByRole("link", { name: /Abrir no Spotify/ })).toHaveAttribute(
+  await expect(main.getByText("Podcast · Episódio 24")).toBeVisible();
+  await expect(main.getByRole("button", { name: "Ouvir: O Orçamento na reta final, explicado" }).first()).toBeVisible();
+  await expect(main.getByRole("link", { name: "O Orçamento na reta final, explicado" }).first()).toHaveAttribute(
     "href",
-    "https://open.spotify.com/episode/0000000000TesteEpis03",
+    "/podcast/2026-12-14-o-orcamento-na-reta-final",
   );
+  // The list has the episodes, so the podcast box isn't repeated at the end.
+  await expect(page.getByRole("region", { name: /^O dia de ontem na política/ })).toHaveCount(0);
   await noSeriousA11yIssues(page);
 
-  await box.getByRole("button", { name: /^Ouvir aqui: O Orçamento na reta final/ }).click();
-  await expect(box.locator("iframe")).toHaveAttribute("src", "https://open.spotify.com/embed/episode/0000000000TesteEpis03");
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __spotifyPlay?: boolean }).__spotifyPlay)).toBe(true);
+  // Every page has its own items: none twice, none missing, and the same number of pages on each.
+  const seen: string[] = [];
+  const pageLine = page.getByRole("navigation", { name: "Páginas" }).getByText(/^Página \d+ de \d+$/);
+  const pages = Number((await pageLine.innerText()).split(" de ")[1]);
+  expect(pages).toBeGreaterThan(1);
+  for (let number = 1; number <= pages; number++) {
+    await page.goto(`/editorial${number > 1 ? `?pagina=${number}` : ""}`);
+    await expect(pageLine).toHaveText(`Página ${number} de ${pages}`);
+    seen.push(
+      ...(await main
+        .getByRole("heading", { level: 3 })
+        .getByRole("link")
+        .evaluateAll((links) => links.map((link) => link.getAttribute("href")!))),
+    );
+  }
+  expect(new Set(seen).size).toBe(seen.length);
+  expect(seen).toHaveLength(await countOf(/^Tudo/));
 
-  await page.goto("/editorial");
-  const end = page.getByRole("region", { name: /^O dia de ontem na política/ });
-  await expect(end.getByRole("button", { name: /^Ouvir aqui: O Orçamento na reta final/ })).toBeVisible();
-  await expect(end.getByRole("link", { name: /Abrir no Spotify/ })).toBeVisible();
+  // A topic: the posts with that tag and the episodes on it.
+  await page.goto("/editorial?tema=or%C3%A7amento");
+  await expect(main.getByRole("button", { name: /^Ouvir:/ })).toHaveCount(5);
+  await expect(main.getByRole("link", { name: "Orçamento do Estado: o que muda?" })).toBeVisible();
+
+  // A search reads the episodes' titles, summaries and topics too.
+  await page.goto("/editorial?q=habita%C3%A7%C3%A3o");
+  await expect(main.getByRole("heading", { name: "A habitação volta ao plenário" }).first()).toBeVisible();
 });
 
 test("the blog's Podcasts filter lists every episode of our feed, the newest featured, each opening its page; only that filter", async ({
@@ -1555,7 +1575,13 @@ test("the blog's Podcasts filter lists every episode of our feed, the newest fea
   const play = await row.getByRole("button", { name: "Ouvir: A semana no Parlamento começa com a saúde" }).boundingBox();
   expect(Math.abs(cover!.y + cover!.height / 2 - (play!.y + play!.height / 2))).toBeLessThan(2);
   expect(Math.abs(cover!.x + cover!.width / 2 - (play!.x + play!.width / 2))).toBeLessThan(2);
-  await expect(row.getByRole("list", { name: "Partidos mencionados" })).toContainText("PS");
+  // Parties, each with its logo, then the topics on the line below.
+  const parties = row.getByRole("list", { name: "Partidos mencionados" });
+  await expect(parties).toContainText("PS");
+  await expect(parties.locator("img").first()).toBeVisible();
+  const partiesBox = await parties.boundingBox();
+  const topicsBox = await row.getByRole("list", { name: "Temas" }).boundingBox();
+  expect(topicsBox!.y).toBeGreaterThanOrEqual(partiesBox!.y + partiesBox!.height);
   await expect(row.getByRole("button", { name: "Partilhar: A semana no Parlamento começa com a saúde" })).toBeVisible();
   await expect(row.getByRole("list", { name: /^Ouvir em/ }).getByRole("link")).toHaveCount(2);
   await expect(list.locator("iframe")).toHaveCount(0);

@@ -1,5 +1,5 @@
 import { PODCAST_APPS, PODCAST_SHOW_URL } from "@/lib/site";
-import { lisbonDay } from "@/lib/format";
+import { fold, lisbonDay } from "@/lib/format";
 
 /**
  * Our podcast on Spotify. The box points at the show (lib/site.ts), which never changes: Spotify's player starts on
@@ -47,6 +47,37 @@ export function episodeTitle(title: string): string {
 export const episodePath = (slug: string) => `/podcast/${slug}`;
 /** Every episode: the blog's Podcasts filter (/podcast leads there too). */
 export const EPISODES_PATH = "/editorial?tipo=podcast";
+
+type Searchable = {
+  title: string;
+  summary: string;
+  parties: { slug: string; acronym: string; name: string | null }[];
+  topics: { slug: string; label: string }[];
+};
+
+/**
+ * An episode among the blog's posts: the search's words (already folded) are all in its title, summary, topics or
+ * parties; a blog tag names one of its topics or parties.
+ */
+export function episodeMatches(episode: Searchable, { tag, words }: { tag: string | null; words: string[] }): boolean {
+  if (tag) {
+    const wanted = fold(tag);
+    const named = [
+      ...episode.topics.flatMap((topic) => [topic.slug, topic.label]),
+      ...episode.parties.flatMap((party) => [party.slug, party.acronym, party.name ?? ""]),
+    ];
+    if (!named.some((name) => name && fold(name) === wanted)) return false;
+  }
+  const text = fold(
+    [
+      episode.title,
+      episode.summary,
+      ...episode.topics.map((topic) => topic.label),
+      ...episode.parties.flatMap((party) => [party.acronym, party.name ?? ""]),
+    ].join(" "),
+  );
+  return words.every((word) => text.includes(word));
+}
 
 /**
  * Where the home play bar's title goes: the episode's page once it's in our feed (`slug` on GET /podcast/latest), until

@@ -163,21 +163,34 @@ test("an episode that doesn't exist is the normal not-found page", async ({ page
   await expect(page.getByRole("heading", { level: 1, name: "Página não encontrada" })).toBeVisible();
 });
 
-test("the podcast box on the home page opens every episode, while its player stays a player", async ({ page, isMobile }) => {
+test("the podcast box on the home page plays our newest episode right there; the apps are there for those who prefer them", async ({
+  page,
+  isMobile,
+}) => {
+  await stubCdn(page);
+  const spotify: string[] = [];
+  page.on("request", (request) => {
+    if (/spotify\.com/.test(request.url())) spotify.push(request.url());
+  });
   await page.goto("/");
   const box = page.getByRole("region", { name: /^O dia de ontem na política/ }).filter({ visible: true });
   if (isMobile) await box.scrollIntoViewIfNeeded();
   await expect(box.getByRole("link", { name: /^O dia de ontem na política/ })).toHaveAttribute("href", "/editorial?tipo=podcast");
-  // ▶ is above the box's link: it plays, it doesn't navigate.
-  await page.route(/open\.spotify\.com/, (route) => route.fulfill({ status: 200, contentType: "text/html", body: "<p>leitor</p>" }));
-  await box.getByRole("button", { name: /^Ouvir aqui/ }).click();
+  await expect(box.getByRole("link", { name: "O Orçamento na reta final, explicado" })).toHaveAttribute("href", FIRST);
+  await expect(box.getByRole("list", { name: /^Ouvir em/ }).getByRole("link")).toHaveCount(2);
+  // ▶ is above the box's link: it plays our mp3 here, with the chapters on the bar; nothing from Spotify.
+  await box.getByRole("button", { name: "Ouvir: O Orçamento na reta final, explicado" }).click();
   await expect(page).toHaveURL(/\/$/);
-  await expect(box.locator("iframe")).toHaveCount(1);
+  await expect(box.getByRole("button", { name: "Pausa: O Orçamento na reta final, explicado" })).toBeVisible();
+  await expect(box.getByText("A ouvir: Abertura e o dia no Parlamento")).toBeVisible();
+  await expect(box.locator("iframe")).toHaveCount(0);
+  await box.getByRole("button", { name: "Pausa: O Orçamento na reta final, explicado" }).click();
   await noSeriousA11yIssues(page);
+  expect(spotify).toEqual([]);
 });
 
 for (const colorScheme of ["light", "dark"] as const) {
-  for (const path of [FIRST, "/editorial?tipo=podcast"]) {
+  for (const path of [FIRST, "/editorial?tipo=podcast", "/editorial", "/"]) {
     test(`no accessibility violations, no sideways scroll: ${path} (${colorScheme})`, async ({ page }) => {
       await stubCdn(page);
       await page.emulateMedia({ colorScheme });

@@ -11,7 +11,18 @@ export const chapterAt = (chapters: Chapter[], seconds: number) => chapters.find
  * The episode page's player: ▶, 15 s back and forward, the bar with each chapter's mark (press or drag it to move),
  * the time, speed and sound. Before anything plays it shows where this browser left off.
  */
-export function EpisodePlayer({ episode, title, chapters }: { episode: Playable; title: string; chapters: Chapter[] }) {
+export function EpisodePlayer({
+  episode,
+  title,
+  chapters,
+  compact = false,
+}: {
+  episode: Playable;
+  title: string;
+  chapters: Chapter[];
+  /** For a narrow box (the home page's): the controls on one line, the bar and the time under them, whatever the screen. */
+  compact?: boolean;
+}) {
   const listening = useListening();
   const kept = useProgress(episode.slug);
   const active = listening.current === episode.slug;
@@ -21,14 +32,18 @@ export function EpisodePlayer({ episode, title, chapters }: { episode: Playable;
   const disabled = !duration;
 
   return (
-    <div className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-[color-mix(in_srgb,var(--paper)_75%,transparent)] p-3 sm:flex-nowrap sm:gap-4 sm:p-4">
+    <div
+      className={`flex flex-wrap items-center gap-3 rounded-xl border border-line bg-[color-mix(in_srgb,var(--paper)_75%,transparent)] p-3 ${
+        compact ? "" : "sm:flex-nowrap sm:gap-4 sm:p-4"
+      }`}
+    >
       <div className="flex items-center gap-2">
         <SkipButton seconds={-15} disabled={!active} onClick={() => listening.skip(-15)} />
         <PlayButton episode={episode} title={title} size="lg" />
         <SkipButton seconds={15} disabled={!active} onClick={() => listening.skip(15)} />
       </div>
 
-      <div className="order-last w-full min-w-0 sm:order-none sm:flex-1">
+      <div className={`order-last w-full min-w-0 ${compact ? "" : "sm:order-none sm:flex-1"}`}>
         <p className="truncate text-xs text-muted" aria-live="polite">
           {chapter ? (
             <>
@@ -67,12 +82,13 @@ export function EpisodePlayer({ episode, title, chapters }: { episode: Playable;
         </div>
       </div>
 
-      <p className="ml-auto whitespace-nowrap font-mono text-xs tabular-nums text-muted sm:ml-0">
+      <p className={`whitespace-nowrap font-mono text-xs tabular-nums text-muted ${compact ? "order-last ml-auto" : "ml-auto sm:ml-0"}`}>
         <span className="text-ink">{clock(position)}</span> / {duration ? clock(duration) : "–:––"}
       </p>
       <button
         type="button"
         onClick={listening.cycleRate}
+        style={compact ? { marginLeft: "auto" } : undefined}
         aria-label={`Velocidade: ${listening.rate}×. Mudar`}
         className="min-w-11 rounded-lg border border-line px-2 py-1.5 font-mono text-xs font-bold hover:bg-surface"
       >
