@@ -128,8 +128,6 @@ export function GovernmentView({ government, parties, initialMember, today, head
   const pmSeat = seats[0]?.member.kind === "prime_minister" ? seats[0] : null;
   const ministerSeats = seats.filter((item) => item.member.kind === "minister");
   const secretaries = seats.reduce((sum, item) => sum + item.secretaries.length, 0);
-  const council = seats.map((item) => item.member);
-  const deputies = council.filter((item) => item.deputyId !== null || item.partySource === "deputy").length;
   const toneOf = (area: string) =>
     TONES[
       Math.max(
@@ -139,17 +137,16 @@ export function GovernmentView({ government, parties, initialMember, today, head
     ]!;
   const empty = government.ministries.filter((ministry) => !ministry.minister);
 
+  const ministersElected = ministerSeats.filter((item) => item.member.deputyId !== null || item.member.partySource === "deputy").length;
+  // The figures, in one line (the owner's design): what readers come for is below them.
   const stats = [
-    { label: "no Conselho de Ministros", value: String(council.length), note: "o Primeiro-Ministro e os ministros" },
-    { label: "secretários de Estado", value: String(secretaries), note: "trabalham com cada ministro" },
+    ...(government.startDate ? [{ value: durationLabel(government.startDate, today), label: "em funções" }] : []),
+    { value: String(ministerSeats.length), label: ministerSeats.length === 1 ? "ministro" : "ministros" },
+    { value: String(secretaries), label: secretaries === 1 ? "secretário de Estado" : "secretários de Estado" },
     {
-      label: "foram eleitos deputados",
-      value: `${deputies} de ${council.length}`,
-      note: "dos membros do Conselho",
+      value: `${ministersElected} dos ${ministerSeats.length}`,
+      label: `ministros ${ministersElected === 1 ? "foi eleito deputado" : "foram eleitos deputados"}`,
     },
-    ...(government.startDate
-      ? [{ label: "em funções", value: durationLabel(government.startDate, today), note: `desde ${formatLongDate(government.startDate)}` }]
-      : []),
   ];
 
   return (
@@ -157,15 +154,13 @@ export function GovernmentView({ government, parties, initialMember, today, head
       <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_24rem]">
         <div className="min-w-0">
           {header}
-          <dl className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <ul aria-label="O Governo em números" className="mb-8 flex flex-wrap gap-x-6 gap-y-1 text-sm text-muted">
             {stats.map((stat) => (
-              <div key={stat.label} className="flex flex-col-reverse justify-end rounded-2xl border border-line p-4">
-                <dd className="mt-1 font-mono text-[11px] text-muted">{stat.note}</dd>
-                <dt className="text-sm leading-snug">{stat.label}</dt>
-                <dd className="text-2xl font-bold leading-tight tabular-nums">{stat.value}</dd>
-              </div>
+              <li key={stat.label}>
+                <b className="text-ink tabular-nums">{stat.value}</b> {stat.label}
+              </li>
             ))}
-          </dl>
+          </ul>
           <HowAGovernmentIsBorn />
           <WhoIsWho counts={{ prime_minister: pmSeat ? 1 : 0, minister: ministerSeats.length, secretary_of_state: secretaries }} />
           {pmSeat && (
