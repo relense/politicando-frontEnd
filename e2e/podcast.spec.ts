@@ -60,6 +60,7 @@ test("an episode's page: how it was made, where to listen, the show notes, the s
   await expect(page.getByText(/Guião gerado por IA, voz sintética, não revisto por uma pessoa\./)).toBeVisible();
   await expect(page.getByText("Segunda, 14 de dezembro de 2026 · 6 min")).toBeVisible();
   await expect(page.getByRole("list", { name: "Partidos mencionados" }).getByRole("link")).toHaveCount(2);
+  await expect(page.getByRole("list", { name: "Partidos mencionados" })).toContainText("Partido Socialista");
   await expect(page.getByRole("list", { name: "Temas" })).toContainText("Orçamento");
 
   // Spotify and RSS only, for now; the link to this episode can be copied.
@@ -89,6 +90,18 @@ test("an episode's page: how it was made, where to listen, the show notes, the s
     "href",
     "/editorial/o-que-muda-no-orcamento",
   );
+
+  // «Seguir na tua app» opens the show's apps in a small modal; Esc closes it.
+  await page.getByRole("button", { name: "Seguir na tua app" }).click();
+  const follow = page.getByRole("dialog", { name: "Seguir o podcast" });
+  await expect(follow.getByRole("link", { name: /^Spotify/ })).toHaveAttribute(
+    "href",
+    "https://open.spotify.com/show/6qMcWa60jvf3CqsSZtzPtT",
+  );
+  await expect(follow.getByRole("link", { name: /^RSS/ })).toBeVisible();
+  await noSeriousA11yIssues(page);
+  await page.keyboard.press("Escape");
+  await expect(follow).toBeHidden();
 
   // For search engines and link previews.
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", "https://politicando.pt" + FIRST);

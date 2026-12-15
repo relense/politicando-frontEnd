@@ -154,8 +154,8 @@ export type PodcastFeedEpisode = {
   spotifyUrl: string | null;
   /** How it was made: script by AI, synthetic voice, reviewed by a person. AI and synthetic unless the API says not. */
   ai: { script: boolean; syntheticVoice: boolean; reviewed: boolean };
-  /** The parties and subjects it covers, as chips; [] until the API sends them (asked: round 2). */
-  parties: { slug: string; acronym: string }[];
+  /** The parties and subjects it covers, as chips; [] when none. `name` as on GET /parties (e.g. "CHEGA"). */
+  parties: { slug: string; acronym: string; name: string | null }[];
   topics: { slug: string; label: string }[];
   /** Its parts, in order from 0 (seconds); [] when the API sends none. */
   chapters: { start: number; title: string }[];
@@ -199,7 +199,17 @@ const feedEpisodeSchema = z.object({
   chapters: z.array(z.unknown()).catch([]).nullish(),
 });
 
-const partySchema = z.object({ slug: z.string().regex(/^[a-z0-9-]+$/), acronym: z.string().trim().min(1) });
+const partySchema = z.object({
+  slug: z.string().regex(/^[a-z0-9-]+$/),
+  acronym: z.string().trim().min(1),
+  name: z
+    .string()
+    .trim()
+    .min(1)
+    .nullish()
+    .catch(null)
+    .transform((name) => name ?? null),
+});
 const topicSchema = z.object({ slug: z.string().regex(/^[a-z0-9-]+$/), label: z.string().trim().min(1) });
 const chapterSchema = z.object({ start: z.number().nonnegative(), title: z.string().trim().min(1) });
 /** Each item on its own: a malformed one is left out, not the whole list. */
