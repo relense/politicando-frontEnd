@@ -10,6 +10,14 @@ const TOPICS = [
   ["a-habitacao-volta-ao-plenario", "A habitação volta ao plenário"],
 ] as const;
 
+const CHIPS = [
+  { slug: "orcamento", label: "Orçamento" },
+  { slug: "saude", label: "Saúde" },
+  { slug: "governo", label: "Governo" },
+  { slug: "autarquias", label: "Autarquias" },
+  { slug: "habitacao", label: "Habitação" },
+];
+
 const MONTHS = ["jan.", "fev.", "mar.", "abr.", "mai.", "jun.", "jul.", "ago.", "set.", "out.", "nov.", "dez."];
 
 export type MockPodcastEpisode = {
@@ -27,11 +35,21 @@ export type MockPodcastEpisode = {
   syntheticVoice: boolean;
   humanReviewed: boolean;
   descriptionHtml: string;
+  // Asked of the backend (round 2, docs/api-handoff.md); shapes as asked.
+  parties: { slug: string; acronym: string }[];
+  topics: { slug: string; label: string }[];
+  chapters: { start: number; title: string }[];
+  scriptHtml: string | null;
+  related: { kind: "editorial"; slug: string; title: string; excerpt: string; readingMinutes: number } | null;
 };
 
 export const podcastEpisodes: MockPodcastEpisode[] = Array.from({ length: 25 }, (_, index) => {
-  // Weekdays going back from 14 Dec 2026.
-  const date = new Date(Date.UTC(2026, 11, 14 - index - 2 * Math.floor(index / 5)));
+  // Weekdays going back from Monday 14 Dec 2026: 14, 11, 10, 9, 8, 7, 4…
+  const date = new Date(Date.UTC(2026, 11, 14));
+  for (let step = 0; step < index; step++) {
+    do date.setUTCDate(date.getUTCDate() - 1);
+    while (date.getUTCDay() === 0 || date.getUTCDay() === 6);
+  }
   const day = date.toISOString().slice(0, 10);
   const [topic, subject] = TOPICS[index % TOPICS.length]!;
   const slug = `${day}-${topic}`;
@@ -57,12 +75,39 @@ export const podcastEpisodes: MockPodcastEpisode[] = Array.from({ length: 25 }, 
       `<li><a href="https://www.parlamento.pt/">Assembleia da República</a></li>` +
       `<li><a href="https://www.portugal.gov.pt/">Governo de Portugal</a></li></ul>` +
       (index === 0 ? `<p>Nota<script>alert(1)</script> <a href="javascript:alert(1)">ligação estranha</a></p>` : ""),
+    parties: index % 3 === 2 ? [] : [{ slug: "ps", acronym: "PS" }, ...(index % 2 === 0 ? [{ slug: "chega", acronym: "CH" }] : [])],
+    topics: [CHIPS[index % CHIPS.length]!],
+    // The newest has chapters; the rest none, as before the API sends them.
+    chapters:
+      index === 0
+        ? [
+            { start: 0, title: "Abertura e o dia no Parlamento" },
+            { start: 70, title: "Reações à reforma da Educação" },
+            { start: 135, title: "Protestos pela habitação" },
+            { start: 185, title: "Uma lei promulgada" },
+            { start: 240, title: "Cinquenta anos do poder local" },
+          ]
+        : [],
+    scriptHtml: index === 0 ? "<p>Bom dia. Este é o resumo de ontem na política.</p><p>Começamos no Parlamento.</p>" : null,
+    related:
+      index === 0
+        ? {
+            kind: "editorial",
+            slug: "o-que-muda-no-orcamento",
+            title: "Orçamento do Estado: o que muda?",
+            excerpt: "As contas do próximo ano, explicadas.",
+            readingMinutes: 4,
+          }
+        : null,
   };
 });
 
 /** As in the list: every field but the show notes. */
-export const listedEpisode = (episode: MockPodcastEpisode): Omit<MockPodcastEpisode, "descriptionHtml"> => {
+type Listed = Omit<MockPodcastEpisode, "descriptionHtml" | "scriptHtml" | "related">;
+export const listedEpisode = (episode: MockPodcastEpisode): Listed => {
   const listed: Partial<MockPodcastEpisode> = { ...episode };
   delete listed.descriptionHtml;
-  return listed as Omit<MockPodcastEpisode, "descriptionHtml">;
+  delete listed.scriptHtml;
+  delete listed.related;
+  return listed as Listed;
 };

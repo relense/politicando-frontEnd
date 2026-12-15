@@ -1,7 +1,47 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { noSeriousA11yIssues } from "./helpers";
 
 const FIRST = "/podcast/2026-12-14-o-orcamento-na-reta-final";
+
+/** Five minutes of silence as a WAV, so the player plays for real without reaching the CDN. */
+function silence(seconds = 300): Buffer {
+  const rate = 8000;
+  const data = Buffer.alloc(rate * seconds, 128);
+  const header = Buffer.alloc(44);
+  header.write("RIFF", 0);
+  header.writeUInt32LE(36 + data.length, 4);
+  header.write("WAVE", 8);
+  header.write("fmt ", 12);
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(1, 20);
+  header.writeUInt16LE(1, 22);
+  header.writeUInt32LE(rate, 24);
+  header.writeUInt32LE(rate, 28);
+  header.writeUInt16LE(1, 32);
+  header.writeUInt16LE(8, 34);
+  header.write("data", 36);
+  header.writeUInt32LE(data.length, 40);
+  return Buffer.concat([header, data]);
+}
+
+/** The CDN is never contacted: covers are blank and every mp3 is the silence above. */
+async function stubCdn(page: Page) {
+  const audio = silence();
+  // Like the CDN, it answers byte ranges, so the player can skip ahead.
+  await page.route(/cdn\.politicando\.pt\//, (route) => {
+    if (!route.request().url().endsWith(".mp3")) return route.fulfill({ status: 404, body: "" });
+    const range = /bytes=(\d+)-(\d*)/.exec(route.request().headers()["range"] ?? "");
+    if (!range) return route.fulfill({ status: 200, contentType: "audio/wav", headers: { "accept-ranges": "bytes" }, body: audio });
+    const start = Number(range[1]);
+    const end = range[2] ? Math.min(Number(range[2]), audio.length - 1) : audio.length - 1;
+    return route.fulfill({
+      status: 206,
+      contentType: "audio/wav",
+      headers: { "accept-ranges": "bytes", "content-range": `bytes ${start}-${end}/${audio.length}` },
+      body: audio.subarray(start, end + 1),
+    });
+  });
+}
 
 test("/podcast leads to every episode, on the blog's Podcasts filter", async ({ page }) => {
   await page.goto("/podcast");
@@ -9,34 +49,46 @@ test("/podcast leads to every episode, on the blog's Podcasts filter", async ({ 
   await expect(page.getByRole("region", { name: /^Todos os episódios/ })).toBeVisible();
 });
 
-test("an episode's page: the player, how it was made, the show notes with their sources, and the episodes beside it", async ({ page }) => {
+test("an episode's page: how it was made, where to listen, the show notes, the script, more to read and the episodes beside it", async ({
+  page,
+}) => {
+  await stubCdn(page);
   await page.goto(FIRST);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("O Orçamento na reta final, explicado");
   await expect(page.getByText("Podcast · Episódio 25")).toBeVisible();
-  await expect(page.getByText(/Guião gerado por IA, voz sintética\. Não foi revisto por uma pessoa\./)).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Caminho" })).toContainText("Blog / Podcast / Episódio 25");
+  await expect(page.getByText(/Guião gerado por IA, voz sintética, não revisto por uma pessoa\./)).toBeVisible();
+  await expect(page.getByText("Segunda, 14 de dezembro de 2026 · 6 min")).toBeVisible();
+  await expect(page.getByRole("list", { name: "Partidos mencionados" }).getByRole("link")).toHaveCount(2);
+  await expect(page.getByRole("list", { name: "Temas" })).toContainText("Orçamento");
 
-  // Our own mp3: nothing loads before ▶.
-  const audio = page.locator("audio");
-  await expect(audio).toHaveAttribute("src", "https://cdn.politicando.pt/podcast/episodes/0000-25.mp3");
-  await expect(audio).toHaveAttribute("preload", "none");
-  await expect(audio).toHaveAttribute("controls", "");
-
-  await expect(page.getByRole("link", { name: /Ouvir no Spotify/ })).toHaveAttribute(
+  // Spotify and RSS only, for now; the link to this episode can be copied.
+  const apps = page.getByRole("region", { name: "Ouvir na tua app" });
+  await expect(apps.getByRole("link")).toHaveCount(2);
+  await expect(apps.getByRole("link", { name: /^Spotify/ })).toHaveAttribute(
     "href",
     "https://open.spotify.com/show/6qMcWa60jvf3CqsSZtzPtT",
   );
-  await expect(page.getByRole("link", { name: /Subscrever \(RSS\)/ })).toHaveAttribute("href", "https://api.politicando.pt/podcast.xml");
+  await expect(apps.getByRole("link", { name: /^RSS/ })).toHaveAttribute("href", "https://api.politicando.pt/podcast.xml");
+  await expect(apps.getByRole("button", { name: "Copiar a ligação do episódio" })).toBeVisible();
 
-  // The show notes: their links open in a new tab; a script and a script link never get through.
+  // The show notes: links open in a new tab; a script and a script link never get through.
   const notes = page.getByRole("region", { name: "Sobre este episódio" });
   const source = notes.getByRole("link", { name: /Assembleia da República/ });
   await expect(source).toHaveAttribute("href", "https://www.parlamento.pt/");
   await expect(source).toHaveAttribute("target", "_blank");
   await expect(source).toHaveAttribute("rel", /noopener/);
-  await expect(notes).toContainText("ligação estranha");
   await expect(notes.getByRole("link", { name: /ligação estranha/ })).toHaveCount(0);
   await expect(notes).not.toContainText("alert(1)");
   expect(await page.locator("main script:not([type='application/ld+json'])").count()).toBe(0);
+
+  // The script opens in place; more to read sits beside it.
+  await page.getByText("Ler o guião do episódio").click();
+  await expect(page.getByText("Bom dia. Este é o resumo de ontem na política.")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Ler mais" }).getByRole("link")).toHaveAttribute(
+    "href",
+    "/editorial/o-que-muda-no-orcamento",
+  );
 
   // For search engines and link previews.
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", "https://politicando.pt" + FIRST);
@@ -44,22 +96,52 @@ test("an episode's page: the player, how it was made, the show notes with their 
     "content",
     "https://cdn.politicando.pt/podcast/episodes/0000-25.mp3",
   );
-  await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", /^O Orçamento na reta final, explicado\./);
   const data = await page.locator('script[type="application/ld+json"]').allTextContents();
   expect(data.some((text) => text.includes('"@type":"PodcastEpisode"'))).toBe(true);
   await noSeriousA11yIssues(page);
 
-  // The newest has only an older one beside it; the next one has both.
+  // The newest: no newer one yet, so the next is the coming weekday morning.
   const around = page.getByRole("navigation", { name: "Outros episódios" });
-  await expect(around.getByRole("link", { name: /Episódio seguinte/ })).toHaveCount(0);
-  await around.getByRole("link", { name: /Episódio anterior/ }).click();
-  await expect(page).toHaveURL(/\/podcast\/2026-12-13-a-semana-no-parlamento-comeca-com-a-saude$/);
-  await expect(page.getByRole("navigation", { name: "Outros episódios" }).getByRole("link", { name: /Episódio seguinte/ })).toHaveAttribute(
+  await expect(around).toContainText("Ainda não saiu");
+  await around.getByRole("link", { name: /Episódio anterior · 11 dez\./ }).click();
+  await expect(page).toHaveURL(/\/podcast\/2026-12-11-a-semana-no-parlamento-comeca-com-a-saude$/);
+  await expect(page.getByRole("navigation", { name: "Outros episódios" }).getByRole("link", { name: /Próximo episódio/ })).toHaveAttribute(
     "href",
     FIRST,
   );
-  await page.getByRole("link", { name: "Todos os episódios" }).click();
-  await expect(page).toHaveURL(/\/editorial\?tipo=podcast$/);
+  // No chapters, script or related post on this one: those sections aren't there.
+  await expect(page.getByRole("region", { name: "Neste episódio" })).toHaveCount(0);
+  await expect(page.getByText("Ler o guião do episódio")).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Ler mais" })).toHaveCount(0);
+});
+
+test("the player: plays our own audio, skips, follows the chapters, and remembers where the reader stopped", async ({ page }) => {
+  await stubCdn(page);
+  await page.goto(FIRST);
+  const play = page.getByRole("button", { name: "Ouvir: O Orçamento na reta final, explicado" });
+  await play.click();
+  await expect(page.getByRole("button", { name: "Pausa: O Orçamento na reta final, explicado" })).toBeVisible();
+
+  // A chapter plays from its start, and is marked as playing.
+  const chapters = page.getByRole("region", { name: "Neste episódio" });
+  await chapters.getByRole("button", { name: /Reações à reforma da Educação/ }).click();
+  await expect(chapters.getByRole("button", { name: /Reações à reforma da Educação/ })).toHaveAttribute("aria-current", "true");
+  await expect(page.getByText("A ouvir: Reações à reforma da Educação")).toBeVisible();
+  await page.getByRole("button", { name: "Avançar 15 segundos" }).click();
+  await expect(page.getByRole("slider", { name: "Posição no episódio" })).toHaveAttribute("aria-valuetext", /^1:2\d de 5:00/);
+
+  await page.getByRole("button", { name: "Velocidade: 1×. Mudar" }).click();
+  await expect(page.getByRole("button", { name: /^Velocidade: 1.25×/ })).toBeVisible();
+  await page.getByRole("button", { name: "Pausa: O Orçamento na reta final, explicado" }).click();
+  await expect(page.getByRole("button", { name: "Ouvir: O Orçamento na reta final, explicado" })).toBeVisible();
+
+  // Kept in this browser: the list says how much is left.
+  await page.goto("/editorial?tipo=podcast");
+  const list = page.getByRole("region", { name: /^Todos os episódios/ });
+  await expect(list.getByRole("article")).toContainText("Faltam 4 min");
+  // Back on the page, it starts where it stopped.
+  await page.goto(FIRST);
+  await expect(page.getByRole("slider", { name: "Posição no episódio" })).toHaveAttribute("aria-valuetext", /^1:2\d de/);
 });
 
 test("an episode that doesn't exist is the normal not-found page", async ({ page }) => {
@@ -80,3 +162,16 @@ test("the podcast box on the home page opens every episode, while its player sta
   await expect(box.locator("iframe")).toHaveCount(1);
   await noSeriousA11yIssues(page);
 });
+
+for (const colorScheme of ["light", "dark"] as const) {
+  for (const path of [FIRST, "/editorial?tipo=podcast"]) {
+    test(`no accessibility violations, no sideways scroll: ${path} (${colorScheme})`, async ({ page }) => {
+      await stubCdn(page);
+      await page.emulateMedia({ colorScheme });
+      await page.goto(path);
+      await expect(page.locator("main")).toBeVisible();
+      await noSeriousA11yIssues(page);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false);
+    });
+  }
+}
