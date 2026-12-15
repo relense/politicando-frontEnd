@@ -103,7 +103,7 @@ export default async function GovernmentPage({ searchParams }: Props) {
         Fonte: portal do Governo (portugal.gov.pt)
         {government?.updatedAt && ` · atualizado em ${formatDate(government.updatedAt)}`}. O portal não publica o partido: mostramos o
         partido por que a pessoa foi eleita deputada, ou a filiação quando é pública. Sem fonte, não mostramos nenhum. «Como nasce um
-        governo» e «Quem é»: {AI_FROM_CONSTITUTION.charAt(0).toLowerCase() + AI_FROM_CONSTITUTION.slice(1)}
+        governo» e o que faz cada cargo: {AI_FROM_CONSTITUTION.charAt(0).toLowerCase() + AI_FROM_CONSTITUTION.slice(1)}
       </p>
     </div>
   );

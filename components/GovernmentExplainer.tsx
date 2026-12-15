@@ -48,11 +48,11 @@ export function TierNote({ kind, className = "" }: { kind: GovernmentMemberKind;
   return (
     <div
       role="note"
-      aria-label={`Quem é: ${tier.title}`}
+      aria-label={`O que faz: ${tier.title}`}
       className={`grid gap-x-6 gap-y-2 rounded-xl border border-line bg-surface p-3 text-sm leading-relaxed sm:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)] sm:p-4 ${className}`}
     >
       <p>
-        <span className="mr-2 font-mono text-[11px] font-bold uppercase tracking-widest text-muted">Quem é</span>
+        <span className="mr-2 font-mono text-[11px] font-bold uppercase tracking-widest text-muted">{tier.title}</span>
         {tier.kind === "minister" ? (
           <>
             Cada um manda numa área: finanças, saúde, defesa… Juntos formam o <Term id="Conselho de Ministros">Conselho de Ministros</Term>,
