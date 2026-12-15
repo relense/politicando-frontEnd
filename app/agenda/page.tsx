@@ -7,7 +7,7 @@ import { PartyLogo } from "@/components/PartyLogo";
 import {
   AGENDA_KINDS,
   DISTRICTS,
-  isOver,
+  agendaListing,
   isAgendaKind,
   isLive,
   KIND_LABELS,
@@ -97,9 +97,12 @@ export default async function AgendaPage({ searchParams }: Props) {
   const now = requestTime();
   const broadcasts = nextBroadcasts(parliament?.items ?? [], now, 3);
   // What started more than an hour ago is hidden unless asked for; the page opens at the top, never jumps.
-  const over = (page?.items ?? []).filter((item) => isOver(item, now));
-  const days = groupByDay((page?.items ?? []).filter((item) => filter.started || !isOver(item, now)));
-  const total = page?.total == null ? null : filter.started ? page.total : page.total - over.length;
+  const listing = agendaListing(page ?? { items: [], total: null }, calendar?.items ?? null, now, {
+    started: filter.started,
+    further: Boolean(cursor),
+  });
+  const { total, hidden } = listing;
+  const days = groupByDay(listing.items);
   const filtered = filter.kinds.length > 0 || filter.district !== null || filter.open || filter.started;
   const chip = (pressed: boolean) =>
     `inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 font-mono text-xs font-bold ${
@@ -183,10 +186,10 @@ export default async function AgendaPage({ searchParams }: Props) {
                   </Link>
                 )}
               </form>
-              {(over.length > 0 || filter.started) && (
+              {(hidden > 0 || filter.started) && (
                 <p className="font-mono text-xs">
                   <Link href={hrefOf({ ...filter, started: !filter.started })} rel="nofollow" className="underline hover:text-ink">
-                    {filter.started ? "Esconder os que já começaram" : `Mostrar os que já começaram (${over.length})`}
+                    {filter.started ? "Esconder os que já começaram" : `Mostrar os que já começaram (${hidden})`}
                   </Link>
                 </p>
               )}
@@ -197,7 +200,7 @@ export default async function AgendaPage({ searchParams }: Props) {
             <p className="rounded-2xl border border-dashed border-line p-8 text-center text-muted">
               A agenda completa estará disponível em breve. Para já, ficam as próximas eleições.
             </p>
-          ) : days.length === 0 ? (
+          ) : days.length === 0 && !page.nextCursor ? (
             <p className="rounded-2xl border border-dashed border-line p-8 text-center text-muted">
               {filtered ? "Nada marcado com estes filtros." : "Nada marcado para os próximos dias."}
             </p>

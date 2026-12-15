@@ -249,6 +249,27 @@ export function isOver(item: AgendaItem, now: number): boolean {
   return !(Number.isFinite(end) && end > now);
 }
 
+/**
+ * What /agenda lists from one page of the API, and the count above it. Hidden events (see isOver) are all today's, so
+ * the page counts them from `upcoming` (the calendar's events: same filters, from today, every page) to say the same
+ * total on every page and keep the toggle further on. Without it, only the first page can tell; later ones give no count.
+ */
+export function agendaListing(
+  page: { items: AgendaItem[]; total: number | null },
+  upcoming: AgendaItem[] | null,
+  now: number,
+  { started, further }: { started: boolean; further: boolean },
+): { items: AgendaItem[]; total: number | null; hidden: number } {
+  const hidden = upcoming
+    ? upcoming.filter((item) => isOver(item, now)).length
+    : further
+      ? 0
+      : page.items.filter((item) => isOver(item, now)).length;
+  const items = started ? page.items : page.items.filter((item) => !isOver(item, now));
+  const total = page.total === null || (!upcoming && further) ? null : started ? page.total : Math.max(0, page.total - hidden);
+  return { items, total, hidden };
+}
+
 /** A month ("2026-12") in weeks from Monday, each day as "2026-12-01", null for the blanks before the 1st and after the last day. */
 export function monthGrid(month: string): (string | null)[][] {
   const [year, number] = month.split("-").map(Number) as [number, number];
