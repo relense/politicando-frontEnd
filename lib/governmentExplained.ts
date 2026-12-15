@@ -153,6 +153,13 @@ export function titleNoteHeading(title: string): string {
 
 /** The label for text an AI model wrote from a source (the API's `aiGenerated`). */
 export const AI_FROM_LAW = "Texto gerado por IA a partir da lei orgânica do Governo.";
+/**
+ * The note under lists of what members do. Ministers' lines come from the organic law; secretaries of state's from
+ * their delegation order (despacho), so the note names those too when a secretary's line shows.
+ */
+export function aiSummariesNote(withSecretaries: boolean): string {
+  return `texto gerado por IA a partir da lei orgânica do Governo${withSecretaries ? " e dos despachos de delegação de competências" : ""}.`;
+}
 export const AI_FROM_NEWS = "Resumos gerados por IA a partir de portugal.gov.pt.";
 /** The fixed explanations on this site (how a government is born, the posts, the Prime Minister's page). */
 export const AI_FROM_CONSTITUTION = "Texto gerado por IA a partir da Constituição da República Portuguesa.";

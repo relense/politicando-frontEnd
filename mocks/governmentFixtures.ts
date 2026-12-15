@@ -10,6 +10,8 @@ const id = (n: number) => n.toString(16).padStart(32, "0");
 const formerDeputy = deputies.find((deputy) => deputy.party === "psd")!;
 
 type Kind = "prime_minister" | "minister" | "secretary_of_state";
+/** Like the real API: a secretary of state whose delegation order (despacho) wasn't found yet has nothing explained. */
+const UNEXPLAINED = "Carla Meireles";
 const member = (n: number, name: string, title: string, kind: Kind, gender: "M" | "F", extra: object = {}) => ({
   id: id(n),
   name,
@@ -21,7 +23,7 @@ const member = (n: number, name: string, title: string, kind: Kind, gender: "M" 
   endDate: null,
   deputyId: null,
   party: null,
-  summary: kind === "secretary_of_state" ? null : `Resumo fictício do que faz: ${title}.`,
+  summary: name === UNEXPLAINED ? null : `Resumo fictício do que faz: ${title}.`,
   ...extra,
 });
 
@@ -135,25 +137,37 @@ export function governmentMember(
       },
     ],
     articles,
-    // Secretaries of state have no post explained yet, like the real API.
+    // A secretary of state's post comes from their (fictional) delegation order; none for one not found yet.
     role:
-      found.kind === "secretary_of_state"
+      found.name === UNEXPLAINED
         ? null
-        : {
-            title: found.title,
-            oneLiner: `Explicação fictícia, numa frase, do cargo de ${found.title}.`,
-            duties: [
-              { title: "Primeira tarefa", text: "Descrição de exemplo da primeira tarefa do cargo." },
-              { title: "Segunda tarefa", text: "Descrição de exemplo da segunda tarefa do cargo." },
-              { title: "Terceira tarefa", text: "Descrição de exemplo da terceira tarefa do cargo." },
-            ],
-            titleNote: /^Ministr[oa] de Estado\b/.test(found.title) ? "Nota de exemplo sobre o que quer dizer «de Estado»." : null,
-            source: {
-              label: "Decreto-Lei n.º 0-A/2025, artigo 3.º (lei orgânica de exemplo)",
-              url: "https://diariodarepublica.pt/exemplo",
+        : found.kind === "secretary_of_state"
+          ? {
+              title: found.title,
+              oneLiner: `Explicação fictícia, numa frase, do cargo de ${found.title}.`,
+              duties: [
+                { title: "Primeira competência delegada", text: "Descrição de exemplo de uma competência delegada pelo ministro." },
+                { title: "Segunda competência delegada", text: "Descrição de exemplo de outra competência delegada." },
+              ],
+              titleNote: null,
+              source: { label: "Despacho n.º 0-B/2025 (despacho de exemplo)", url: "https://diariodarepublica.pt/exemplo/despacho" },
+              aiGenerated: true,
+            }
+          : {
+              title: found.title,
+              oneLiner: `Explicação fictícia, numa frase, do cargo de ${found.title}.`,
+              duties: [
+                { title: "Primeira tarefa", text: "Descrição de exemplo da primeira tarefa do cargo." },
+                { title: "Segunda tarefa", text: "Descrição de exemplo da segunda tarefa do cargo." },
+                { title: "Terceira tarefa", text: "Descrição de exemplo da terceira tarefa do cargo." },
+              ],
+              titleNote: /^Ministr[oa] de Estado\b/.test(found.title) ? "Nota de exemplo sobre o que quer dizer «de Estado»." : null,
+              source: {
+                label: "Decreto-Lei n.º 0-A/2025, artigo 3.º (lei orgânica de exemplo)",
+                url: "https://diariodarepublica.pt/exemplo",
+              },
+              aiGenerated: true,
             },
-            aiGenerated: true,
-          },
     inPractice:
       found.kind === "secretary_of_state"
         ? []
