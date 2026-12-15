@@ -171,7 +171,7 @@ export function FeaturedEpisode({ episode, headingLevel = 4 }: { episode: Podcas
           </div>
         )}
       </div>
-      <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
+      <div className="mt-4 flex flex-wrap items-end justify-between gap-3 border-t border-line pt-3">
         <Chips episode={episode} />
         <div className="relative z-10 ml-auto flex items-center gap-2 text-xs text-muted">
           {play && (
@@ -195,39 +195,42 @@ export function EpisodeRow({ episode, labelled = false }: { episode: PodcastFeed
   const day = episodeDates(episode.publishedAt)?.row;
   const Heading = labelled ? "h3" : "h4";
   return (
-    <li className="relative flex gap-4 py-4">
-      <span className="relative shrink-0 self-start">
-        <Cover episode={episode} size="md" behindPlay={Boolean(play)} />
-        {play && (
-          <span className="absolute inset-0 z-10 flex items-center justify-center">
-            <PlayButton episode={play} title={title} size="sm" className="bg-black text-white" />
-          </span>
-        )}
-      </span>
-      <div className="min-w-0 flex-1">
-        <p className="flex flex-wrap items-center gap-x-1.5 font-mono text-[11px] text-muted">
-          {labelled && (
-            <span className="mr-0.5 inline-flex items-center gap-1.5 rounded bg-[color-mix(in_srgb,var(--stage-president)_16%,transparent)] px-1.5 py-0.5 font-bold text-[color:var(--stage-president)]">
-              <span aria-hidden="true" className="size-1.5 rounded-full bg-[var(--stage-president)]" />
-              Podcast{episode.episodeNumber ? ` · Episódio ${episode.episodeNumber}` : ""}
+    <li className="relative py-4">
+      <div className="flex gap-4">
+        <span className="relative shrink-0 self-start">
+          <Cover episode={episode} size="md" behindPlay={Boolean(play)} />
+          {play && (
+            <span className="absolute bottom-1 right-1 z-10">
+              <PlayButton episode={play} title={title} size="sm" className="bg-black text-white" />
             </span>
           )}
-          {[labelled ? null : day, minutes ? `${minutes} min` : null].filter(Boolean).join(" · ")}
-          <ListeningLabel slug={episode.slug} />
-        </p>
-        <Heading className="mt-0.5 font-bold leading-snug">
-          <Link href={episodePath(episode.slug)} className="after:absolute after:inset-0 hover:underline">
-            {title}
-          </Link>
-        </Heading>
-        {episode.summary && <p className="mt-1 line-clamp-2 text-sm leading-relaxed text-muted">{episode.summary}</p>}
-        <ListeningBar slug={episode.slug} />
-        <div className="mt-2 flex flex-wrap items-end justify-between gap-2">
-          <Chips episode={episode} />
-          <div className="relative z-10 ml-auto flex items-center gap-1.5">
-            <AppIcons apps={podcastApps(episode)} label={`Ouvir em: ${title}`} />
-            <ShareButton url={episodePath(episode.slug)} title={title} />
-          </div>
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="flex flex-wrap items-center gap-x-1.5 font-mono text-[11px] text-muted">
+            {labelled && (
+              <span className="mr-0.5 inline-flex items-center gap-1.5 rounded bg-[color-mix(in_srgb,var(--stage-president)_16%,transparent)] px-1.5 py-0.5 font-bold text-[color:var(--stage-president)]">
+                <span aria-hidden="true" className="size-1.5 rounded-full bg-[var(--stage-president)]" />
+                Podcast{episode.episodeNumber ? ` · Episódio ${episode.episodeNumber}` : ""}
+              </span>
+            )}
+            {[labelled ? null : day, minutes ? `${minutes} min` : null].filter(Boolean).join(" · ")}
+            <ListeningLabel slug={episode.slug} />
+          </p>
+          <Heading className="mt-0.5 font-bold leading-snug">
+            <Link href={episodePath(episode.slug)} className="after:absolute after:inset-0 hover:underline">
+              {title}
+            </Link>
+          </Heading>
+          {episode.summary && <p className="mt-1 line-clamp-2 text-sm leading-relaxed text-muted">{episode.summary}</p>}
+          <ListeningBar slug={episode.slug} />
+        </div>
+      </div>
+      {/* The chips and where to listen use the whole row, from under the cover. */}
+      <div className="mt-3 flex flex-wrap items-end justify-between gap-2">
+        <Chips episode={episode} />
+        <div className="relative z-10 ml-auto flex items-center gap-1.5">
+          <AppIcons apps={podcastApps(episode)} label={`Ouvir em: ${title}`} />
+          <ShareButton url={episodePath(episode.slug)} title={title} />
         </div>
       </div>
     </li>

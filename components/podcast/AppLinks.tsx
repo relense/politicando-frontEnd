@@ -95,7 +95,7 @@ export function AppIcons({ apps, label }: { apps: App[]; label: string }) {
 /**
  * Shares the episode (the phone's own share sheet) or copies its address where there is none. `copy` always copies.
  */
-export function ShareButton({ url, title, variant = "share" }: { url: string; title: string; variant?: "share" | "copy" }) {
+export function ShareButton({ url, title, variant = "share" }: { url: string; title: string; variant?: "share" | "copy" | "copy-text" }) {
   const [done, setDone] = useState(false);
   const absolute = () => new URL(url, window.location.href).toString();
   const copy = async () => {
@@ -118,7 +118,30 @@ export function ShareButton({ url, title, variant = "share" }: { url: string; ti
     }
     await copy();
   };
-  const label = variant === "share" ? `Partilhar: ${title}` : "Copiar a ligação do episódio";
+  const label = variant === "share" ? `Partilhar: ${title}` : "Copiar link do episódio";
+  // The button itself says it's done: no floating note to cover the heading beside it on a narrow phone.
+  if (variant === "copy-text")
+    return (
+      <>
+        <button
+          type="button"
+          onClick={() => void copy()}
+          className="flex items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-1 font-mono text-[11px] font-bold text-muted hover:bg-surface hover:text-ink"
+        >
+          <LinkIcon />
+          {done ? (
+            "Ligação copiada"
+          ) : (
+            <>
+              Copiar link<span className="sr-only"> do episódio</span>
+            </>
+          )}
+        </button>
+        <span role="status" className="sr-only">
+          {done ? "Ligação copiada" : ""}
+        </span>
+      </>
+    );
   return (
     <span className="relative inline-flex">
       <button
