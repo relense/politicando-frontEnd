@@ -465,6 +465,12 @@ function WeekVotes({ items, onChoose, chosen }: { items: Prediction[]; onChoose:
   );
 }
 
+/** The vote for the feed's slot `index`: the open ones in turn; the first slot falls back to any (e.g. upcoming), the others to none. */
+export function predictionAt(items: Prediction[], index: number): Prediction | null {
+  const open = items.filter((item) => item.state === "open");
+  return open[index] ?? (index === 0 ? (items[0] ?? null) : null);
+}
+
 /**
  * On the front page, between the news: one vote to guess (`index`: the first, second or third open one, so the
  * three come up as the reader scrolls), and a way to the rest.
@@ -478,9 +484,7 @@ export function PredictionsCard({
   index?: number;
   headingId?: string;
 }) {
-  const items = useOpen(initial, 3);
-  const open = items.filter((item) => item.state === "open");
-  const shown = open[index] ?? (index === 0 ? items[0] : undefined);
+  const shown = predictionAt(useOpen(initial, 3), index);
   if (!shown) return null;
   return (
     <section aria-labelledby={headingId}>

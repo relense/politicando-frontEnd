@@ -67,7 +67,8 @@ export function ListeningBar({ slug, episode, title }: { slug: string; episode: 
         <span
           aria-hidden="true"
           className="pointer-events-none absolute bottom-full mb-1 -translate-x-1/2 rounded bg-ink px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-paper"
-          style={{ left: hover.x }}
+          // Kept over the bar at its ends (the label is about 40px wide).
+          style={{ left: `clamp(20px, ${hover.x}px, calc(100% - 20px))` }}
         >
           {clock(hover.seconds)}
         </span>
