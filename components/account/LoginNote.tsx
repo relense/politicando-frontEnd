@@ -38,7 +38,10 @@ export function LoginNote({ ask, back, onClose }: { ask: LoginAsk; back: string;
   const dragStart = useRef<number | null>(null);
   const copy = ASK_COPY[ask.kind];
   const anchored = Boolean(ask.anchor) && !phone;
-  const next = back === "/" ? "" : `?depois=${encodeURIComponent(back)}`;
+  // Back to this very page, its filters included (the blog's «Opinião», a search), so what they started can be finished.
+  // Shown only after a press, so the address is the browser's.
+  const here = back !== "/" && typeof window !== "undefined" && window.location.pathname === back ? back + window.location.search : back;
+  const next = here === "/" ? "" : `?depois=${encodeURIComponent(here)}`;
 
   // Next to the button, below it unless there's no room, and kept there while the page scrolls.
   useLayoutEffect(() => {

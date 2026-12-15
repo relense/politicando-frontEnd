@@ -42,7 +42,7 @@ test("without an account, the comment is written first, kept while logging in, a
 });
 
 test('without an account, "Importa" asks next to the button, and counts after logging in', async ({ page }) => {
-  await page.goto("/editorial");
+  await page.goto("/editorial?tipo=opinion");
   const row = page.locator("main article").filter({ hasText: "A maioria que não existe" });
   const importa = row.getByRole("button", { name: /dizem que «A maioria que não existe» importa/ });
   await importa.click();
@@ -58,9 +58,10 @@ test('without an account, "Importa" asks next to the button, and counts after lo
 
   await importa.click();
   await note.getByRole("link", { name: /Entrar$/ }).click();
-  await expect(page).toHaveURL(/\/entrar\?depois=%2Feditorial$/);
+  // Back to the very page, its filter included, where the mark is finished.
+  await expect(page).toHaveURL(/\/entrar\?depois=%2Feditorial%3Ftipo%3Dopinion$/);
   await fillLogin(page);
-  await expect(page).toHaveURL(/\/editorial$/);
+  await expect(page).toHaveURL(/\/editorial\?tipo=opinion$/);
   await expect(page.getByRole("status").filter({ hasText: "Marcaste “Importa” neste artigo." })).toBeVisible();
   await expect(importa).toHaveAttribute("aria-pressed", "true");
 });

@@ -1,12 +1,12 @@
 import Image from "next/image";
 import Link from "next/link";
+import { PartyChips } from "@/components/PartyChips";
 import { AppIcons, ShareButton } from "@/components/podcast/AppLinks";
 import { ListeningProvider, PlayButton } from "@/components/podcast/Listening";
 import { ListeningBar, ListeningLabel } from "@/components/podcast/RowProgress";
 import { DayPrefix, NewToday } from "@/components/podcast/When";
 import type { PodcastEpisodePage, PodcastFeedEpisode } from "@/lib/api/podcast";
 import { episodeAiLabel, episodeDates, episodePath, episodeTitle, podcastApps } from "@/lib/podcast";
-import { partyPath } from "@/lib/parties";
 import { isCdnImage } from "@/lib/podcastCovers";
 
 const minutesOf = (seconds: number | null) => (seconds ? Math.max(1, Math.round(seconds / 60)) : null);
@@ -50,7 +50,7 @@ export function EpisodeArchive({
                 {featuredDay.heading}
               </h3>
             )}
-            <Featured episode={featured} />
+            <FeaturedEpisode episode={featured} />
           </div>
         )}
 
@@ -58,7 +58,7 @@ export function EpisodeArchive({
           <div className="mt-8">
             {archive.page === 1 && <h3 className={HEADING}>Esta semana e antes</h3>}
             <ul className="mt-2 flex flex-col divide-y divide-line">
-              {rest.map((episode) => episode && <Row key={episode.slug} episode={episode} />)}
+              {rest.map((episode) => episode && <EpisodeRow key={episode.slug} episode={episode} />)}
             </ul>
           </div>
         )}
@@ -119,27 +119,19 @@ function Cover({ episode, size, behindPlay = false }: { episode: PodcastFeedEpis
   );
 }
 
-/** The design's plain chips: party acronyms in bold, then the topics; each party opens its page. */
+/** The parties (each with its logo, opening its page), and the topics on the line below. */
 function Chips({ episode }: { episode: PodcastFeedEpisode }) {
   if (episode.parties.length === 0 && episode.topics.length === 0) return null;
-  const chip = "flex h-7 items-center rounded-full border border-[var(--chip-line)] px-2.5 font-mono text-xs";
   return (
-    <div className="relative z-10 flex flex-wrap items-center gap-1.5">
-      {episode.parties.length > 0 && (
-        <ul aria-label="Partidos mencionados" className="flex flex-wrap gap-1.5">
-          {episode.parties.map((party) => (
-            <li key={party.slug}>
-              <Link prefetch={false} href={partyPath(party.slug)} className={`${chip} font-bold hover:bg-[var(--button)]`}>
-                {party.acronym}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
+    <div className="relative z-10 flex flex-col items-start gap-1.5">
+      <PartyChips parties={episode.parties.map((party) => ({ ...party, name: party.name ?? party.acronym }))} />
       {episode.topics.length > 0 && (
         <ul aria-label="Temas" className="flex flex-wrap gap-1.5">
           {episode.topics.map((topic) => (
-            <li key={topic.slug} className={`${chip} text-muted`}>
+            <li
+              key={topic.slug}
+              className="flex h-[30px] items-center rounded-full border border-[var(--chip-line)] px-3 font-mono text-xs text-muted"
+            >
               {topic.label}
             </li>
           ))}
@@ -149,7 +141,9 @@ function Chips({ episode }: { episode: PodcastFeedEpisode }) {
   );
 }
 
-function Featured({ episode }: { episode: PodcastFeedEpisode }) {
+/** The newest episode, featured: on the Podcasts filter and on top of the blog's «Tudo». */
+export function FeaturedEpisode({ episode, headingLevel = 4 }: { episode: PodcastFeedEpisode; headingLevel?: 3 | 4 }) {
+  const Heading = headingLevel === 3 ? "h3" : "h4";
   const minutes = minutesOf(episode.durationSeconds);
   const label = episodeAiLabel(episode.ai);
   const play = playable(episode);
@@ -164,11 +158,11 @@ function Featured({ episode }: { episode: PodcastFeedEpisode }) {
             {[minutes ? `${minutes} min` : null, label].filter(Boolean).join(" · ")}
             <ListeningLabel slug={episode.slug} />
           </p>
-          <h4 className="mt-1 text-xl font-bold leading-snug sm:text-2xl">
+          <Heading className="mt-1 text-xl font-bold leading-snug sm:text-2xl">
             <Link href={episodePath(episode.slug)} className="after:absolute after:inset-0 hover:underline">
               {title}
             </Link>
-          </h4>
+          </Heading>
           {episode.summary && <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-muted">{episode.summary}</p>}
         </div>
         {play && (
@@ -177,7 +171,7 @@ function Featured({ episode }: { episode: PodcastFeedEpisode }) {
           </div>
         )}
       </div>
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+      <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
         <Chips episode={episode} />
         <div className="relative z-10 ml-auto flex items-center gap-2 text-xs text-muted">
           {play && (
@@ -193,11 +187,13 @@ function Featured({ episode }: { episode: PodcastFeedEpisode }) {
   );
 }
 
-function Row({ episode }: { episode: PodcastFeedEpisode }) {
+/** One episode as a row: here, and among the blog's posts in «Tudo», where `labelled` says it's a podcast. */
+export function EpisodeRow({ episode, labelled = false }: { episode: PodcastFeedEpisode; labelled?: boolean }) {
   const minutes = minutesOf(episode.durationSeconds);
   const play = playable(episode);
   const title = episodeTitle(episode.title);
   const day = episodeDates(episode.publishedAt)?.row;
+  const Heading = labelled ? "h3" : "h4";
   return (
     <li className="relative flex gap-4 py-4">
       <span className="relative shrink-0 self-start">
@@ -210,17 +206,23 @@ function Row({ episode }: { episode: PodcastFeedEpisode }) {
       </span>
       <div className="min-w-0 flex-1">
         <p className="flex flex-wrap items-center gap-x-1.5 font-mono text-[11px] text-muted">
-          {[day, minutes ? `${minutes} min` : null].filter(Boolean).join(" · ")}
+          {labelled && (
+            <span className="mr-0.5 inline-flex items-center gap-1.5 rounded bg-[color-mix(in_srgb,var(--stage-president)_16%,transparent)] px-1.5 py-0.5 font-bold text-[color:var(--stage-president)]">
+              <span aria-hidden="true" className="size-1.5 rounded-full bg-[var(--stage-president)]" />
+              Podcast{episode.episodeNumber ? ` · Episódio ${episode.episodeNumber}` : ""}
+            </span>
+          )}
+          {[labelled ? null : day, minutes ? `${minutes} min` : null].filter(Boolean).join(" · ")}
           <ListeningLabel slug={episode.slug} />
         </p>
-        <h4 className="mt-0.5 font-bold leading-snug">
+        <Heading className="mt-0.5 font-bold leading-snug">
           <Link href={episodePath(episode.slug)} className="after:absolute after:inset-0 hover:underline">
             {title}
           </Link>
-        </h4>
+        </Heading>
         {episode.summary && <p className="mt-1 line-clamp-2 text-sm leading-relaxed text-muted">{episode.summary}</p>}
         <ListeningBar slug={episode.slug} />
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+        <div className="mt-2 flex flex-wrap items-end justify-between gap-2">
           <Chips episode={episode} />
           <div className="relative z-10 ml-auto flex items-center gap-1.5">
             <AppIcons apps={podcastApps(episode)} label={`Ouvir em: ${title}`} />

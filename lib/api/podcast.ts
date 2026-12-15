@@ -296,6 +296,11 @@ export async function getEpisodePage(page: number): Promise<PodcastEpisodePage |
   }
 }
 
+/** Our feed's newest episode with its mp3, for the podcast box to play here; null with none (or the API down). */
+export async function getNewestEpisode(): Promise<PodcastFeedEpisode | null> {
+  return (await getEpisodePage(1))?.items.find((episode) => episode.audioUrl) ?? null;
+}
+
 /** One episode with its show notes; null when there is none (404) or the slug can't be one. Throws when the API fails. */
 export async function getEpisode(slug: string): Promise<PodcastEpisodeDetail | null> {
   if (!isEpisodeSlug(slug)) return null;
