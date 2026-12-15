@@ -162,7 +162,7 @@ export default async function PodcastEpisodePage({ params }: Props) {
               )}
               {(episode.parties.length > 0 || episode.topics.length > 0) && (
                 <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                  <PartyChips parties={episode.parties.map((party) => ({ ...party, name: party.acronym }))} />
+                  <PartyChips named parties={episode.parties.map((party) => ({ ...party, name: party.name ?? party.acronym }))} />
                   {episode.topics.length > 0 && (
                     <ul aria-label="Temas" className="flex flex-wrap gap-1.5">
                       {episode.topics.map((topic) => (

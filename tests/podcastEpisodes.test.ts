@@ -133,7 +133,7 @@ describe("chips, chapters, the script and related reading (asked of the backend)
   it("reads parties, topics and chapters; empty when absent or malformed", () => {
     const episode = mapEpisode({
       ...raw,
-      parties: [{ slug: "chega", acronym: "CH" }, { slug: 1 }],
+      parties: [{ slug: "chega", acronym: "CH", name: "CHEGA" }, { slug: "ps", acronym: "PS" }, { slug: 1 }],
       topics: [{ slug: "educacao", label: "Educação" }],
       chapters: [
         { start: 70, title: "Reações" },
@@ -142,7 +142,10 @@ describe("chips, chapters, the script and related reading (asked of the backend)
         { start: 30, title: "  " },
       ],
     })!;
-    expect(episode.parties).toEqual([{ slug: "chega", acronym: "CH" }]);
+    expect(episode.parties).toEqual([
+      { slug: "chega", acronym: "CH", name: "CHEGA" },
+      { slug: "ps", acronym: "PS", name: null },
+    ]);
     expect(episode.topics).toEqual([{ slug: "educacao", label: "Educação" }]);
     // In order, from the start.
     expect(episode.chapters).toEqual([

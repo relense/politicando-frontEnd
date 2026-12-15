@@ -60,6 +60,7 @@ test("an episode's page: how it was made, where to listen, the show notes, the s
   await expect(page.getByText(/Guião gerado por IA, voz sintética, não revisto por uma pessoa\./)).toBeVisible();
   await expect(page.getByText("Segunda, 14 de dezembro de 2026 · 6 min")).toBeVisible();
   await expect(page.getByRole("list", { name: "Partidos mencionados" }).getByRole("link")).toHaveCount(2);
+  await expect(page.getByRole("list", { name: "Partidos mencionados" })).toContainText("Partido Socialista");
   await expect(page.getByRole("list", { name: "Temas" })).toContainText("Orçamento");
 
   // Spotify and RSS only, for now; the link to this episode can be copied.

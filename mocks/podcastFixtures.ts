@@ -36,7 +36,7 @@ export type MockPodcastEpisode = {
   humanReviewed: boolean;
   descriptionHtml: string;
   // Asked of the backend (round 2, docs/api-handoff.md); shapes as asked.
-  parties: { slug: string; acronym: string }[];
+  parties: { slug: string; acronym: string; name: string }[];
   topics: { slug: string; label: string }[];
   chapters: { start: number; title: string }[];
   scriptHtml: string | null;
@@ -75,7 +75,13 @@ export const podcastEpisodes: MockPodcastEpisode[] = Array.from({ length: 25 }, 
       `<li><a href="https://www.parlamento.pt/">Assembleia da República</a></li>` +
       `<li><a href="https://www.portugal.gov.pt/">Governo de Portugal</a></li></ul>` +
       (index === 0 ? `<p>Nota<script>alert(1)</script> <a href="javascript:alert(1)">ligação estranha</a></p>` : ""),
-    parties: index % 3 === 2 ? [] : [{ slug: "ps", acronym: "PS" }, ...(index % 2 === 0 ? [{ slug: "chega", acronym: "CH" }] : [])],
+    parties:
+      index % 3 === 2
+        ? []
+        : [
+            { slug: "ps", acronym: "PS", name: "Partido Socialista" },
+            ...(index % 2 === 0 ? [{ slug: "chega", acronym: "CH", name: "CHEGA" }] : []),
+          ],
     topics: [CHIPS[index % CHIPS.length]!],
     // The newest has chapters; the rest none, as before the API sends them.
     chapters:
