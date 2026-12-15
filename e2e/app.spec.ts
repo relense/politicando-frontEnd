@@ -1555,7 +1555,13 @@ test("the blog's Podcasts filter lists every episode of our feed, the newest fea
   const play = await row.getByRole("button", { name: "Ouvir: A semana no Parlamento começa com a saúde" }).boundingBox();
   expect(Math.abs(cover!.y + cover!.height / 2 - (play!.y + play!.height / 2))).toBeLessThan(2);
   expect(Math.abs(cover!.x + cover!.width / 2 - (play!.x + play!.width / 2))).toBeLessThan(2);
-  await expect(row.getByRole("list", { name: "Partidos mencionados" })).toContainText("PS");
+  // Parties, each with its logo, then the topics on the line below.
+  const parties = row.getByRole("list", { name: "Partidos mencionados" });
+  await expect(parties).toContainText("PS");
+  await expect(parties.locator("img").first()).toBeVisible();
+  const partiesBox = await parties.boundingBox();
+  const topicsBox = await row.getByRole("list", { name: "Temas" }).boundingBox();
+  expect(topicsBox!.y).toBeGreaterThanOrEqual(partiesBox!.y + partiesBox!.height);
   await expect(row.getByRole("button", { name: "Partilhar: A semana no Parlamento começa com a saúde" })).toBeVisible();
   await expect(row.getByRole("list", { name: /^Ouvir em/ }).getByRole("link")).toHaveCount(2);
   await expect(list.locator("iframe")).toHaveCount(0);

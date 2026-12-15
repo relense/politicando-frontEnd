@@ -1,12 +1,12 @@
 import Image from "next/image";
 import Link from "next/link";
+import { PartyChips } from "@/components/PartyChips";
 import { AppIcons, ShareButton } from "@/components/podcast/AppLinks";
 import { ListeningProvider, PlayButton } from "@/components/podcast/Listening";
 import { ListeningBar, ListeningLabel } from "@/components/podcast/RowProgress";
 import { DayPrefix, NewToday } from "@/components/podcast/When";
 import type { PodcastEpisodePage, PodcastFeedEpisode } from "@/lib/api/podcast";
 import { episodeAiLabel, episodeDates, episodePath, episodeTitle, podcastApps } from "@/lib/podcast";
-import { partyPath } from "@/lib/parties";
 import { isCdnImage } from "@/lib/podcastCovers";
 
 const minutesOf = (seconds: number | null) => (seconds ? Math.max(1, Math.round(seconds / 60)) : null);
@@ -119,27 +119,19 @@ function Cover({ episode, size, behindPlay = false }: { episode: PodcastFeedEpis
   );
 }
 
-/** The design's plain chips: party acronyms in bold, then the topics; each party opens its page. */
+/** The parties (each with its logo, opening its page), and the topics on the line below. */
 function Chips({ episode }: { episode: PodcastFeedEpisode }) {
   if (episode.parties.length === 0 && episode.topics.length === 0) return null;
-  const chip = "flex h-7 items-center rounded-full border border-[var(--chip-line)] px-2.5 font-mono text-xs";
   return (
-    <div className="relative z-10 flex flex-wrap items-center gap-1.5">
-      {episode.parties.length > 0 && (
-        <ul aria-label="Partidos mencionados" className="flex flex-wrap gap-1.5">
-          {episode.parties.map((party) => (
-            <li key={party.slug}>
-              <Link prefetch={false} href={partyPath(party.slug)} className={`${chip} font-bold hover:bg-[var(--button)]`}>
-                {party.acronym}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
+    <div className="relative z-10 flex flex-col items-start gap-1.5">
+      <PartyChips parties={episode.parties.map((party) => ({ ...party, name: party.name ?? party.acronym }))} />
       {episode.topics.length > 0 && (
         <ul aria-label="Temas" className="flex flex-wrap gap-1.5">
           {episode.topics.map((topic) => (
-            <li key={topic.slug} className={`${chip} text-muted`}>
+            <li
+              key={topic.slug}
+              className="flex h-[30px] items-center rounded-full border border-[var(--chip-line)] px-3 font-mono text-xs text-muted"
+            >
               {topic.label}
             </li>
           ))}
@@ -177,7 +169,7 @@ function Featured({ episode }: { episode: PodcastFeedEpisode }) {
           </div>
         )}
       </div>
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+      <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
         <Chips episode={episode} />
         <div className="relative z-10 ml-auto flex items-center gap-2 text-xs text-muted">
           {play && (
@@ -220,7 +212,7 @@ function Row({ episode }: { episode: PodcastFeedEpisode }) {
         </h4>
         {episode.summary && <p className="mt-1 line-clamp-2 text-sm leading-relaxed text-muted">{episode.summary}</p>}
         <ListeningBar slug={episode.slug} />
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+        <div className="mt-2 flex flex-wrap items-end justify-between gap-2">
           <Chips episode={episode} />
           <div className="relative z-10 ml-auto flex items-center gap-1.5">
             <AppIcons apps={podcastApps(episode)} label={`Ouvir em: ${title}`} />
