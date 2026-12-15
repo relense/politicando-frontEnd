@@ -68,7 +68,7 @@ export function Header() {
               event.preventDefault();
               searchRef.current?.showModal();
             }}
-            className="flex size-10 items-center justify-center gap-2 rounded hover:bg-surface lg:h-9 lg:w-56 lg:justify-start lg:border lg:border-line lg:px-3 lg:text-sm lg:text-muted"
+            className="flex size-10 items-center justify-center gap-2 rounded-full hover:bg-surface lg:h-9 lg:w-56 lg:justify-start lg:border lg:border-line lg:px-3.5 lg:text-sm lg:text-muted"
           >
             <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5 shrink-0 fill-none stroke-current stroke-2 lg:size-4">
               <circle cx="11" cy="11" r="7" />
@@ -76,7 +76,7 @@ export function Header() {
             </svg>
             <span className="sr-only lg:not-sr-only lg:flex-1">Procurar…</span>
             {shortcut && (
-              <kbd aria-hidden="true" className="hidden rounded border border-line px-1.5 font-mono text-[11px] lg:inline">
+              <kbd aria-hidden="true" className="hidden rounded-full border border-line px-2 font-mono text-[11px] lg:inline">
                 {shortcut}
               </kbd>
             )}
