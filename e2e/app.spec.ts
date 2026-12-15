@@ -1510,6 +1510,24 @@ test("the blog's «Tudo» has the posts and our feed's episodes together, by dat
   await expect(page.getByRole("region", { name: /^O dia de ontem na política/ })).toHaveCount(0);
   await noSeriousA11yIssues(page);
 
+  // Every page has its own items: none twice, none missing, and the same number of pages on each.
+  const seen: string[] = [];
+  const pageLine = page.getByRole("navigation", { name: "Páginas" }).getByText(/^Página \d+ de \d+$/);
+  const pages = Number((await pageLine.innerText()).split(" de ")[1]);
+  expect(pages).toBeGreaterThan(1);
+  for (let number = 1; number <= pages; number++) {
+    await page.goto(`/editorial${number > 1 ? `?pagina=${number}` : ""}`);
+    await expect(pageLine).toHaveText(`Página ${number} de ${pages}`);
+    seen.push(
+      ...(await main
+        .getByRole("heading", { level: 3 })
+        .getByRole("link")
+        .evaluateAll((links) => links.map((link) => link.getAttribute("href")!))),
+    );
+  }
+  expect(new Set(seen).size).toBe(seen.length);
+  expect(seen).toHaveLength(await countOf(/^Tudo/));
+
   // A topic: the posts with that tag and the episodes on it.
   await page.goto("/editorial?tema=or%C3%A7amento");
   await expect(main.getByRole("button", { name: /^Ouvir:/ })).toHaveCount(5);

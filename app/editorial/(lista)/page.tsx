@@ -116,8 +116,7 @@ async function loadEpisodes(): Promise<PodcastFeedEpisode[]> {
     episodes.push(...result.items);
     if (page >= result.pages || result.items.length === 0) break;
   }
-  // Only those with a date can sit in a list by date.
-  return episodes.filter((episode) => episode.publishedAt);
+  return episodes;
 }
 
 /** The most read in the last days, when the API counts reads; null until then. */
@@ -170,13 +169,17 @@ export default async function EditorialIndexPage({ searchParams }: Props) {
   // "Mais lidos" ranks posts by reads, which episodes don't have.
   // On the Podcasts filter with no search or topic, the episodes are the archive instead (one page at a time).
   const archiveView = view.kind === "podcast" && Boolean(podcast) && !view.q && !view.tag && episodes.length > 0;
-  const episodesListed = view.popular || archiveView || (view.kind && view.kind !== "podcast") ? [] : episodesFound;
-  // «Tudo», on its first page: the newest episode on top, featured with its ▶, as on the Podcasts filter.
-  const featuredEpisode = !view.kind && !view.q && !view.tag && !view.popular && view.page === 1 ? (episodesListed[0] ?? null) : null;
+  // Only those with a date can sit in a list by date (the API dates them all; one without would be counted, not listed).
+  const episodesListed =
+    view.popular || archiveView || (view.kind && view.kind !== "podcast") ? [] : episodesFound.filter((item) => item.publishedAt);
+  // «Tudo»: the newest episode is featured on top of the first page, and left out of the list on every page, so the
+  // pages and their count are the same whichever page is open.
+  const newestEpisode = !view.kind && !view.q && !view.tag && !view.popular ? (episodesListed[0] ?? null) : null;
+  const featuredEpisode = view.page === 1 ? newestEpisode : null;
   const items: Item[] = [
     ...shown.map((post): Item => ({ key: `post:${post.slug}`, publishedAt: post.publishedAt, post })),
     ...episodesListed
-      .filter((item) => item !== featuredEpisode)
+      .filter((item) => item !== newestEpisode)
       .map((item): Item => ({ key: `episode:${item.slug}`, publishedAt: item.publishedAt!, episode: item })),
   ];
   if (!view.popular) items.sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
@@ -200,7 +203,9 @@ export default async function EditorialIndexPage({ searchParams }: Props) {
   const archive = archiveView ? await getEpisodePage(view.page) : null;
   const hasArchive = Boolean(archive && archive.items.length > 0);
   const earlier = view.kind === "podcast" && podcast && !hasArchive ? await getEarlierEpisodes() : [];
-  const count = publicationCount(items.length + (archive?.total ?? 0), { showInstead: podcastOnTop && !hasArchive });
+  const count = publicationCount(items.length + (newestEpisode ? 1 : 0) + (archive?.total ?? 0), {
+    showInstead: podcastOnTop && !hasArchive,
+  });
   /** At the end of the blog, the podcast box: not when the list already has the episodes. */
   const podcastAtEnd = Boolean(podcast) && !podcastOnTop && episodesListed.length === 0;
   const partyOf = (tag: string) => parties.find((party) => party.slug === tag || party.acronym.toLowerCase() === tag) ?? null;
