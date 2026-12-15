@@ -3,18 +3,33 @@ import { noSeriousA11yIssues } from "./helpers";
 
 const PM = "/governo/00000000000000000000000000000001";
 
-test("the Government page explains itself: how a government is born, who is who, what each ministry and member does", async ({ page }) => {
+test("the Government page explains itself: how a government is born, each tier by its people, what each ministry and member does", async ({
+  page,
+}) => {
   await page.goto("/governo");
   await expect(page.getByRole("heading", { level: 1, name: "Quem governa" })).toBeVisible();
   const born = page.getByRole("region", { name: /Como nasce um governo/ });
   await expect(born.getByRole("listitem")).toHaveCount(4);
   await expect(born).toContainText("E como cai?");
 
-  const tiers = page.getByRole("region", { name: /Quem é quem/ });
-  await expect(tiers.getByRole("heading", { level: 3 })).toHaveText(["Primeiro-Ministro", "Ministros", "Secretários de Estado"]);
-  // Only the Prime Minister's post has its page explained so far.
-  await expect(tiers.getByRole("link", { name: "O cargo explicado →" })).toHaveCount(1);
-  await expect(tiers.getByRole("link", { name: "O cargo explicado →" })).toHaveAttribute("href", "/governo/cargos/primeiro-ministro");
+  // Each tier is explained where its people are, not in a block of its own: the people come right after «Como nasce».
+  await expect(page.getByRole("region", { name: /Quem é quem/ })).toHaveCount(0);
+  const tiers = page.getByRole("note", { name: /^Quem é: / });
+  await expect(tiers).toHaveCount(3);
+  await expect(page.getByRole("note", { name: "Quem é: Primeiro-Ministro" })).toContainText("O treinador");
+  await expect(page.getByRole("note", { name: "Quem é: Ministros" })).toContainText("Conselho de Ministros");
+  await expect(page.getByRole("note", { name: "Quem é: Secretários de Estado" })).toContainText("chefes de equipa");
+  const headings = await page.locator("main").getByRole("heading", { level: 2 }).allTextContents();
+  expect(headings.findIndex((h) => h.startsWith("Como nasce um governo"))).toBe(0);
+  expect(headings.findIndex((h) => h.startsWith("Ministérios"))).toBe(1);
+  // The Prime Minister's note sits right above their card.
+  const pmNote = await page.getByRole("note", { name: "Quem é: Primeiro-Ministro" }).boundingBox();
+  const pmCard = await page.getByRole("button", { name: /Primeiro-Ministro.*Henrique Valadares/ }).boundingBox();
+  expect(pmCard!.y - (pmNote!.y + pmNote!.height)).toBeLessThan(40);
+  await expect(page.getByRole("link", { name: "O que faz o Primeiro-Ministro? →" })).toHaveAttribute(
+    "href",
+    "/governo/cargos/primeiro-ministro",
+  );
 
   // Each ministry says what it deals with; the note says AI wrote it, from the law.
   const ministries = page.getByRole("list", { name: "Ministérios" });

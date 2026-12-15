@@ -10,7 +10,7 @@ import { toneColor, type StageTone } from "@/lib/initiatives";
 import { partyColor } from "@/lib/parliament";
 import type { ExplanationSource, Government, GovernmentMember, Party } from "@/lib/types";
 import { aiSummariesNote, ROLE_PATHS } from "@/lib/governmentExplained";
-import { HowAGovernmentIsBorn, WhoIsWho } from "./GovernmentExplainer";
+import { HowAGovernmentIsBorn, TierNote } from "./GovernmentExplainer";
 import { GovernmentPortrait } from "./GovernmentPortrait";
 import { Duties, ExplanationNote, OneLiner, TitleNote } from "./GovernmentRole";
 
@@ -162,7 +162,7 @@ export function GovernmentView({ government, parties, initialMember, today, head
             ))}
           </ul>
           <HowAGovernmentIsBorn />
-          <WhoIsWho counts={{ prime_minister: pmSeat ? 1 : 0, minister: ministerSeats.length, secretary_of_state: secretaries }} />
+          {pmSeat && <TierNote kind="prime_minister" className="mb-3" />}
           {pmSeat && (
             <button
               type="button"
@@ -206,14 +206,13 @@ export function GovernmentView({ government, parties, initialMember, today, head
           <h2 className="mb-4 border-b-2 border-ink pb-2 font-mono text-sm font-bold uppercase tracking-widest">
             Ministérios <span className="font-normal normal-case tracking-normal text-muted">· por ordem protocolar</span>
           </h2>
-          <p className="mb-4 flex flex-wrap gap-x-3 gap-y-1 rounded-xl border border-line bg-surface p-3 text-sm leading-relaxed">
-            <span className="font-mono text-[11px] font-bold uppercase tracking-widest text-[color:var(--stage-debate)]">
+          <TierNote kind="minister" className="mb-3" />
+          <p className="mb-4 text-sm leading-relaxed text-muted">
+            <span className="mr-2 font-mono text-[11px] font-bold uppercase tracking-widest text-[color:var(--stage-debate)]">
               Ordem protocolar
             </span>
-            <span>
-              A ordem oficial de precedência: quem fala primeiro ou onde se senta numa cerimónia. Não quer dizer que um ministro mande
-              noutro: todos respondem ao Primeiro-Ministro.
-            </span>
+            A ordem oficial de precedência: quem fala primeiro ou onde se senta numa cerimónia. Não quer dizer que um ministro mande noutro:
+            todos respondem ao Primeiro-Ministro.
           </p>
           <ul aria-label="Ministérios" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {ministerSeats.map((item) => {
@@ -287,6 +286,7 @@ export function GovernmentView({ government, parties, initialMember, today, head
               Sem ministro em funções: {empty.map((ministry) => ministry.name).join(", ")}.
             </p>
           )}
+          {secretaries > 0 && <TierNote kind="secretary_of_state" className="mt-4" />}
           <LawNote seats={ministerSeats} />
         </div>
 
