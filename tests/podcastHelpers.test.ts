@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { episodeDates, nextEpisodeDay, podcastApps } from "@/lib/podcast";
+import { episodeDates, latestTitleLink, nextEpisodeDay, podcastApps } from "@/lib/podcast";
 import { isListened, listeningLabel, readProgress, saveProgress, storedProgress } from "@/lib/listening";
 
 describe("where to listen", () => {
@@ -85,5 +85,18 @@ describe("listening progress with storage blocked", () => {
     expect(readProgress("ep")).toBeNull();
     expect(() => saveProgress("ep", 100, 300)).not.toThrow();
     for (const spy of spies) spy.mockRestore();
+  });
+});
+
+describe("the home play bar's title", () => {
+  it("opens the episode's page once it's in our feed, else the episode on Spotify, else isn't a link", () => {
+    const spotify = "https://open.spotify.com/episode/3xszzYUUdSodUByQwXH8eZ";
+    expect(latestTitleLink({ pagePath: "/podcast/2026-12-15-x", url: spotify })).toEqual({
+      href: "/podcast/2026-12-15-x",
+      external: false,
+    });
+    expect(latestTitleLink({ pagePath: null, url: spotify })).toEqual({ href: spotify, external: true });
+    expect(latestTitleLink({ pagePath: null, url: null })).toBeNull();
+    expect(latestTitleLink(null)).toBeNull();
   });
 });

@@ -48,6 +48,18 @@ export const episodePath = (slug: string) => `/podcast/${slug}`;
 /** Every episode: the blog's Podcasts filter (/podcast leads there too). */
 export const EPISODES_PATH = "/editorial?tipo=podcast";
 
+/**
+ * Where the home play bar's title goes: the episode's page once it's in our feed (`slug` on GET /podcast/latest), until
+ * then the episode on Spotify (`url`, Spotify links only), else nowhere.
+ */
+export function latestTitleLink(
+  episode: { pagePath: string | null; url: string | null } | null,
+): { href: string; external: boolean } | null {
+  if (episode?.pagePath) return { href: episode.pagePath, external: false };
+  if (episode?.url) return { href: episode.url, external: true };
+  return null;
+}
+
 export { PODCAST_FEED_URL } from "@/lib/site";
 
 /** How an episode was made, as on the play bar ("Guião gerado por IA, voz sintética"); null when neither. */

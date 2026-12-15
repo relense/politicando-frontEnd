@@ -1,5 +1,5 @@
 import type { NextConfig } from "next";
-import { PODCAST_COVER_HOSTS } from "./lib/podcastCovers";
+import { CDN_PODCAST_COVERS, PODCAST_COVER_HOSTS } from "./lib/podcastCovers";
 import { umamiHost } from "./lib/umami";
 
 const nextConfig: NextConfig = {
@@ -41,6 +41,7 @@ const nextConfig: NextConfig = {
       { protocol: "https", hostname: "www.presidencia.pt", pathname: "/media/**" },
       // The podcast's covers (lib/podcastCovers.ts): through the optimiser, so readers never contact these hosts.
       ...PODCAST_COVER_HOSTS.map((hostname) => ({ protocol: "https" as const, hostname, pathname: "/**" })),
+      { protocol: "https", ...CDN_PODCAST_COVERS },
     ],
     // Photos rarely change; a week keeps them fresh enough. There is no purge, so this stays modest.
     minimumCacheTTL: 604_800,

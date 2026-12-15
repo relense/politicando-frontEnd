@@ -7,6 +7,12 @@ describe("podcast covers", () => {
     expect(isAllowedCover("https://cdn.politicando.pt/img/0f3a.webp")).toBe(true);
   });
 
+  it("accepts the show's and episodes' covers on our CDN, which go through the optimiser (3000×3000 JPEGs)", () => {
+    expect(isAllowedCover("https://cdn.politicando.pt/podcast/cover-1d6736764d348585.jpg")).toBe(true);
+    expect(isCdnImage("https://cdn.politicando.pt/podcast/cover-1d6736764d348585.jpg")).toBe(false);
+    expect(isAllowedCover("https://cdn.politicando.pt/podcast/episodes/x.mp3")).toBe(false);
+  });
+
   it("refuses other hosts, other CDN folders and plain http", () => {
     expect(isAllowedCover("https://example.com/cover.jpg")).toBe(false);
     expect(isAllowedCover("https://cdn.politicando.pt/tmp/videos/x.mp4")).toBe(false);

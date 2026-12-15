@@ -6,7 +6,7 @@ import { cache } from "react";
 import { BreadcrumbLd } from "@/components/BreadcrumbLd";
 import { PartyChips } from "@/components/PartyChips";
 import { ShowNotes } from "@/components/ShowNotes";
-import { AppPills } from "@/components/podcast/AppLinks";
+import { AppPills, FollowButton } from "@/components/podcast/AppLinks";
 import { ChapterList, EpisodePlayer } from "@/components/podcast/EpisodePlayer";
 import { ListeningProvider } from "@/components/podcast/Listening";
 import { NewToday } from "@/components/podcast/When";
@@ -162,7 +162,7 @@ export default async function PodcastEpisodePage({ params }: Props) {
               )}
               {(episode.parties.length > 0 || episode.topics.length > 0) && (
                 <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                  <PartyChips parties={episode.parties.map((party) => ({ ...party, name: party.acronym }))} />
+                  <PartyChips named parties={episode.parties.map((party) => ({ ...party, name: party.name ?? party.acronym }))} />
                   {episode.topics.length > 0 && (
                     <ul aria-label="Temas" className="flex flex-wrap gap-1.5">
                       {episode.topics.map((topic) => (
@@ -262,12 +262,7 @@ export default async function PodcastEpisodePage({ params }: Props) {
               <p className="mt-2 text-sm leading-relaxed">
                 O essencial de ontem, de segunda a sexta, de manhã. Segue o podcast na tua app e recebes cada episódio automaticamente.
               </p>
-              <a
-                href="#ouvir-na-app"
-                className="mt-3 flex items-center justify-center rounded-full bg-ink px-4 py-2 text-center text-xs font-bold text-paper hover:opacity-90"
-              >
-                Seguir na tua app
-              </a>
+              <FollowButton apps={podcastApps()} />
             </section>
           </aside>
         </div>
