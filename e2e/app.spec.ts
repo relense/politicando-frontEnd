@@ -1547,6 +1547,12 @@ test("the blog's Podcasts filter lists every episode of our feed, the newest fea
     .first();
   await expect(row).toContainText("Sexta, 11 dez.");
   await expect(row.getByRole("button", { name: "Ouvir: A semana no Parlamento começa com a saúde" })).toBeVisible();
+  // ▶ sits in the middle of the cover.
+  const cover = await row.locator("span.relative.self-start").first().boundingBox();
+  const play = await row.getByRole("button", { name: "Ouvir: A semana no Parlamento começa com a saúde" }).boundingBox();
+  expect(Math.abs(cover!.y + cover!.height / 2 - (play!.y + play!.height / 2))).toBeLessThan(2);
+  expect(Math.abs(cover!.x + cover!.width / 2 - (play!.x + play!.width / 2))).toBeLessThan(2);
+  await expect(row.getByRole("list", { name: "Partidos mencionados" })).toContainText("PS");
   await expect(row.getByRole("button", { name: "Partilhar: A semana no Parlamento começa com a saúde" })).toBeVisible();
   await expect(row.getByRole("list", { name: /^Ouvir em/ }).getByRole("link")).toHaveCount(2);
   await expect(list.locator("iframe")).toHaveCount(0);

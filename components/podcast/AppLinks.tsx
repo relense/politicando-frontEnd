@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 export type App = { key: string; name: string; url: string };
 
@@ -168,3 +168,48 @@ const LinkIcon = () => (
     <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />
   </svg>
 );
+
+/** «Seguir na tua app»: the show's apps in a small modal (a native dialog: focus trap, Esc and the backdrop close it). */
+export function FollowButton({ apps }: { apps: App[] }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  return (
+    <>
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        onClick={() => dialog.current?.showModal()}
+        className="mt-3 flex w-full items-center justify-center rounded-full bg-ink px-4 py-2 text-center text-xs font-bold text-paper hover:opacity-90"
+      >
+        Seguir na tua app
+      </button>
+      <dialog
+        ref={dialog}
+        aria-labelledby="seguir-podcast"
+        onClick={(event) => {
+          // A click on the dialog element itself is a click on the backdrop.
+          if (event.target === event.currentTarget) event.currentTarget.close();
+        }}
+        className="m-auto w-[min(26rem,calc(100vw-2rem))] rounded-2xl border border-line bg-paper p-0 text-ink backdrop:bg-black/60"
+      >
+        <div className="p-5">
+          <div className="flex items-start justify-between gap-3">
+            <h2 id="seguir-podcast" className="text-lg font-bold">
+              Seguir o podcast
+            </h2>
+            <form method="dialog">
+              <button type="submit" aria-label="Fechar" className="-m-1 rounded-full p-1 text-muted hover:bg-surface hover:text-ink">
+                <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                  <path d="M6 6l12 12M18 6 6 18" />
+                </svg>
+              </button>
+            </form>
+          </div>
+          <p className="mt-1 text-sm leading-relaxed text-muted">Segue o podcast na tua app e recebes cada episódio automaticamente.</p>
+          <div className="mt-4">
+            <AppPills apps={apps} />
+          </div>
+        </div>
+      </dialog>
+    </>
+  );
+}

@@ -41,6 +41,10 @@ only `lib/api/` knows their shape. For local work, run either the mock (`npm run
   `chapters` and `spotifyUrl` on every episode; `scriptHtml` and `related` on the detail; `slug` on `GET /podcast/latest`.
   All read (`lib/api/podcast.ts`); an episode without them shows no chips, chapters, script or «Ler mais». One list:
   the Spotify-era episodes are the same ones, all with pages.
+  - **Not live yet (15 Dec):** PR #92 was merged before the round-2 commit (4816af3) reached its branch, so production
+    has round 1 only (no chips, chapters, script, related, `spotifyUrl`, nor `slug` on latest). That commit needs its own
+    PR and deploy.
+  - **Asked:** `name` on each party (`{ slug, acronym, name: "Chega" }`), for the episode page's chips («CH Chega»).
   - **Still open:** an email when a new episode is out (owner's choice; no contract yet). Until then the pages say
     «Segue o podcast na tua app».
   - Other apps (Apple Podcasts, YouTube Music, Pocket Casts, Amazon Music): fill the show's address in `PODCAST_APPS`
