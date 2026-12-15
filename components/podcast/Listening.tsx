@@ -213,12 +213,12 @@ export function PlayButton({
 }: {
   episode: Playable;
   title: string;
-  size?: "xs" | "sm" | "md" | "lg";
+  size?: "xs" | "sm" | "md" | "lg" | "xl";
   className?: string;
 }) {
   const listening = useListening();
   const playing = listening.current === episode.slug && listening.playing;
-  const sizes = { xs: "size-7", sm: "size-9", md: "size-12", lg: "size-14" };
+  const sizes = { xs: "size-7", sm: "size-9", md: "size-12", lg: "size-14", xl: "size-16" };
   return (
     <button
       type="button"

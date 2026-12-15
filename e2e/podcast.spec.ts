@@ -212,10 +212,19 @@ test("the podcast box on the home page plays our newest episode right there; the
   await expect(box.getByRole("link", { name: "O Orçamento na reta final, explicado" })).toHaveAttribute("href", FIRST);
   await expect(box.getByRole("list", { name: /^Ouvir em/ }).getByRole("link")).toHaveCount(2);
   // ▶ is above the box's link: it plays our mp3 here, with the chapters on the bar; nothing from Spotify.
+  // Before playing: just the episode and a big ▶, with its date and length; no bar or controls yet.
+  await expect(box.getByRole("slider", { name: "Posição no episódio" })).toHaveCount(0);
+  await expect(box.getByText(/· \d+:\d\d$/)).toBeVisible();
   await box.getByRole("button", { name: "Ouvir: O Orçamento na reta final, explicado" }).click();
   await expect(page).toHaveURL(/\/$/);
+  // Playing, the card opens into a player: the bar in chapters, the time gone and left, speed, ±15 s and the episode's page.
   await expect(box.getByRole("button", { name: "Pausa: O Orçamento na reta final, explicado" })).toBeVisible();
+  await expect(box.getByRole("slider", { name: "Posição no episódio" })).toBeVisible();
   await expect(box.getByText("A ouvir: Abertura e o dia no Parlamento")).toBeVisible();
+  await expect(box.getByText(/^−\d+:\d\d$/)).toBeVisible();
+  await expect(box.getByRole("button", { name: "Avançar 15 segundos" })).toBeVisible();
+  await expect(box.getByRole("button", { name: /^Velocidade: 1×/ })).toBeVisible();
+  await expect(box.getByRole("link", { name: "Abrir a página do episódio" })).toHaveAttribute("href", FIRST);
   await expect(box.locator("iframe")).toHaveCount(0);
   await box.getByRole("button", { name: "Pausa: O Orçamento na reta final, explicado" }).click();
   await noSeriousA11yIssues(page);

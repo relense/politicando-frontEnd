@@ -426,6 +426,13 @@ body:has([data-bare]) [data-site-footer] {
   border-radius: 9999px;
   background: var(--ink);
 }
+/* Over a bar drawn under it (the home box's chapters): only the knob shows. */
+.podcast-range-bare::-webkit-slider-runnable-track {
+  background: transparent;
+}
+.podcast-range-bare::-moz-range-track {
+  background: transparent;
+}
 /* The row's bar: yellow, its knob only while hovered, held or focused. */
 .podcast-range-row {
   --fill-color: var(--vote-up);
