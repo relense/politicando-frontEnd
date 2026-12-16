@@ -44,6 +44,7 @@ export const SOCIAL_PROFILES = [
   { key: "instagram", name: "Instagram", label: "@politicando.pt", url: "https://www.instagram.com/politicando.pt/" },
   { key: "facebook", name: "Facebook", label: "politicando.pt", url: "https://www.facebook.com/politicando.pt/" },
   { key: "tiktok", name: "TikTok", label: "@politicandopt", url: "https://www.tiktok.com/@politicandopt" },
+  { key: "youtube", name: "YouTube", label: "@politicando_pt", url: "https://www.youtube.com/@politicando_pt" },
   { key: "threads", name: "Threads", label: "@politicando.pt", url: "https://www.threads.com/@politicando.pt" },
   { key: "spotify", name: "Spotify", label: "Podcast", url: PODCAST_SHOW_URL },
 ] as const;

@@ -238,18 +238,36 @@ export function nextEventOf(items: AgendaItem[], now: number): AgendaItem | null
 }
 
 /**
- * Where /agenda opens: the latest timed event that already started (it may still be running: the Parliament rarely
- * says when things end), with the earlier ones above it. Null when nothing started yet, or when that event is first
- * on the page anyway.
+ * Over for the reader: a timed event that started more than an hour ago, unless its own end says it's still on.
+ * /agenda hides these; «Mostrar os que já começaram» brings them back. All-day events stay all day.
  */
-export function focusEventOf(items: AgendaItem[], now: number): string | null {
-  let latest: number | null = null;
-  items.forEach((item, index) => {
-    if (item.allDay || item.status === "cancelled") return;
-    const start = Date.parse(item.start);
-    if (Number.isFinite(start) && start <= now) latest = index;
-  });
-  return latest === null || latest === 0 ? null : items[latest]!.id;
+export function isOver(item: AgendaItem, now: number): boolean {
+  if (item.allDay) return false;
+  const start = Date.parse(item.start);
+  if (!Number.isFinite(start) || start > now - 3_600_000) return false;
+  const end = item.end ? Date.parse(item.end) : NaN;
+  return !(Number.isFinite(end) && end > now);
+}
+
+/**
+ * What /agenda lists from one page of the API, and the count above it. Hidden events (see isOver) are all today's, so
+ * the page counts them from `upcoming` (the calendar's events: same filters, from today, every page) to say the same
+ * total on every page and keep the toggle further on. Without it, only the first page can tell; later ones give no count.
+ */
+export function agendaListing(
+  page: { items: AgendaItem[]; total: number | null },
+  upcoming: AgendaItem[] | null,
+  now: number,
+  { started, further }: { started: boolean; further: boolean },
+): { items: AgendaItem[]; total: number | null; hidden: number } {
+  const hidden = upcoming
+    ? upcoming.filter((item) => isOver(item, now)).length
+    : further
+      ? 0
+      : page.items.filter((item) => isOver(item, now)).length;
+  const items = started ? page.items : page.items.filter((item) => !isOver(item, now));
+  const total = page.total === null || (!upcoming && further) ? null : started ? page.total : Math.max(0, page.total - hidden);
+  return { items, total, hidden };
 }
 
 /** A month ("2026-12") in weeks from Monday, each day as "2026-12-01", null for the blanks before the 1st and after the last day. */

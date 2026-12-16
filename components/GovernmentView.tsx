@@ -162,13 +162,12 @@ export function GovernmentView({ government, parties, initialMember, today, head
             ))}
           </ul>
           <HowAGovernmentIsBorn />
-          {pmSeat && <TierNote kind="prime_minister" className="mb-3" />}
           {pmSeat && (
             <button
               type="button"
               onClick={() => choose(chosen === pmSeat.member.id ? null : pmSeat.member.id)}
               aria-pressed={seat === pmSeat}
-              className={`mb-6 flex w-full items-center gap-4 rounded-2xl border p-4 text-left sm:p-5 ${
+              className={`mb-3 flex w-full items-center gap-4 rounded-2xl border p-4 text-left sm:p-5 ${
                 seat === pmSeat ? "border-ink bg-surface" : "border-line hover:bg-surface"
               }`}
             >
@@ -195,8 +194,9 @@ export function GovernmentView({ government, parties, initialMember, today, head
               </span>
             </button>
           )}
+          {pmSeat && <TierNote kind="prime_minister" className="mb-2" />}
           {pmSeat && ROLE_PATHS.prime_minister && (
-            <p className="-mt-4 mb-6 text-right">
+            <p className="mb-6 text-right">
               <Link href={ROLE_PATHS.prime_minister} className="font-mono text-xs font-bold text-link underline">
                 O que faz o Primeiro-Ministro? →
               </Link>

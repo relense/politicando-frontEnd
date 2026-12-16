@@ -14,18 +14,25 @@ test("the Government page explains itself: how a government is born, each tier b
 
   // Each tier is explained where its people are, not in a block of its own: the people come right after «Como nasce».
   await expect(page.getByRole("region", { name: /Quem é quem/ })).toHaveCount(0);
-  const tiers = page.getByRole("note", { name: /^Quem é: / });
+  // Each note says which post it explains, not a loose «Quem é».
+  const tiers = page.getByRole("note", { name: /^O que faz: / });
   await expect(tiers).toHaveCount(3);
-  await expect(page.getByRole("note", { name: "Quem é: Primeiro-Ministro" })).toContainText("O treinador");
-  await expect(page.getByRole("note", { name: "Quem é: Ministros" })).toContainText("Conselho de Ministros");
-  await expect(page.getByRole("note", { name: "Quem é: Secretários de Estado" })).toContainText("chefes de equipa");
+  await expect(page.locator("main")).not.toContainText("Quem é ");
+  const pm = page.getByRole("note", { name: "O que faz: Primeiro-Ministro" });
+  await expect(pm).toContainText(/^Primeiro-Ministro\s*Chefia a equipa/);
+  await expect(pm).toContainText("O treinador");
+  await expect(page.getByRole("note", { name: "O que faz: Ministros" })).toContainText(/^Ministros\s*Cada um manda numa área/);
+  await expect(page.getByRole("note", { name: "O que faz: Secretários de Estado" })).toContainText(
+    /^Secretários de Estado\s*Ajudam um ministro/,
+  );
   const headings = await page.locator("main").getByRole("heading", { level: 2 }).allTextContents();
   expect(headings.findIndex((h) => h.startsWith("Como nasce um governo"))).toBe(0);
   expect(headings.findIndex((h) => h.startsWith("Ministérios"))).toBe(1);
-  // The Prime Minister's note sits right above their card.
-  const pmNote = await page.getByRole("note", { name: "Quem é: Primeiro-Ministro" }).boundingBox();
+  // The Prime Minister's note sits right below their card.
+  const pmNote = await pm.boundingBox();
   const pmCard = await page.getByRole("button", { name: /Primeiro-Ministro.*Henrique Valadares/ }).boundingBox();
-  expect(pmCard!.y - (pmNote!.y + pmNote!.height)).toBeLessThan(40);
+  expect(pmNote!.y).toBeGreaterThan(pmCard!.y + pmCard!.height);
+  expect(pmNote!.y - (pmCard!.y + pmCard!.height)).toBeLessThan(40);
   await expect(page.getByRole("link", { name: "O que faz o Primeiro-Ministro? →" })).toHaveAttribute(
     "href",
     "/governo/cargos/primeiro-ministro",
