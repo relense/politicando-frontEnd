@@ -3,12 +3,11 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { AddToCalendar } from "@/components/AddToCalendar";
 import { AgendaCalendar } from "@/components/AgendaCalendar";
-import { OpenAtEvent } from "@/components/OpenAtEvent";
 import { PartyLogo } from "@/components/PartyLogo";
 import {
   AGENDA_KINDS,
   DISTRICTS,
-  focusEventOf,
+  agendaListing,
   isAgendaKind,
   isLive,
   KIND_LABELS,
@@ -66,12 +65,12 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
 
 const MARKER = "bg-[linear-gradient(transparent_55%,var(--marker)_55%,var(--marker)_92%,transparent_92%)] px-1";
 
-type Filter = { kinds: AgendaKind[]; district: string | null; open: boolean };
+type Filter = { kinds: AgendaKind[]; district: string | null; open: boolean; started: boolean };
 
 function filterOf(params: Record<string, string | string[] | undefined>): Filter {
   const kinds = (first(params.tipo) ?? "").split(",").filter(isAgendaKind);
   const district = DISTRICTS.find((name) => name === first(params.distrito)) ?? null;
-  return { kinds: [...new Set(kinds)], district, open: first(params.aberto) === "1" };
+  return { kinds: [...new Set(kinds)], district, open: first(params.aberto) === "1", started: first(params.anteriores) === "1" };
 }
 
 function hrefOf(filter: Filter, extra: Record<string, string> = {}): string {
@@ -79,6 +78,7 @@ function hrefOf(filter: Filter, extra: Record<string, string> = {}): string {
   if (filter.kinds.length > 0) query.set("tipo", filter.kinds.join(","));
   if (filter.district) query.set("distrito", filter.district);
   if (filter.open) query.set("aberto", "1");
+  if (filter.started) query.set("anteriores", "1");
   for (const [key, value] of Object.entries(extra)) query.set(key, value);
   return query.size > 0 ? `/agenda?${query.toString().replaceAll("%2C", ",")}` : "/agenda";
 }
@@ -96,10 +96,14 @@ export default async function AgendaPage({ searchParams }: Props) {
   ]);
   const now = requestTime();
   const broadcasts = nextBroadcasts(parliament?.items ?? [], now, 3);
-  const days = groupByDay(page?.items ?? []);
-  // Further pages start later on; only the first opens at what's on now.
-  const focus = cursor ? null : focusEventOf(page?.items ?? [], now);
-  const filtered = filter.kinds.length > 0 || filter.district !== null || filter.open;
+  // What started more than an hour ago is hidden unless asked for; the page opens at the top, never jumps.
+  const listing = agendaListing(page ?? { items: [], total: null }, calendar?.items ?? null, now, {
+    started: filter.started,
+    further: Boolean(cursor),
+  });
+  const { total, hidden } = listing;
+  const days = groupByDay(listing.items);
+  const filtered = filter.kinds.length > 0 || filter.district !== null || filter.open || filter.started;
   const chip = (pressed: boolean) =>
     `inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 font-mono text-xs font-bold ${
       pressed ? "border-ink bg-ink text-paper" : "border-line hover:bg-surface"
@@ -153,6 +157,7 @@ export default async function AgendaPage({ searchParams }: Props) {
               </ul>
               <form action="/agenda" className="flex flex-wrap items-center gap-3 font-mono text-xs">
                 {filter.kinds.length > 0 && <input type="hidden" name="tipo" value={filter.kinds.join(",")} />}
+                {filter.started && <input type="hidden" name="anteriores" value="1" />}
                 <label className="flex items-center gap-2">
                   Distrito
                   <select
@@ -181,6 +186,13 @@ export default async function AgendaPage({ searchParams }: Props) {
                   </Link>
                 )}
               </form>
+              {(hidden > 0 || filter.started) && (
+                <p className="font-mono text-xs">
+                  <Link href={hrefOf({ ...filter, started: !filter.started })} rel="nofollow" className="underline hover:text-ink">
+                    {filter.started ? "Esconder os que já começaram" : `Mostrar os que já começaram (${hidden})`}
+                  </Link>
+                </p>
+              )}
             </nav>
           )}
 
@@ -188,15 +200,15 @@ export default async function AgendaPage({ searchParams }: Props) {
             <p className="rounded-2xl border border-dashed border-line p-8 text-center text-muted">
               A agenda completa estará disponível em breve. Para já, ficam as próximas eleições.
             </p>
-          ) : days.length === 0 ? (
+          ) : days.length === 0 && !page.nextCursor ? (
             <p className="rounded-2xl border border-dashed border-line p-8 text-center text-muted">
               {filtered ? "Nada marcado com estes filtros." : "Nada marcado para os próximos dias."}
             </p>
           ) : (
             <>
-              {page.total !== null && (
+              {total !== null && (
                 <p className="mb-4 font-mono text-xs text-muted" aria-live="polite">
-                  <b className="text-ink">{page.total === 1 ? "1 evento" : `${page.total} eventos`}</b> marcados
+                  <b className="text-ink">{total === 1 ? "1 evento" : `${total} eventos`}</b> marcados
                   {filter.district ? ` · ${filter.district}` : ""}
                   {filter.open ? " · abertos ao público" : ""}
                 </p>
@@ -215,7 +227,6 @@ export default async function AgendaPage({ searchParams }: Props) {
                   </ol>
                 </section>
               ))}
-              {focus && <OpenAtEvent id={focus} />}
               {page.nextCursor && (
                 <Link
                   href={hrefOf(filter, { depois: page.nextCursor })}
