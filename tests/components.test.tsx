@@ -50,6 +50,42 @@ const article = (overrides: Partial<ApiArticle> = {}) =>
     ...overrides,
   });
 
+// Backend docs/archive.md and lib/archive.ts: the original, or its archived copy when it's gone.
+describe("ArticleCard with web archive copies", () => {
+  const copies = {
+    arquivoPt: "https://arquivo.pt/wayback/20261020120000/https://rtp.pt/a",
+    wayback: "https://web.archive.org/web/20261020120000/https://rtp.pt/a",
+    archivedAt: "2026-10-20T12:00:00Z",
+    checkedAt: "2026-12-01T09:00:00Z",
+  };
+  const outletLinks = () => screen.getAllByRole("link").filter((link) => !link.getAttribute("href")?.startsWith("/"));
+
+  it("no archive, ok or redirected: the original, nothing added", () => {
+    for (const archive of [null, { status: "ok" as const, ...copies }, { status: "redirected" as const, ...copies }]) {
+      const { unmount } = render(<ArticleCard article={article({ archive })} />);
+      expect(outletLinks().map((link) => link.getAttribute("href"))).toEqual(["https://rtp.pt/a", "https://rtp.pt/a"]);
+      expect(screen.queryByText(/arquivo/)).toBeNull();
+      unmount();
+    }
+  });
+
+  it("gone: both links open the copy (Arquivo.pt for a .pt site), marked as archived", () => {
+    render(<ArticleCard article={article({ archive: { status: "broken", ...copies } })} />);
+    for (const link of outletLinks()) {
+      expect(link).toHaveAttribute("href", copies.arquivoPt);
+      expect(link).toHaveAttribute("rel", "nofollow noopener noreferrer");
+    }
+    const note = screen.getByText("(arquivo · 20 out 2026)");
+    expect(note).toHaveAttribute("title", "O link original deixou de funcionar; esta é uma cópia guardada a 20 de outubro de 2026");
+  });
+
+  it("gone and never archived: no link to the outlet, and says so", () => {
+    render(<ArticleCard article={article({ archive: { status: "broken", ...copies, arquivoPt: null, wayback: null } })} />);
+    expect(outletLinks()).toHaveLength(0);
+    expect(screen.getByText("Indisponível em RTP")).toBeInTheDocument();
+  });
+});
+
 describe("ArticleCard", () => {
   it("renders a hostile title as text, not HTML", () => {
     const { container } = render(<ArticleCard article={article({ title: "<script>alert(1)</script><b>x</b>" })} />);

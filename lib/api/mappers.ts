@@ -32,6 +32,7 @@ import type {
   EditorialDetail,
   EditorialKind,
   EditorialPost,
+  LinkArchive,
 } from "@/lib/types";
 import { newsExcerpt } from "@/lib/format";
 import { NON_ATTACHED, NON_ATTACHED_GROUP } from "@/lib/parliament";
@@ -56,6 +57,7 @@ import type {
   ApiTimeline,
   ApiEditorialDetail,
   ApiEditorialPost,
+  ApiLinkArchive,
 } from "./schemas";
 
 /** External URLs reach the page as href/src, so only http(s) may pass. */
@@ -185,6 +187,18 @@ export function mapArticle(article: ApiArticle): Article {
     storyId: article.storyId ?? null,
     kind: article.kind ?? null,
     people: (article.people ?? []).map((person) => ({ ...person, name: decode(person.name) })),
+    archive: mapLinkArchive(article.archive),
+  };
+}
+
+export function mapLinkArchive(archive: ApiLinkArchive): LinkArchive | null {
+  if (!archive) return null;
+  return {
+    status: archive.status,
+    arquivoPt: safeHttpUrl(archive.arquivoPt),
+    wayback: safeHttpUrl(archive.wayback),
+    archivedAt: archive.archivedAt ?? null,
+    checkedAt: archive.checkedAt ?? null,
   };
 }
 
@@ -697,5 +711,10 @@ export function mapEditorialPost(api: ApiEditorialPost): EditorialPost {
 }
 
 export function mapEditorialDetail(api: ApiEditorialDetail): EditorialDetail {
-  return { ...mapEditorialPost(api), body: api.body };
+  const links: Record<string, LinkArchive> = {};
+  for (const [link, archive] of Object.entries(api.links ?? {})) {
+    const mapped = mapLinkArchive(archive);
+    if (mapped) links[link] = mapped;
+  }
+  return { ...mapEditorialPost(api), body: api.body, links };
 }

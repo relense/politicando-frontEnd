@@ -15,7 +15,7 @@ import { SaveButton } from "./SaveButton";
 import { cardAction, cardActions, cardBox, cardExcerpt, cardImage, cardMeta, cardReadOn, cardTitle, cardTitleLink } from "./feedCard";
 import { SourceLogo } from "./SourceLogo";
 import { DebatePair } from "./StoryParts";
-import { outletClick } from "@/lib/analytics";
+import { ReadButton, ReadOnLink } from "./ArchiveLinks";
 
 export { leadOf };
 
@@ -116,13 +116,15 @@ export function StoryCard({ story, why }: { story: Story; why?: string }) {
         </Link>
         <CardShare path={path} title={story.title} className={cardAction} compact />
         <SaveButton articleId={lead.articleId} title={story.title} className={`${cardAction} max-sm:ml-auto`} />
-        {lead.url && (
-          <a href={lead.url} target="_blank" rel="noopener noreferrer" {...outletClick(lead.url, "card")} className={cardReadOn}>
-            Ler {story.sourceCount > 1 ? "no" : "em"} {lead.source}
-            <span aria-hidden="true"> ↗</span>
-            <span className="sr-only"> (abre num novo separador)</span>
-          </a>
-        )}
+        <ReadOnLink
+          url={lead.url}
+          archive={lead.archive}
+          label={`Ler ${story.sourceCount > 1 ? "no" : "em"} ${lead.source}`}
+          source={lead.source}
+          title={story.title}
+          where="card"
+          className={cardReadOn}
+        />
       </div>
     </article>
   );
@@ -165,18 +167,7 @@ function HowEachTold({ story }: { story: Story }) {
                 {item.title}
               </Link>
             </span>
-            {item.url && (
-              <a
-                href={item.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                {...outletClick(item.url, "how-each-told-card")}
-                aria-label={`Ler em ${item.source} (abre num novo separador)`}
-                className="shrink-0 rounded-lg border border-line px-2.5 py-1 font-mono text-xs font-bold hover:bg-surface"
-              >
-                Ler <span aria-hidden="true">↗</span>
-              </a>
-            )}
+            <ReadButton url={item.url} archive={item.archive} source={item.source} title={item.title} where="how-each-told-card" />
           </li>
         ))}
       </ol>

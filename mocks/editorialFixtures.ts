@@ -48,6 +48,27 @@ export const editorialPosts: ApiEditorialDetailInput[] = [
     tags: [],
     featured: false,
     publishedAt: "2026-11-01T09:00:00.000Z",
-    body: "# Do início ao fim\n\n1. Alguém propõe\n2. O Parlamento discute\n3. O Presidente promulga",
+    body:
+      "# Do início ao fim\n\n1. Alguém propõe\n2. O Parlamento discute\n3. O Presidente promulga\n\n## Fontes\n\n" +
+      "- [Uma notícia que saiu do ar](https://www.exemplo.pt/fonte-retirada), exemplo.pt\n" +
+      "- [Uma notícia que se perdeu](https://www.exemplo.pt/fonte-perdida), exemplo.pt\n" +
+      "- [Uma notícia que continua lá](https://www.exemplo.pt/fonte-ativa), exemplo.pt",
+    // Web archive copies of its links (backend docs/archive.md), keyed as written; one without anything yet is left out.
+    links: {
+      "https://www.exemplo.pt/fonte-retirada": {
+        status: "broken",
+        arquivoPt: "https://arquivo.pt/wayback/20261101090000/https://www.exemplo.pt/fonte-retirada",
+        wayback: null,
+        archivedAt: "2026-11-01T09:00:00Z",
+        checkedAt: "2026-12-01T09:00:00Z",
+      },
+      "https://www.exemplo.pt/fonte-perdida": {
+        status: "broken",
+        arquivoPt: null,
+        wayback: null,
+        archivedAt: null,
+        checkedAt: "2026-12-01T09:00:00Z",
+      },
+    },
   },
 ];
