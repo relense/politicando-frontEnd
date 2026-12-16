@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { nextEpisodeDay } from "../lib/podcast";
 import { noSeriousA11yIssues } from "./helpers";
 
 const FIRST = "/podcast/2026-12-14-o-orcamento-na-reta-final";
@@ -113,9 +114,12 @@ test("an episode's page: how it was made, where to listen, the show notes, the s
   expect(data.some((text) => text.includes('"@type":"PodcastEpisode"'))).toBe(true);
   await noSeriousA11yIssues(page);
 
-  // The newest: no newer one yet, so the next is the coming weekday morning.
+  // The newest: no newer one yet, so the next is the coming weekday morning, while that's still ahead. The mock's
+  // dates are fixed, so whether it shows depends on today (the rule itself: tests/podcastHelpers.test.ts).
   const around = page.getByRole("navigation", { name: "Outros episódios" });
-  await expect(around).toContainText("Ainda não saiu");
+  const upcoming = nextEpisodeDay("2026-12-14T07:00:00.000Z", new Date());
+  if (upcoming) await expect(around).toContainText(`${upcoming.label}Ainda não saiu`);
+  else await expect(around.getByText("Ainda não saiu")).toHaveCount(0);
   await around.getByRole("link", { name: /Episódio anterior · 11 dez\./ }).click();
   await expect(page).toHaveURL(/\/podcast\/2026-12-11-a-semana-no-parlamento-comeca-com-a-saude$/);
   await expect(page.getByRole("navigation", { name: "Outros episódios" }).getByRole("link", { name: /Próximo episódio/ })).toHaveAttribute(

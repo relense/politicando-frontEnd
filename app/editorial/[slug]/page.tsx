@@ -210,7 +210,7 @@ export default async function EditorialPostPage({ params }: Props) {
               <Contents sections={sections} />
             </nav>
           )}
-          <div className={`post-body ${long ? "post-body--long" : ""}`}>{renderMarkdown(post.body)}</div>
+          <div className={`post-body ${long ? "post-body--long" : ""}`}>{renderMarkdown(post.body, undefined, post.links)}</div>
 
           {post.tags.includes("parlamento") && (
             <Link

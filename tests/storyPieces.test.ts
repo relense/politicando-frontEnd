@@ -35,3 +35,15 @@ describe("a story's later pieces", () => {
     expect(story!.lastPublishedAt).toBe(story!.articles.at(-1)!.publishedAt);
   });
 });
+
+// Backend docs/archive.md: each of a story's sources carries `archive`, like a news item.
+describe("a story's sources and their archives", () => {
+  it("each version keeps its archive; none from an older API", async () => {
+    const story = await getStory(74);
+    expect(story!.versions[0]!.archive).toMatchObject({
+      status: "broken",
+      arquivoPt: "https://arquivo.pt/wayback/20261020120000/https://www.exemplo.pt/noticia/74",
+    });
+    expect((await getStory(100))!.versions[0]!.archive).toBeNull();
+  });
+});

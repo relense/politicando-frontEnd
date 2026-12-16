@@ -46,6 +46,39 @@ export const articles: ApiArticle[] = Array.from({ length: 35 }, (_, index) => {
 // Hostile and sparse records the UI has to survive.
 articles[1] = { ...articles[1]!, title: `<script>window.__xss = true</script>Título com código`, excerpt: "", parties: [] };
 
+/** Web archive copies and checks (backend docs/archive.md): one of each case, on fictional links. */
+const archived = (id: number, url: string, archive: NonNullable<ApiArticle["archive"]>) => {
+  const index = articles.findIndex((item) => item.id === id);
+  articles[index] = { ...articles[index]!, url, archive };
+};
+const WAYBACK = (url: string) => `https://web.archive.org/web/20261020120000/${url}`;
+const ARQUIVO = (url: string) => `https://arquivo.pt/wayback/20261020120000/${url}`;
+const CHECKED = { archivedAt: "2026-10-20T12:00:00Z", checkedAt: "2026-12-01T09:00:00Z" };
+/** Still there, with copies. */
+export const ARCHIVE_OK = 75;
+/** Gone: a .pt site, copies in both archives (Arquivo.pt's is used). */
+export const ARCHIVE_BROKEN_PT = 74;
+/** Gone: another site, a Wayback Machine copy only. */
+export const ARCHIVE_BROKEN_OTHER = 73;
+/** Gone, and nothing was archived. */
+export const ARCHIVE_GONE = 72;
+/** Moved to another address. */
+export const ARCHIVE_REDIRECTED = 71;
+for (const [id, url, status, copies] of [
+  [ARCHIVE_OK, "https://www.exemplo.pt/noticia/75", "ok", "both"],
+  [ARCHIVE_BROKEN_PT, "https://www.exemplo.pt/noticia/74", "broken", "both"],
+  [ARCHIVE_BROKEN_OTHER, "https://example.com/noticia/73", "broken", "wayback"],
+  [ARCHIVE_GONE, "https://www.exemplo.pt/noticia/72", "broken", "none"],
+  [ARCHIVE_REDIRECTED, "https://www.exemplo.pt/noticia/71", "redirected", "wayback"],
+] as const) {
+  archived(id, url, {
+    status,
+    arquivoPt: copies === "both" ? ARQUIVO(url) : null,
+    wayback: copies === "none" ? null : WAYBACK(url),
+    ...(copies === "none" ? { archivedAt: null, checkedAt: CHECKED.checkedAt } : CHECKED),
+  });
+}
+
 export const comments: Record<number, ApiComment[]> = {
   100: [
     { id: 1, username: "maria", body: "Primeiro comentário.", parentId: null, createdAt: "2026-10-30T13:00:00.000Z" },
