@@ -105,6 +105,7 @@ function storyOf(group: number[]) {
         publishedAt: item.publishedAt,
         // Each outlet's own photo, as asked of the backend.
         imageUrl: item.imageUrl,
+        archive: item.archive ?? null,
       })),
     parties: [...new Map(versions.flatMap((item) => item.parties).map((party) => [party.slug, party])).values()],
     deputies: [],
