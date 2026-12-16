@@ -8,6 +8,8 @@ import { BackLink } from "./BackLink";
 import { PeopleInNews } from "./PeopleInNews";
 import { PartyChips } from "./PartyChips";
 import { outletClick } from "@/lib/analytics";
+import { archivedLink } from "@/lib/archive";
+import { ArchiveCopyLink, ArchiveNote } from "./ArchiveLinks";
 
 /** The article page's main column. We only have a teaser, so the way to the original is the main action. */
 export function ArticleDetail({
@@ -22,6 +24,8 @@ export function ArticleDetail({
   updated?: ReactNode;
 }) {
   const published = formatFullDateTime(article.publishedAt);
+  // The original, or its archived copy when it's gone (lib/archive.ts); null without a URL.
+  const outlet = archivedLink(article.url, article.archive);
 
   return (
     <article>
@@ -61,19 +65,28 @@ export function ArticleDetail({
         </>
       )}
 
-      {article.url && (
+      {outlet && (
         <div className="mt-6 flex flex-col gap-4 rounded-2xl border border-[color:var(--stage-debate)]/40 bg-[color-mix(in_srgb,var(--marker)_14%,transparent)] p-5 sm:flex-row sm:items-center sm:gap-6">
-          <a
-            href={article.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            {...outletClick(article.url, "article-page")}
-            className="shrink-0 rounded-lg bg-[#f0c75e] px-5 py-3 text-center font-mono text-sm font-bold text-[#1a1a1a] hover:opacity-90"
-          >
-            Ler o artigo completo em {article.source}
-            <span aria-hidden="true"> ↗</span>
-            <span className="sr-only"> (abre num novo separador)</span>
-          </a>
+          {outlet.kind === "unavailable" ? (
+            <p className="shrink-0 font-mono text-sm font-bold">Já não está disponível em {article.source}.</p>
+          ) : (
+            <div className="flex shrink-0 flex-col items-center gap-1.5">
+              <a
+                href={outlet.href}
+                target="_blank"
+                rel={outlet.kind === "copy" ? "nofollow noopener noreferrer" : "noopener noreferrer"}
+                {...outletClick(article.url, "article-page")}
+                className="rounded-lg bg-[#f0c75e] px-5 py-3 text-center font-mono text-sm font-bold text-[#1a1a1a] hover:opacity-90"
+              >
+                Ler o artigo completo em {article.source}
+                <span aria-hidden="true"> ↗</span>
+                {outlet.kind === "copy" && <span className="sr-only"> (cópia arquivada)</span>}
+                <span className="sr-only"> (abre num novo separador)</span>
+              </a>
+              {outlet.kind === "copy" && <ArchiveNote date={outlet.date} className="font-mono text-xs" />}
+              {outlet.kind === "original" && outlet.copy && <ArchiveCopyLink copy={outlet.copy} title={article.title} />}
+            </div>
+          )}
           <p className="font-mono text-xs leading-relaxed text-muted">
             O Politicando mostra só um excerto. O artigo e a imagem pertencem à publicação original.
           </p>

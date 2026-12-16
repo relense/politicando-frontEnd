@@ -11,6 +11,8 @@ import { CommentIcon } from "./icons";
 import { PartyChips } from "./PartyChips";
 import { SourceLogo } from "./SourceLogo";
 import { outletClick } from "@/lib/analytics";
+import { archivedLink } from "@/lib/archive";
+import { ArchiveCopyLink, ArchiveNote } from "./ArchiveLinks";
 
 /**
  * A feed entry, as a card: who published it, when and how many read it; the title and excerpt; the photo, whole; the
@@ -27,16 +29,20 @@ export function ArticleCard({
   const articlePath = `/article/${article.id}`;
   // Already short: the mapper cut it (EXCERPT_LENGTH).
   const text = article.excerpt;
+  // The original, or its archived copy when it's gone (lib/archive.ts); null without a URL.
+  const outlet = archivedLink(article.url, article.archive);
+  const outletHref = outlet && outlet.kind !== "unavailable" ? outlet.href : null;
+  const copyRel = outlet?.kind === "copy" ? "nofollow noopener noreferrer" : "noopener noreferrer";
 
   return (
     <article className={cardBox}>
       <div className="flex items-center justify-between gap-2.5">
         <p className={cardMeta}>
-          {article.url ? (
+          {outletHref ? (
             <a
-              href={article.url}
+              href={outletHref}
               target="_blank"
-              rel="noopener noreferrer"
+              rel={copyRel}
               {...outletClick(article.url, "card-source")}
               className="inline-flex items-center gap-2.5 font-semibold text-ink hover:underline"
             >
@@ -103,12 +109,36 @@ export function ArticleCard({
           )}
         </Link>
         <CardShare path={articlePath} title={article.title} className={cardAction} compact />
-        {article.url && (
-          <a href={article.url} target="_blank" rel="noopener noreferrer" {...outletClick(article.url, "card")} className={cardReadOn}>
-            Ler em {article.source}
-            <span aria-hidden="true"> ↗</span>
-            <span className="sr-only"> (abre num novo separador)</span>
-          </a>
+        {outlet?.kind === "unavailable" ? (
+          <span className={`${cardReadOn} no-underline`}>Indisponível em {article.source}</span>
+        ) : (
+          outletHref && (
+            <span className={`${cardReadOn} no-underline`}>
+              <a
+                href={outletHref}
+                target="_blank"
+                rel={copyRel}
+                {...outletClick(article.url, "card")}
+                className="underline underline-offset-4 hover:text-ink"
+              >
+                Ler em {article.source}
+                <span aria-hidden="true"> ↗</span>
+                {outlet?.kind === "copy" && (
+                  <>
+                    {" "}
+                    <ArchiveNote date={outlet.date} />
+                  </>
+                )}
+                <span className="sr-only"> (abre num novo separador)</span>
+              </a>
+              {outlet?.kind === "original" && outlet.copy && (
+                <>
+                  {" · "}
+                  <ArchiveCopyLink copy={outlet.copy} title={article.title} />
+                </>
+              )}
+            </span>
+          )
         )}
       </div>
     </article>

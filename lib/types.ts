@@ -5,6 +5,16 @@ export type Party = ArticleParty & { website: string | null };
 /** A news item in an initiative's coverage, as lists carry it. */
 export type CoverageArticle = { id: number; title: string; source: string; sourceDomain: string; publishedAt: string };
 
+/** A link's web archive copies and whether the original still works (the backend's docs/archive.md). */
+export type LinkArchive = {
+  status: "ok" | "broken" | "redirected" | "unknown";
+  arquivoPt: string | null;
+  wayback: string | null;
+  /** When the earliest copy was made. */
+  archivedAt: string | null;
+  checkedAt: string | null;
+};
+
 export type Article = {
   id: number;
   title: string;
@@ -31,6 +41,8 @@ export type Article = {
   kind?: ArticleKind | null;
   /** Everyone named in it who has a page here, most mentioned first. */
   people?: PersonMention[];
+  /** Its archived copies and whether the original still works; null until the API has either. */
+  archive?: LinkArchive | null;
 };
 
 export type ArticleKind = "news" | "opinion" | "podcast" | "newsletter";
@@ -588,5 +600,9 @@ export type EditorialPost = {
   importa?: number | null;
 };
 
-export type EditorialDetail = EditorialPost & { body: string };
+export type EditorialDetail = EditorialPost & {
+  body: string;
+  /** The archive of each outside link in the text, keyed by the link exactly as written; empty until the API sends it. */
+  links: Record<string, LinkArchive>;
+};
 export type EditorialPage = { items: EditorialPost[]; total: number };
