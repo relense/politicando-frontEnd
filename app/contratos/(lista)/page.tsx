@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
+import { Suspense } from "react";
 import { ContractRankings } from "@/components/ContractRankings";
 import { COMPETITION_COLOR, ContractList, ContractsSource, percentOf, Sep } from "@/components/ContractViews";
 import { CountUp } from "@/components/CountUp";
@@ -103,16 +104,14 @@ export default async function ContractsPage({ searchParams }: Props) {
   const query: ContractQuery = { procedure: filter.procedure, q, place, entity, supplier, sort, limit: 20 };
 
   // All at once: the totals no longer hold up the rest. A 404 on them means the API has no contracts yet.
-  const [totals, name, years, entities, suppliers, municipalities, page] = await Promise.all([
+  // The rankings aren't here: they stream in on their own (below), so a slow one can't hold up the page.
+  const [totals, name, years, page] = await Promise.all([
     getProcedureTotals({ place }).then(
       (value) => ({ value, error: null }),
       (error: unknown) => ({ value: null, error }),
     ),
     placeName(place),
     getContractStats("year", { place }).catch(() => null),
-    getContractStats("entity", { place, limit: 8 }).catch(() => null),
-    getContractStats("supplier", { place, limit: 8 }).catch(() => null),
-    place ? Promise.resolve(null) : getContractStats("municipality", { limit: 8 }).catch(() => null),
     getContracts(query).catch(() => null),
   ]);
   if (totals.error instanceof ApiError && totals.error.status === 404) return <ComingSoon />;
@@ -125,7 +124,6 @@ export default async function ContractsPage({ searchParams }: Props) {
   const since = firstYear(years);
   const where = name ? ` em ${name}` : "";
   const maxYear = Math.max(0, ...(years?.items ?? []).map((item) => item.total));
-  const updated = years ?? entities;
 
   return (
     <div data-wide>
@@ -370,41 +368,9 @@ export default async function ContractsPage({ searchParams }: Props) {
         </section>
       )}
 
-      <section aria-labelledby="quem" className="mt-12">
-        <h2 id="quem" className="mb-4 border-b-2 border-ink pb-2 font-mono text-sm font-bold uppercase tracking-widest">
-          Quem contrata e quem recebe
-        </h2>
-        <ContractRankings
-          tabs={[
-            {
-              key: "entidades",
-              label: "Entidades",
-              title: `As entidades públicas que mais contrataram${where}, em valor.`,
-              items: entities?.items ?? [],
-              hrefs: (entities?.items ?? []).map((item) => (isNif(item.key) ? `/contratos/entidade/${item.key}` : null)),
-            },
-            {
-              key: "empresas",
-              label: "Empresas",
-              title: `As empresas e pessoas que mais receberam${where}.`,
-              items: suppliers?.items ?? [],
-              hrefs: (suppliers?.items ?? []).map((item) => (isNif(item.key) ? `/contratos/entidade/${item.key}` : null)),
-            },
-            ...(municipalities
-              ? [
-                  {
-                    key: "concelhos",
-                    label: "Concelhos",
-                    title: "Os concelhos onde mais se contratou.",
-                    items: municipalities.items,
-                    hrefs: municipalities.items.map((item) => (isPlaceKey(item.key) ? `/contratos?local=${item.key}#lista` : null)),
-                    note: "Lisboa e Porto aparecem à frente em parte porque muitos organismos nacionais têm lá sede e indicam-nas como local de execução. Um contrato executado em vários concelhos conta em cada um.",
-                  },
-                ]
-              : []),
-          ]}
-        />
-      </section>
+      <Suspense fallback={<RankingsLoading />}>
+        <Rankings place={place} where={where} />
+      </Suspense>
 
       <section aria-labelledby="lista-titulo" id="lista" className="mt-12 scroll-mt-20">
         <h2 id="lista-titulo" className="border-b-2 border-ink pb-2 font-mono text-sm font-bold uppercase tracking-widest">
@@ -489,8 +455,69 @@ export default async function ContractsPage({ searchParams }: Props) {
         </div>
       </section>
 
-      <ContractsSource updatedAt={updated?.updatedAt} source={updated?.source} />
+      <ContractsSource updatedAt={years?.updatedAt} source={years?.source} />
     </div>
+  );
+}
+
+const RANKINGS_TITLE = "Quem contrata e quem recebe";
+
+/** The rankings: the heaviest totals the API has. They come in after the rest, and the section hides if none arrives. */
+async function Rankings({ place, where }: { place: string | undefined; where: string }) {
+  const [entities, suppliers, municipalities] = await Promise.all([
+    getContractStats("entity", { place, limit: 8 }).catch(() => null),
+    getContractStats("supplier", { place, limit: 8 }).catch(() => null),
+    place ? Promise.resolve(null) : getContractStats("municipality", { limit: 8 }).catch(() => null),
+  ]);
+  if (!entities && !suppliers && !municipalities) return null;
+  return (
+    <section aria-labelledby="quem" className="mt-12">
+      <h2 id="quem" className="mb-4 border-b-2 border-ink pb-2 font-mono text-sm font-bold uppercase tracking-widest">
+        {RANKINGS_TITLE}
+      </h2>
+      <ContractRankings
+        tabs={[
+          {
+            key: "entidades",
+            label: "Entidades",
+            title: `As entidades públicas que mais contrataram${where}, em valor.`,
+            items: entities?.items ?? [],
+            hrefs: (entities?.items ?? []).map((item) => (isNif(item.key) ? `/contratos/entidade/${item.key}` : null)),
+          },
+          {
+            key: "empresas",
+            label: "Empresas",
+            title: `As empresas e pessoas que mais receberam${where}.`,
+            items: suppliers?.items ?? [],
+            hrefs: (suppliers?.items ?? []).map((item) => (isNif(item.key) ? `/contratos/entidade/${item.key}` : null)),
+          },
+          ...(municipalities
+            ? [
+                {
+                  key: "concelhos",
+                  label: "Concelhos",
+                  title: "Os concelhos onde mais se contratou.",
+                  items: municipalities.items,
+                  hrefs: municipalities.items.map((item) => (isPlaceKey(item.key) ? `/contratos?local=${item.key}#lista` : null)),
+                  note: "Lisboa e Porto aparecem à frente em parte porque muitos organismos nacionais têm lá sede e indicam-nas como local de execução. Um contrato executado em vários concelhos conta em cada um.",
+                },
+              ]
+            : []),
+        ]}
+      />
+    </section>
+  );
+}
+
+function RankingsLoading() {
+  return (
+    <section aria-labelledby="quem" aria-busy="true" className="mt-12">
+      <h2 id="quem" className="mb-4 border-b-2 border-ink pb-2 font-mono text-sm font-bold uppercase tracking-widest">
+        {RANKINGS_TITLE}
+      </h2>
+      <p className="sr-only">A carregar…</p>
+      <div aria-hidden="true" className="h-72 animate-pulse rounded-2xl bg-surface" />
+    </section>
   );
 }
 
