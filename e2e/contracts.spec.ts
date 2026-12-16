@@ -61,6 +61,17 @@ test("contracts in one place, from the municipality ranking", async ({ page }) =
   await expect(page.getByRole("link", { name: "ver o país todo" })).toBeVisible();
 });
 
+test("slow rankings don't hold up the contracts page, and hide when they fail", async ({ page }) => {
+  // Águeda's rankings take 8 s and then answer busy (the mock): the rest of the page shows long before.
+  await page.goto("/contratos?local=LOCAL-010100", { waitUntil: "commit" });
+  await expect(page.getByRole("heading", { level: 1, name: "Contratos públicos em Águeda" })).toBeVisible({ timeout: 4_000 });
+  await expect(page.getByRole("list", { name: "Procedimentos" })).toBeVisible({ timeout: 4_000 });
+  await expect(page.getByRole("heading", { name: "Procurar contratos" })).toBeVisible({ timeout: 4_000 });
+  await expect(page.getByRole("heading", { name: "Quem contrata e quem recebe" })).toHaveCount(0, { timeout: 15_000 });
+  await expect(page.getByRole("tab", { name: "Entidades" })).toHaveCount(0);
+  await noSeriousA11yIssues(page);
+});
+
 test("a contract and the body that awarded it", async ({ page }) => {
   await page.goto("/contratos?tipo=todos");
   await page.getByRole("link", { name: "<b>Aquisição</b> de serviços de limpeza" }).click();

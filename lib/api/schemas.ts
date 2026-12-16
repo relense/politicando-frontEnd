@@ -90,6 +90,18 @@ export const peopleSchema = z
     }),
   );
 
+/** A link's web archive copies and check (backend docs/archive.md); null until there's either. Anything malformed: none. */
+export const linkArchiveSchema = z
+  .object({
+    status: z.enum(["ok", "broken", "redirected", "unknown"]).catch("unknown"),
+    arquivoPt: z.string().nullish(),
+    wayback: z.string().nullish(),
+    archivedAt: z.string().nullish(),
+    checkedAt: z.string().nullish(),
+  })
+  .nullish()
+  .catch(null);
+
 export const articleSchema = z.object({
   id: z.number(),
   title: z.string(),
@@ -113,6 +125,7 @@ export const articleSchema = z.object({
   initiatives: z.array(z.object({ id: z.number(), title: z.string() })).nullish(),
   /** Everyone named in it who has a page here, most mentioned first. */
   people: peopleSchema.optional(),
+  archive: linkArchiveSchema,
 });
 
 export const articlePageSchema = z.object({
@@ -555,6 +568,7 @@ export const errorSchema = z.object({
 export type ApiParty = z.infer<typeof partySchema>;
 export type ApiLeader = z.infer<typeof leaderSchema>;
 export type ApiArticle = z.infer<typeof articleSchema>;
+export type ApiLinkArchive = z.infer<typeof linkArchiveSchema>;
 export type ApiComment = z.infer<typeof commentSchema>;
 export type ApiDeputySummary = z.infer<typeof deputySummarySchema>;
 export type ApiDeputyDetail = z.infer<typeof deputyDetailSchema>;
@@ -641,7 +655,11 @@ export const editorialPostSchema = z.object({
 });
 
 export const editorialPageSchema = z.object({ items: z.array(editorialPostSchema), total: z.number() });
-export const editorialDetailSchema = editorialPostSchema.extend({ body: z.string() });
+export const editorialDetailSchema = editorialPostSchema.extend({
+  body: z.string(),
+  /** The archive of each outside link in it, keyed by the link exactly as written; links with nothing yet are left out. */
+  links: z.record(z.string(), linkArchiveSchema).nullish().catch(null),
+});
 
 export type ApiEditorialPost = z.infer<typeof editorialPostSchema>;
 export type ApiEditorialDetail = z.infer<typeof editorialDetailSchema>;

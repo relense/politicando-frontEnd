@@ -1,11 +1,11 @@
 import { decodeEntities as decode } from "#decode-entities";
 import { z } from "zod";
-import type { Article, ArticleKind, PersonMention } from "@/lib/types";
+import type { Article, ArticleKind, LinkArchive, PersonMention } from "@/lib/types";
 import { formatRelative, lisbonDay, lisbonDayFrom, newsExcerpt } from "@/lib/format";
 import { sourceName } from "@/lib/sources";
 import { cached, request, searchOf } from "./client";
-import { mapArticle, safeHttpUrl } from "./mappers";
-import { articleSchema, peopleSchema } from "./schemas";
+import { mapArticle, mapLinkArchive, safeHttpUrl } from "./mappers";
+import { articleSchema, linkArchiveSchema, peopleSchema } from "./schemas";
 
 /**
  * Stories: the same news told by several outlets, as one card ("7 jornais contaram isto"). Readers mark a story
@@ -51,6 +51,8 @@ const storySchema = z.object({
       publishedAt: z.string(),
       /** Asked of the backend: this outlet's own photo (null when it has none). */
       imageUrl: z.string().nullish(),
+      /** Its web archive copies and check (backend docs/archive.md), as on a news item. */
+      archive: linkArchiveSchema,
     }),
   ),
   parties: z.array(party),
@@ -108,6 +110,8 @@ export type StoryVersion = {
   publishedAt: string;
   /** This outlet's own photo, null when it has none; undefined while the API doesn't say per outlet. */
   imageUrl?: string | null;
+  /** Its archived copies and whether the original still works; null until the API has either. */
+  archive?: LinkArchive | null;
 };
 export type DebateComment = { id: number; username: string | null; text: string; likes: number; createdAt: string };
 
@@ -182,6 +186,7 @@ function mapStory(api: z.infer<typeof storySchema>): Story {
       url: safeHttpUrl(item.url),
       publishedAt: item.publishedAt,
       ...(item.imageUrl !== undefined && { imageUrl: safeHttpUrl(item.imageUrl) }),
+      archive: mapLinkArchive(item.archive),
     })),
     parties: api.parties,
     deputies: api.deputies,

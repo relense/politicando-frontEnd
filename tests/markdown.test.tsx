@@ -94,3 +94,63 @@ describe("escapes", () => {
     expect(plainText("\\* *nota*")).toBe("* nota");
   });
 });
+
+// Backend docs/archive.md: GET /editorial/:slug's `links`, keyed by each outside link exactly as written.
+describe("markdown links and their archives", () => {
+  const withLinks = (source: string, links: Parameters<typeof renderMarkdown>[2]) =>
+    renderToStaticMarkup(<>{renderMarkdown(source, undefined, links)}</>);
+  const archive = {
+    status: "broken" as const,
+    arquivoPt: "https://arquivo.pt/wayback/20261216100200/https://www.exemplo.pt/a",
+    wayback: null,
+    archivedAt: "2026-12-16T10:02:00Z",
+    checkedAt: "2026-12-16T12:00:00Z",
+  };
+
+  it("a link that's gone opens its archived copy, with a quiet note", () => {
+    const out = withLinks("Ver [a notícia](https://www.exemplo.pt/a).", { "https://www.exemplo.pt/a": archive });
+    expect(out).toContain('href="https://arquivo.pt/wayback/20261216100200/https://www.exemplo.pt/a"');
+    expect(out).toContain('rel="nofollow noopener noreferrer"');
+    expect(out).toContain("(arquivo · 16 dez 2026)");
+    expect(out).not.toContain('href="https://www.exemplo.pt/a"');
+  });
+
+  it("gone with no copy: the text, with no link", () => {
+    const out = withLinks("Ver [a notícia](https://www.exemplo.pt/a).", { "https://www.exemplo.pt/a": { ...archive, arquivoPt: null } });
+    expect(out).toBe('<p>Ver a notícia <span class="text-muted">(link indisponível)</span>.</p>');
+  });
+
+  it("working, or not in the map: the original as always", () => {
+    const ok = withLinks("[a](https://www.exemplo.pt/a)", { "https://www.exemplo.pt/a": { ...archive, status: "ok" } });
+    expect(ok).toBe('<p><a href="https://www.exemplo.pt/a" target="_blank" rel="noopener noreferrer">a</a></p>');
+    expect(withLinks("[a](https://www.exemplo.pt/a)", null)).toBe(ok);
+  });
+});
+
+describe("an editorial post's link archives", () => {
+  it("reads `links`, keeps http(s) copies only, and has none from an older API", async () => {
+    const { mapEditorialDetail } = await import("@/lib/api/mappers");
+    const { editorialDetailSchema } = await import("@/lib/api/schemas");
+    const base = { ...editorialPosts[0], body: "texto" };
+    const links = {
+      "https://www.exemplo.pt/a": {
+        status: "ok",
+        arquivoPt: "javascript:x",
+        wayback: "https://web.archive.org/web/2026/x",
+        archivedAt: null,
+        checkedAt: null,
+      },
+    };
+    expect(mapEditorialDetail(editorialDetailSchema.parse({ ...base, links })).links).toEqual({
+      "https://www.exemplo.pt/a": {
+        status: "ok",
+        arquivoPt: null,
+        wayback: "https://web.archive.org/web/2026/x",
+        archivedAt: null,
+        checkedAt: null,
+      },
+    });
+    expect(mapEditorialDetail(editorialDetailSchema.parse(base)).links).toEqual({});
+    expect(mapEditorialDetail(editorialDetailSchema.parse({ ...base, links: "x" })).links).toEqual({});
+  });
+});

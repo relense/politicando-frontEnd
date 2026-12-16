@@ -1,4 +1,4 @@
-import { http, HttpResponse } from "msw";
+import { delay, http, HttpResponse } from "msw";
 
 /**
  * Fictional public contracts for the mock API: invented bodies, companies and NIFs, shaped like BASE's data as
@@ -188,6 +188,9 @@ const fail = (status: number, code: string) => HttpResponse.json({ error: { code
 /** A NIF the mock API is always too busy to answer for. */
 export const BUSY_NIF = "500000099";
 
+/** A place whose rankings by entity and supplier are slow and then busy, as production's were before they were stored. */
+export const SLOW_RANKINGS_PLACE = "LOCAL-010100";
+
 export const contractHandlers = [
   http.get(`${API}/contracts/procedures`, ({ request }) => {
     const params = new URL(request.url).searchParams;
@@ -201,9 +204,13 @@ export const contractHandlers = [
       }),
     });
   }),
-  http.get(`${API}/contracts/stats`, ({ request }) => {
+  http.get(`${API}/contracts/stats`, async ({ request }) => {
     const params = new URL(request.url).searchParams;
     const by = params.get("by");
+    if ((by === "entity" || by === "supplier") && params.get("place") === SLOW_RANKINGS_PLACE) {
+      await delay(8_000);
+      return fail(503, "busy");
+    }
     const items = filtered(params);
     const limit = Number(params.get("limit") ?? 20);
     let groups;

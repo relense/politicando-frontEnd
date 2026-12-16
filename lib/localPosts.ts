@@ -6,7 +6,7 @@ const CONSTITUICAO = "https://www.parlamento.pt/Legislacao/Paginas/ConstituicaoR
  * Posts written into the site itself rather than in the admin: explainers that stand on their own. They appear in
  * the blog next to the API's posts, with negative ids so they never collide with them.
  */
-const WRITTEN: Omit<EditorialDetail, "readingMinutes">[] = [
+const WRITTEN: Omit<EditorialDetail, "readingMinutes" | "links">[] = [
   {
     id: -1,
     slug: "como-se-chega-a-deputado",
@@ -109,6 +109,8 @@ Quer ver quem são os 230? Estão todos no [Parlamento](/parlamento), com o cír
 /** Reading time worked out as the API does: words ÷ 200, rounded up, at least 1. */
 export const LOCAL_POSTS: EditorialDetail[] = WRITTEN.map((post) => ({
   ...post,
+  // Our own explainers: no archive for their links.
+  links: {},
   readingMinutes: Math.max(1, Math.ceil(post.body.split(/\s+/).filter(Boolean).length / 200)),
 }));
 

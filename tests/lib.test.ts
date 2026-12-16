@@ -76,6 +76,23 @@ describe("mappers", () => {
     expect(safeHttpUrl("https://example.com/a")).toBe("https://example.com/a");
     expect(mapArticle(apiArticle({ url: "javascript:alert(1)" })).url).toBeNull();
   });
+
+  // Backend docs/archive.md: `archive` next to `url`, null until there's a copy or a check.
+  it("reads a news item's archive; missing, null or malformed is none, and copies must be http(s)", () => {
+    const archive = {
+      status: "broken",
+      arquivoPt: "javascript:alert(1)",
+      wayback: "https://web.archive.org/web/2026/https://exemplo.pt/a",
+      archivedAt: "2026-12-16T10:02:00Z",
+      checkedAt: "2026-12-16T12:00:00Z",
+    };
+    expect(mapArticle(articleSchema.parse({ ...apiArticle(), archive })).archive).toEqual({ ...archive, arquivoPt: null });
+    expect(mapArticle(apiArticle()).archive).toBeNull();
+    expect(mapArticle(articleSchema.parse({ ...apiArticle(), archive: null })).archive).toBeNull();
+    expect(mapArticle(articleSchema.parse({ ...apiArticle(), archive: "gone" })).archive).toBeNull();
+    // An unknown status from a newer API is read as unknown: show the original.
+    expect(mapArticle(articleSchema.parse({ ...apiArticle(), archive: { ...archive, status: "moved" } })).archive?.status).toBe("unknown");
+  });
 });
 
 describe("parties", () => {

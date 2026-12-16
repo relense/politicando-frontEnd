@@ -1,7 +1,12 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
+import { ArchiveCopyLink, ArchiveNote } from "@/components/ArchiveLinks";
 import { isSitePath, safeHttpUrl } from "./api/mappers";
+import { archivedLink } from "./archive";
 import { SITE_URL } from "./site";
+import type { LinkArchive } from "./types";
+
+type Links = Record<string, LinkArchive> | null;
 
 /**
  * A small Markdown renderer for our own posts, straight to React elements, so raw HTML in the text is always shown
@@ -9,7 +14,8 @@ import { SITE_URL } from "./site";
  * bold, italic, inline code, links and images. Links must be http(s) or a path on this site ("/deputados"), images http(s);
  * anything else stays plain text.
  */
-export function renderMarkdown(source: string, top?: number): ReactNode[] {
+/** `links`: the archive of each outside link, keyed by the link exactly as written (GET /editorial/:slug). */
+export function renderMarkdown(source: string, top?: number, links?: Links): ReactNode[] {
   const lines = source.replace(/\r\n?/g, "\n").split("\n");
   // The page title is the h1, so the post's biggest heading becomes an h2 and the rest follow from it.
   const levels = lines.map((line) => line.match(/^(#{1,6})\s/)?.[1]!.length).filter((level): level is number => level !== undefined);
@@ -47,7 +53,7 @@ export function renderMarkdown(source: string, top?: number): ReactNode[] {
       const text = heading[2]!.replace(/\s#+\s*$/, "");
       blocks.push(
         <Tag key={key()} id={level === 2 ? headingId(text) : undefined}>
-          {renderInline(text)}
+          {renderInline(text, links)}
         </Tag>,
       );
       index++;
@@ -63,7 +69,7 @@ export function renderMarkdown(source: string, top?: number): ReactNode[] {
     if (line.startsWith(">")) {
       const quote: string[] = [];
       while (index < lines.length && lines[index]!.startsWith(">")) quote.push(lines[index++]!.replace(/^>\s?/, ""));
-      blocks.push(<blockquote key={key()}>{renderMarkdown(quote.join("\n"), biggest)}</blockquote>);
+      blocks.push(<blockquote key={key()}>{renderMarkdown(quote.join("\n"), biggest, links)}</blockquote>);
       continue;
     }
 
@@ -84,7 +90,7 @@ export function renderMarkdown(source: string, top?: number): ReactNode[] {
               <tr>
                 {head.map((cell, at) => (
                   <th key={at} scope="col" style={{ textAlign: align[at] }}>
-                    {renderInline(cell)}
+                    {renderInline(cell, links)}
                   </th>
                 ))}
               </tr>
@@ -95,11 +101,11 @@ export function renderMarkdown(source: string, top?: number): ReactNode[] {
                   {head.map((_, column) =>
                     column === 0 && head[0] === "" ? (
                       <th key={column} scope="row">
-                        {renderInline(row[column] ?? "")}
+                        {renderInline(row[column] ?? "", links)}
                       </th>
                     ) : (
                       <td key={column} style={{ textAlign: align[column] }}>
-                        {renderInline(row[column] ?? "")}
+                        {renderInline(row[column] ?? "", links)}
                       </td>
                     ),
                   )}
@@ -128,7 +134,7 @@ export function renderMarkdown(source: string, top?: number): ReactNode[] {
       blocks.push(
         <List key={key()}>
           {items.map((item, at) => (
-            <li key={at}>{renderInline(item)}</li>
+            <li key={at}>{renderInline(item, links)}</li>
           ))}
         </List>,
       );
@@ -149,10 +155,10 @@ export function renderMarkdown(source: string, top?: number): ReactNode[] {
     blocks.push(
       /^Fontes?:/.test(text) ? (
         <p key={key()} className="post-source">
-          {renderInline(text)}
+          {renderInline(text, links)}
         </p>
       ) : (
-        <p key={key()}>{renderInline(text)}</p>
+        <p key={key()}>{renderInline(text, links)}</p>
       ),
     );
   }
@@ -222,7 +228,7 @@ export function sectionsOf(source: string): { id: string; title: string }[] {
 const INLINE =
   /\\([\\`*_{}[\]()#+\-.!|>~])|`([^`]+)`|!\[([^\]]*)\]\(([^)\s]+)\)|\[([^\]]+)\]\(([^)\s]+)\)|\*\*(.+?)\*\*|__(.+?)__|\*(.+?)\*|(?<![\p{L}\d])_(.+?)_(?![\p{L}\d])/u;
 
-export function renderInline(text: string): ReactNode[] {
+export function renderInline(text: string, links?: Links): ReactNode[] {
   const out: ReactNode[] = [];
   let rest = text;
   while (rest) {
@@ -244,22 +250,42 @@ export function renderInline(text: string): ReactNode[] {
       // A page of our own, as a path or our full address: same tab, through the router.
       out.push(
         <Link key={at} href={ownPath(href)!}>
-          {renderInline(label!)}
+          {renderInline(label!, links)}
         </Link>,
       );
     } else if (href !== undefined) {
-      const safe = safeHttpUrl(href);
-      out.push(
-        safe ? (
-          <a key={at} href={safe} target="_blank" rel="noopener noreferrer">
-            {renderInline(label!)}
-          </a>
-        ) : (
-          label!
-        ),
-      );
-    } else if (strong !== undefined || strong2 !== undefined) out.push(<strong key={at}>{renderInline((strong ?? strong2)!)}</strong>);
-    else if (em !== undefined || em2 !== undefined) out.push(<em key={at}>{renderInline((em ?? em2)!)}</em>);
+      // An outside link: the original, or its archived copy when it's gone (lib/archive.ts).
+      const link = archivedLink(safeHttpUrl(href), links?.[href]);
+      if (!link) out.push(label!);
+      else if (link.kind === "unavailable")
+        out.push(
+          <Fragment key={at}>
+            {renderInline(label!, links)} <span className="text-muted">(link indisponível)</span>
+          </Fragment>,
+        );
+      else
+        out.push(
+          <Fragment key={at}>
+            <a href={link.href} target="_blank" rel={link.kind === "copy" ? "nofollow noopener noreferrer" : "noopener noreferrer"}>
+              {renderInline(label!, links)}
+            </a>
+            {link.kind === "copy" && (
+              <>
+                {" "}
+                <ArchiveNote date={link.date} />
+              </>
+            )}
+            {link.kind === "original" && link.copy && (
+              <>
+                {" "}
+                (<ArchiveCopyLink copy={link.copy} title={plainText(label!)} />)
+              </>
+            )}
+          </Fragment>,
+        );
+    } else if (strong !== undefined || strong2 !== undefined)
+      out.push(<strong key={at}>{renderInline((strong ?? strong2)!, links)}</strong>);
+    else if (em !== undefined || em2 !== undefined) out.push(<em key={at}>{renderInline((em ?? em2)!, links)}</em>);
     rest = rest.slice(match.index + whole.length);
   }
   return out;
