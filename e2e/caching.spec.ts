@@ -72,6 +72,15 @@ for (const [url, seconds, stale] of [
   ["/iniciativas", 300, 6900],
   ["/editorial", 300, 6900],
   ["/sitios", 300, 6900],
+  // Lists that change a few times a day at most (the backend's jobs): an hour. The Government and the history read the
+  // day of the visit, so their stale copy lasts only 5 minutes, like the agenda's.
+  ["/parlamento", 3600, 3600],
+  ["/orcamento", 3600, 3600],
+  ["/contratos", 3600, 3600],
+  ["/governo", 3600, 300],
+  ["/historia", 3600, 300],
+  // Few posts yet; kept briefly so new threads still show soon.
+  ["/forum", 300, 6900],
 ] as const) {
   test(`${url} can be kept by a shared cache for ${seconds} s`, async ({ request }) => {
     const answer = await request.get(url);
@@ -100,6 +109,9 @@ for (const url of [
   "/editorial?tipo=opinion",
   "/editorial?pagina=2",
   "/sitios?mapa=distritos",
+  "/parlamento?partido=PS",
+  "/contratos?local=LOCAL-010100",
+  "/governo?membro=1",
 ]) {
   test(`${url} is drawn per visit`, async ({ request }) => {
     const answer = await request.get(url);
