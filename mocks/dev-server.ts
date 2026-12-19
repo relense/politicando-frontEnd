@@ -5,6 +5,8 @@ import { getResponse } from "msw";
 import { handlers } from "./handlers";
 
 const PORT = Number(process.env.MOCK_API_PORT ?? 4000);
+/** An API outage, for e2e/caching.spec.ts: `POST /__mock/outage { "down": true }` answers 503 to everything else until switched back. */
+let down = false;
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET,POST,PUT,PATCH,DELETE,OPTIONS",
@@ -19,6 +21,17 @@ createServer(async (req, res) => {
   const chunks: Buffer[] = [];
   for await (const chunk of req) chunks.push(chunk as Buffer);
   const body = chunks.length > 0 ? Buffer.concat(chunks) : undefined;
+
+  if (req.url?.endsWith("/__mock/outage")) {
+    down = (JSON.parse(body?.toString() || "{}") as { down?: unknown }).down === true;
+    res.writeHead(204, CORS).end();
+    return;
+  }
+  if (down) {
+    res.writeHead(503, { ...CORS, "Content-Type": "application/json" });
+    res.end(JSON.stringify({ error: { code: "unavailable", message: "The API is down (mock outage)" } }));
+    return;
+  }
 
   const response = await getResponse(
     handlers,

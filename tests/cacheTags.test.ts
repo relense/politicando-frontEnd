@@ -29,20 +29,32 @@ describe("what each cached request is tagged with, for the backend's ping (POST 
     ])
       expect(tagsFor(path)).toEqual(["elections"]);
   });
+  it("places and local officials go with the elections: the backend sends elections when either changes", () => {
+    for (const path of ["/places/LOCAL-010100", "/places?q=lisboa", "/local-officials/marta-quintela"])
+      expect(tagsFor(path)).toEqual(["elections"]);
+  });
+  it("contracts, and the records (cases and declared interests)", () => {
+    for (const path of ["/contracts?limit=20", "/contracts/20000000", "/contracts/stats?by=year"])
+      expect(tagsFor(path)).toEqual(["contracts"]);
+    for (const path of ["/cases?limit=20", "/cases/12", "/cases/glossary", "/interests?deputy=1", "/interests/contracts"])
+      expect(tagsFor(path)).toEqual(["records"]);
+  });
   it("nothing for the rest", () => {
     expect(tagsFor("/me")).toEqual([]);
   });
-  it("names the nine the backend sends (docs/revalidate.md)", () => {
+  it("names the eleven the backend sends (docs/revalidate.md)", () => {
     expect([...CACHE_TAGS].sort()).toEqual([
       "agenda",
       "blog",
       "budget",
+      "contracts",
       "elections",
       "government",
       "news",
       "parliament",
       "podcast",
       "predictions",
+      "records",
     ]);
   });
 });

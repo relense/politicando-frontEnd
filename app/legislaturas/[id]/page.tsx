@@ -8,6 +8,7 @@ import { GovernmentCard } from "@/components/HistoryExplorer";
 import { LegislatureEvents } from "@/components/LegislatureEvents";
 import { PartyLogo } from "@/components/PartyLogo";
 import { getCaseGlossary } from "@/lib/api/cases";
+import { calmly } from "@/lib/api/client";
 import { getLegislature, getLegislatures, isLegislatureId, legislaturePath, type Legislature } from "@/lib/api/legislatures";
 import { electionPath } from "@/lib/elections";
 import { FEATURES } from "@/lib/features";
@@ -46,9 +47,9 @@ const INCOMPLETE_BEFORE = "1991";
 
 export default async function LegislaturePage({ params }: Props) {
   await connection();
-  const [legislature, all] = await Promise.all([load((await params).id), getLegislatures().catch(() => [])]);
+  const [legislature, all] = await Promise.all([load((await params).id), getLegislatures().catch(calmly([]))]);
   if (!legislature) notFound();
-  const glossary = FEATURES.record && legislature.cases.length > 0 ? await getCaseGlossary().catch(() => null) : null;
+  const glossary = FEATURES.record && legislature.cases.length > 0 ? await getCaseGlossary().catch(calmly(null)) : null;
   const index = all.findIndex((item) => item.id === legislature.id);
   // The list is newest first: the next legislature is the one before it in the list.
   const newer = index > 0 ? all[index - 1] : null;

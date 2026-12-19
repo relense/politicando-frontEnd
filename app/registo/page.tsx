@@ -3,7 +3,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { CaseCard } from "@/components/Records";
 import { type CasePage, type Glossary, getCaseGlossary, getCases } from "@/lib/api/cases";
-import { getParties } from "@/lib/api/client";
+import { calmly, getParties } from "@/lib/api/client";
 import { CONTACT_EMAIL } from "@/lib/site";
 import type { Party } from "@/lib/types";
 import { FEATURES } from "@/lib/features";
@@ -52,9 +52,9 @@ async function load(filters: Filters, page: number): Promise<[CasePage, Glossary
       crime: filters.crime ?? undefined,
       page,
       limit: PAGE_SIZE,
-    }).catch(() => ({ items: [], total: 0 })),
-    getCaseGlossary().catch(() => EMPTY_GLOSSARY),
-    getParties().catch(() => []),
+    }).catch(calmly({ items: [], total: 0 })),
+    getCaseGlossary().catch(calmly(EMPTY_GLOSSARY)),
+    getParties().catch(calmly([])),
   ]);
 }
 

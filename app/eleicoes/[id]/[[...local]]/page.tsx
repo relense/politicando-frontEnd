@@ -10,7 +10,7 @@ import { CircleTiles, type CircleTile } from "@/components/CircleTiles";
 import { ElectionMap, winnerColor, type MapPlace } from "@/components/ElectionMap";
 import { MajoritySimulator } from "@/components/MajoritySimulator";
 import { ResultsTable, type ResultRow } from "@/components/ResultsTable";
-import { ApiError, getElectionResult, getElections, getParties } from "@/lib/api/client";
+import { ApiError, calmly, getElectionResult, getElections, getParties } from "@/lib/api/client";
 import {
   bindingNote,
   chamberOrder,
@@ -92,9 +92,9 @@ export default async function ElectionPage(props: Props) {
   const kind = (await props.params).id.split("-")[0]!;
   const [result, parties, legislatures, sameKind] = await Promise.all([
     resolve(props),
-    getParties().catch((): Party[] => []),
-    getLegislatures().catch(() => []),
-    isElectionType(kind) ? getElections(kind).catch((): Election[] => []) : ([] as Election[]),
+    getParties().catch(calmly<Party[]>([])),
+    getLegislatures().catch(calmly([])),
+    isElectionType(kind) ? getElections(kind).catch(calmly<Election[]>([])) : ([] as Election[]),
   ]);
   if (!result) notFound();
   // The Parliament this election chose, for legislativas.
@@ -133,10 +133,10 @@ export default async function ElectionPage(props: Props) {
   // Asked together with the circles; one failing leaves its part out.
   const [previousResult, nationalResult, foreignResult] = await Promise.all([
     previous && (organ === mainOrgan || previous.organs.includes(organ))
-      ? loadResult(previous.id, placeKey ?? undefined, organ === mainOrgan ? undefined : organ).catch(() => null)
+      ? loadResult(previous.id, placeKey ?? undefined, organ === mainOrgan ? undefined : organ).catch(calmly(null))
       : null,
-    national ? loadResult(election.id, national.key, organQuery).catch(() => null) : null,
-    foreign ? loadResult(election.id, foreign.key, organQuery).catch(() => null) : null,
+    national ? loadResult(election.id, national.key, organQuery).catch(calmly(null)) : null,
+    foreign ? loadResult(election.id, foreign.key, organQuery).catch(calmly(null)) : null,
   ]);
   const changes = previousResult && previousResult.lists.length > 0 ? compareLists(lists, previousResult.lists) : null;
   const turnoutChange =
@@ -145,7 +145,7 @@ export default async function ElectionPage(props: Props) {
       : null;
 
   const circlePlaces = [...(nationalResult?.children ?? []), ...(foreignResult?.children ?? [])];
-  const circleResults = await Promise.all(circlePlaces.map((child) => loadResult(election.id, child.key, organQuery).catch(() => null)));
+  const circleResults = await Promise.all(circlePlaces.map((child) => loadResult(election.id, child.key, organQuery).catch(calmly(null))));
   const tiles: CircleTile[] = circlePlaces.map((child, index) => {
     const detail = circleResults[index];
     const code = child.level === "foreign" ? (/Fora/i.test(child.name) ? "FEU" : "EUR") : (child.dicofre ?? child.key);

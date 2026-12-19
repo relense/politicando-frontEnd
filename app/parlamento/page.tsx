@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { DeputyIndex } from "@/components/DeputyIndex";
 import { ParliamentView, type Selection } from "@/components/ParliamentView";
-import { ApiError, getParliament } from "@/lib/api/client";
+import { getParliament, keepsCalm } from "@/lib/api/client";
 import { formatDate } from "@/lib/format";
 import type { Parliament } from "@/lib/types";
 
@@ -20,8 +20,8 @@ async function loadParliament(): Promise<Parliament | null> {
   try {
     return await getParliament();
   } catch (error) {
-    // Not served yet (404) or the API down: the page's calm state, never the error page.
-    if (error instanceof ApiError) return null;
+    // Not served yet (404): the page's calm state. The API down: 500, which Cloudflare never keeps (lib/edgeCache.ts).
+    if (keepsCalm(error)) return null;
     throw error;
   }
 }

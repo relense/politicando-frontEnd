@@ -5,7 +5,7 @@ import { connection } from "next/server";
 import { HistoryExplorer, type GovernmentMandate } from "@/components/HistoryExplorer";
 import { getLegislatures, type LegislatureSummary } from "@/lib/api/legislatures";
 import { type HistoryParliament } from "@/components/HistoryPlayback";
-import { ApiError, getElectionResult, getElections, getGovernmentHistory, getTimeline } from "@/lib/api/client";
+import { calmly, getElectionResult, getElections, getGovernmentHistory, getTimeline, keepsCalm } from "@/lib/api/client";
 import { daysLabel, END_COLOR, END_LABELS, endTone, groupsOf, historyStats, TONE_COLOR, type HistoryGroup } from "@/lib/history";
 import { partyColor } from "@/lib/parliament";
 import type { GovernmentEndReason, GovernmentHistory, HistoricalGovernment, TimelineEvent } from "@/lib/types";
@@ -21,16 +21,18 @@ async function loadHistory(): Promise<GovernmentHistory | null> {
   try {
     return await getGovernmentHistory();
   } catch (error) {
-    // Not served yet (404) or the API down: the page's calm state, never the error page.
-    if (error instanceof ApiError) return null;
+    // Not served yet (404): the page's calm state. The API down: 500, which Cloudflare never keeps (lib/edgeCache.ts).
+    if (keepsCalm(error)) return null;
     throw error;
   }
 }
 
 /** The Parliament after each legislativas whose results load, oldest first; empty when none do. */
 async function loadParliaments(): Promise<HistoryParliament[]> {
-  const elections = await getElections("legislativas").catch(() => []);
-  const results = await Promise.all(elections.filter((item) => item.imported).map((item) => getElectionResult(item.id).catch(() => null)));
+  const elections = await getElections("legislativas").catch(calmly([]));
+  const results = await Promise.all(
+    elections.filter((item) => item.imported).map((item) => getElectionResult(item.id).catch(calmly(null))),
+  );
   return results
     .filter((result) => result !== null)
     .map((result) => ({
@@ -99,9 +101,9 @@ export default async function HistoryPage() {
   await connection();
   const [history, events, parliaments, legislatures] = await Promise.all([
     loadHistory(),
-    getTimeline().catch((): TimelineEvent[] => []),
+    getTimeline().catch(calmly<TimelineEvent[]>([])),
     loadParliaments(),
-    getLegislatures().catch((): LegislatureSummary[] => []),
+    getLegislatures().catch(calmly<LegislatureSummary[]>([])),
   ]);
   const today = new Date().toISOString().slice(0, 10);
 

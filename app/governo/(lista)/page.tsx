@@ -3,7 +3,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { GovernmentView } from "@/components/GovernmentView";
 import { OriginBadge } from "@/components/OrgansExplainer";
-import { ApiError, getGovernment, getParties } from "@/lib/api/client";
+import { calmly, getGovernment, getParties, keepsCalm } from "@/lib/api/client";
 import { formatDate, formatLongDate } from "@/lib/format";
 import { AI_FROM_CONSTITUTION } from "@/lib/governmentExplained";
 import type { Government, Party } from "@/lib/types";
@@ -20,8 +20,8 @@ async function loadGovernment(): Promise<Government | null> {
   try {
     return await getGovernment();
   } catch (error) {
-    // Not served yet (404) or the API down: the page's calm state, never the error page.
-    if (error instanceof ApiError) return null;
+    // Not served yet (404): the page's calm state. The API down: 500, which Cloudflare never keeps (lib/edgeCache.ts).
+    if (keepsCalm(error)) return null;
     throw error;
   }
 }
@@ -33,7 +33,7 @@ type Props = { searchParams: Promise<{ membro?: string | string[] }> };
 
 export default async function GovernmentPage({ searchParams }: Props) {
   await connection();
-  const [government, parties, { membro }] = await Promise.all([loadGovernment(), getParties().catch((): Party[] => []), searchParams]);
+  const [government, parties, { membro }] = await Promise.all([loadGovernment(), getParties().catch(calmly<Party[]>([])), searchParams]);
 
   const header = (
     <header key="header" className="mb-6">

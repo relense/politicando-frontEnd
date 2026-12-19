@@ -178,6 +178,21 @@ export async function request<T>(path: string, schema: z.ZodType<T>, init?: Requ
  */
 export const keepsCalm = (error: unknown) => error instanceof ApiError && (error.status === 404 || error.status === 400 || building());
 
+/** The API down or failing: no answer, or a 5xx. Not a refusal, a «none here», or an answer we can't read. */
+const isOutage = (error: unknown) => error instanceof ApiError && (error.status === null || error.status >= 500);
+
+/**
+ * For `.catch()`: an outage goes on, anything else gives the fallback. A page Cloudflare keeps then answers 500 while the
+ * API is down, which Cloudflare never keeps (it serves the last good copy), instead of a page missing a part, kept for a
+ * day. An answer that doesn't match its schema only leaves its part out. While building, nothing waits on the API.
+ */
+export const calmly =
+  <T>(fallback: T) =>
+  (error: unknown): T => {
+    if (isOutage(error) && !building()) throw error;
+    return fallback;
+  };
+
 export const cached = { next: { revalidate: REVALIDATE_SECONDS } };
 /**
  * For data shown on pages a shared cache keeps for 5 minutes: a page is kept no longer than its quickest-changing request,

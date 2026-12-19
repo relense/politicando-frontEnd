@@ -23,7 +23,7 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
 
 export default async function BudgetPage({ searchParams }: Props) {
   await connection();
-  const [budgets, search] = await Promise.all([loadBudgets(), searchParams]);
+  const [budgets, search] = await Promise.all([loadBudgets({ strict: true }), searchParams]);
   if (!budgets) {
     return (
       <div data-wide>

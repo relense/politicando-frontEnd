@@ -6,7 +6,7 @@ import { ContractRankings } from "@/components/ContractRankings";
 import { COMPETITION_COLOR, ContractList, ContractsSource, percentOf, Sep } from "@/components/ContractViews";
 import { CountUp } from "@/components/CountUp";
 import { MoreContracts } from "@/components/MoreContracts";
-import { ApiError } from "@/lib/api/client";
+import { ApiError, calmly } from "@/lib/api/client";
 import {
   byCompetition,
   competitionOf,
@@ -62,7 +62,7 @@ function shareWords(value: number): string {
 
 async function placeName(key: string | undefined): Promise<string | null> {
   if (!key || !isPlaceKey(key)) return null;
-  return getPlaceName(key).catch(() => null);
+  return getPlaceName(key).catch(calmly(null));
 }
 
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
@@ -111,8 +111,8 @@ export default async function ContractsPage({ searchParams }: Props) {
       (error: unknown) => ({ value: null, error }),
     ),
     placeName(place),
-    getContractStats("year", { place }).catch(() => null),
-    getContracts(query).catch(() => null),
+    getContractStats("year", { place }).catch(calmly(null)),
+    getContracts(query).catch(calmly(null)),
   ]);
   if (totals.error instanceof ApiError && totals.error.status === 404) return <ComingSoon />;
   if (totals.error) throw totals.error;

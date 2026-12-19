@@ -212,11 +212,13 @@ test("a private individual has no page, not even by typing the NIF", async ({ pa
   await expect(page.getByText("Rui Exemplo Fictício")).toHaveCount(0);
 });
 
-test("a company's page stays calm when the API is too busy to answer", async ({ page }) => {
+// Cloudflare keeps a company's page a day (lib/edgeCache.ts): a calm 200 «busy» page would be kept that long. A 500 never
+// is, and Cloudflare serves its last good copy instead; without one, the reader sees the error page's «try again».
+test("a company's page answers 500 when the API is too busy to answer, which Cloudflare never keeps", async ({ page }) => {
   const response = await page.goto("/contratos/entidade/500000099");
-  expect(response?.status()).toBe(200);
-  await expect(page.getByText("Tenta daqui a pouco.")).toBeVisible();
-  await expect(page.getByText("Não foi possível carregar esta página")).toHaveCount(0);
+  expect(response?.status()).toBe(500);
+  await expect(page.getByText("Não foi possível carregar esta página")).toBeVisible();
+  await expect(page.getByText("Tenta novamente daqui a pouco.")).toBeVisible();
   await noSeriousA11yIssues(page);
 });
 

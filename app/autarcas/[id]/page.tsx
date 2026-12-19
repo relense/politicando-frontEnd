@@ -5,7 +5,7 @@ import { cache } from "react";
 import { ArticleActions } from "@/components/ArticleActions";
 import { PartyLogo } from "@/components/PartyLogo";
 import { WhoIs } from "@/components/WhoIs";
-import { ApiError, getParties } from "@/lib/api/client";
+import { ApiError, calmly, getParties } from "@/lib/api/client";
 import { getLocalOfficial, localOfficialPath } from "@/lib/api/localOfficials";
 import { placePath } from "@/lib/places";
 import { formatDate } from "@/lib/format";
@@ -20,7 +20,7 @@ type Props = { params: Promise<{ id: string }> };
 const load = cache(async (id: string) => {
   if (!/^[a-z0-9-]{1,120}$/.test(id)) return null;
   try {
-    const [official, parties] = await Promise.all([getLocalOfficial(id), getParties().catch(() => [])]);
+    const [official, parties] = await Promise.all([getLocalOfficial(id), getParties().catch(calmly([]))]);
     const ours = official.parties.flatMap((slug) => {
       const party = parties.find((item) => item.slug === slug);
       return party ? [party] : [];

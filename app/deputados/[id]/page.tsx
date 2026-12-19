@@ -13,7 +13,7 @@ import { CareerPath } from "@/components/CareerPath";
 import { DeputyVotes } from "@/components/DeputyVotes";
 import { RecordsBox } from "@/components/Records";
 import { WhoIs } from "@/components/WhoIs";
-import { ApiError, getDeputy, getDeputyVotes, getParliament } from "@/lib/api/client";
+import { ApiError, calmly, getDeputy, getDeputyVotes, getParliament } from "@/lib/api/client";
 import { tryPersonPath } from "@/lib/api/people";
 import { tidyName } from "@/lib/elections";
 import { formatLongDate, formatNumber } from "@/lib/format";
@@ -39,7 +39,7 @@ const loadDeputy = cache(async (id: string) => {
 const loadPath = cache(async (id: string) => (/^\d{1,9}$/.test(id) ? tryPersonPath("deputy", id) : null));
 const VOTES_SHOWN = 20;
 const loadVotes = cache(async (id: string) =>
-  /^\d{1,9}$/.test(id) ? getDeputyVotes(Number(id), { limit: VOTES_SHOWN }).catch(() => null) : null,
+  /^\d{1,9}$/.test(id) ? getDeputyVotes(Number(id), { limit: VOTES_SHOWN }).catch(calmly(null)) : null,
 );
 
 /** The same for every reader: Cloudflare and Next keep it for an hour (the reader's own bits load in the browser). */
@@ -65,7 +65,7 @@ export default async function DeputyPage({ params }: Props) {
   const [deputy, path, parliament, votes] = await Promise.all([
     loadDeputy(id),
     loadPath(id),
-    getParliament().catch(() => null),
+    getParliament().catch(calmly(null)),
     loadVotes(id),
   ]);
   if (!deputy) notFound();

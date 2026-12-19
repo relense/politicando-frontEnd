@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { cache } from "react";
 import { ContractList, ContractsSource, percentOf, Ranking, ShareChart, YearChart } from "@/components/ContractViews";
-import { ApiError } from "@/lib/api/client";
+import { ApiError, calmly } from "@/lib/api/client";
 import { Term } from "@/components/Glossary";
 import {
   byCompetition,
@@ -66,16 +66,15 @@ type National = NationalShares & { limited: NationalShares; plain: Record<string
 
 /**
  * A private individual has no page, not even by typing the NIF: their contracts still show in the lists. An API too
- * busy to answer (503, or down) is "busy": the page says to come back in a moment instead of failing.
+ * busy to answer (503, or down) fails the page (500): Cloudflare then serves its last good copy, and never keeps the failure.
  */
-const loadParty = cache(async (nif: string): Promise<ContractPartyDetail | null | "busy"> => {
+const loadParty = cache(async (nif: string): Promise<ContractPartyDetail | null> => {
   if (!isNif(nif)) return null;
   try {
     const party = await getContractParty(nif);
     return party.person ? null : party;
   } catch (error) {
     if (error instanceof ApiError && (error.status === 404 || error.status === 400)) return null;
-    if (error instanceof ApiError && (error.status === null || error.status >= 500)) return "busy";
     throw error;
   }
 });
@@ -94,7 +93,6 @@ function shownSide(party: ContractPartyDetail, lado: string | string[] | undefin
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const party = await loadParty((await params).nif);
   if (!party) return { title: "Entidade não encontrada" };
-  if (party === "busy") return { title: "Contratos públicos", robots: { index: false } };
   const { shown, both, asked } = shownSide(party, (await searchParams).lado);
   const view = SIDES[shown];
   const side = shown === "comprador" ? party.asEntity : party.asSupplier;
@@ -222,7 +220,7 @@ export default async function ContractPartyPage({ params, searchParams }: Props)
   // The update date is the one the overview shows: the same call, already kept by the API.
   const [party, updated, national, { lado }] = await Promise.all([
     params.then(({ nif }) => loadParty(nif)),
-    getContractStats("year").catch(() => null),
+    getContractStats("year").catch(calmly(null)),
     getProcedureTotals()
       .then((procedures): National | null => {
         const direct = directAwardTotals(procedures);
@@ -236,11 +234,10 @@ export default async function ContractPartyPage({ params, searchParams }: Props)
           plain,
         };
       })
-      .catch(() => null),
+      .catch(calmly(null)),
     searchParams,
   ]);
   if (!party) notFound();
-  if (party === "busy") return <Busy />;
   const { shown, both } = shownSide(party, lado);
   const role = both ? "Entidade pública e fornecedor" : shown === "comprador" ? "Entidade pública" : "Fornecedor do Estado";
   const view = SIDES[shown];
@@ -314,17 +311,6 @@ export default async function ContractPartyPage({ params, searchParams }: Props)
         conclusões sobre um contrato em particular.
       </p>
       <ContractsSource updatedAt={updated?.updatedAt} source={updated?.source} />
-    </div>
-  );
-}
-
-function Busy() {
-  return (
-    <div data-wide>
-      <h1 className="text-3xl font-bold leading-tight sm:text-4xl">Contratos públicos</h1>
-      <p className="mt-6 rounded-2xl border border-dashed border-line p-8 text-center text-muted">
-        Os contratos estão com muita procura neste momento. Tenta daqui a pouco.
-      </p>
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { type APIRequestContext, expect, test, type Page } from "@playwright/test";
 import { waitForHydration } from "./helpers";
 
 /**
@@ -63,23 +63,84 @@ for (const [url, seconds] of [
   });
 }
 
-// The front page and the lists with filters, at their plain address (proxy.ts): drawn per visit, but the same for
-// everyone, so Cloudflare may keep them briefly, with the same time to serve stale as the others. The agenda groups by
-// day and reads the time of the visit, so its stale copy lasts only 5 minutes.
+// What Cloudflare keeps (proxy.ts, lib/edgeCache.ts): Cloudflare-CDN-Cache-Control, read by Cloudflare only. The pages that
+// change a few times a day are kept a day, tagged with the data they show: the backend's ping clears just those.
+const DAY_LONG = "max-age=86400, stale-while-revalidate=86400, stale-if-error=604800";
+for (const [url, tags] of [
+  ["/parlamento", "parliament"],
+  ["/governo", "government,parliament"],
+  ["/presidente", "government"],
+  ["/orcamento", "budget"],
+  ["/contratos", "contracts,records,elections"],
+  ["/contratos/20000000", "contracts,records,elections"],
+  ["/historia", "government,elections,parliament"],
+  ["/legislaturas", "parliament,records,government"],
+  ["/percursos", "elections,government,parliament"],
+  ["/deputados/1000", "parliament,government,records"],
+  ["/autarcas/marta-quintela", "elections,parliament"],
+  ["/sitios", "elections,parliament"],
+  ["/sitios/LOCAL-010100", "elections,parliament"],
+  ["/partidos", "parliament"],
+  ["/eleicoes", "elections,parliament"],
+] as const) {
+  test(`${url} is kept by Cloudflare for a day, cleared by the ${tags} pings`, async ({ request }) => {
+    const answer = await request.get(url);
+    expect(answer.ok()).toBe(true);
+    expect(answer.headers()["cloudflare-cdn-cache-control"]).toBe(DAY_LONG);
+    expect(answer.headers()["cache-tag"]).toBe(tags);
+    expect(answer.headers()["set-cookie"]).toBeUndefined();
+  });
+}
+
+// The busy pages, kept briefly with no tags. They keep the Cache-Control Cloudflare kept them by before. The agenda
+// groups by day and reads the time of the visit, so its stale copy lasts only 5 minutes.
 for (const [url, seconds, stale] of [
   ["/", 60, 7140],
   ["/agenda", 60, 300],
   ["/iniciativas", 300, 6900],
   ["/editorial", 300, 6900],
-  ["/sitios", 300, 6900],
+  ["/forum", 300, 6900],
+  ["/partido/be", 300, 6900],
 ] as const) {
-  test(`${url} can be kept by a shared cache for ${seconds} s`, async ({ request }) => {
+  test(`${url} is kept by Cloudflare for ${seconds} s`, async ({ request }) => {
     const answer = await request.get(url);
     expect(answer.ok()).toBe(true);
+    expect(answer.headers()["cloudflare-cdn-cache-control"]).toBe(
+      `max-age=${seconds}, stale-while-revalidate=${stale}, stale-if-error=86400`,
+    );
     expect(answer.headers()["cache-control"]).toBe(`public, s-maxage=${seconds}, stale-while-revalidate=${stale}`);
+    expect(answer.headers()["cache-tag"]).toBeUndefined();
     expect(answer.headers()["set-cookie"]).toBeUndefined();
   });
 }
+
+/** Switches the mock API's outage (mocks/dev-server.ts). */
+async function apiDown(request: APIRequestContext, down: boolean) {
+  const answer = await request.post(`${process.env.NEXT_PUBLIC_API_URL}/__mock/outage`, { data: { down } });
+  expect(answer.ok()).toBe(true);
+}
+
+// With the API down, a page Cloudflare keeps a day must not answer a calm empty page (Cloudflare would keep it): it
+// answers 500, which Cloudflare never keeps, serving its last good copy instead (stale-if-error).
+test.describe("with the API down", () => {
+  test.afterEach(async ({ request }) => apiDown(request, false));
+
+  test("/parlamento answers 500 once its data must be fetched again, and 200 when the API is back", async ({ request }) => {
+    await apiDown(request, true);
+    // As after the backend's ping: Next's own copy of the Parliament's data is dropped, so the page must ask the API.
+    const ping = await request.post("/api/revalidate", {
+      headers: { Authorization: "Bearer e2e-revalidate-secret" },
+      data: { tags: ["parliament"] },
+    });
+    expect(ping.ok()).toBe(true);
+    expect((await request.get("/parlamento")).status()).toBe(500);
+
+    await apiDown(request, false);
+    const back = await request.get("/parlamento");
+    expect(back.status()).toBe(200);
+    expect(back.headers()["cloudflare-cdn-cache-control"]).toBe(DAY_LONG);
+  });
+});
 
 // Contracts never change once published, and scrapers crawl hundreds of thousands of them: a day. Longer than
 // expireTime, so Next adds no stale-while-revalidate (kept at 7200 for the other pages).
@@ -100,11 +161,15 @@ for (const url of [
   "/editorial?tipo=opinion",
   "/editorial?pagina=2",
   "/sitios?mapa=distritos",
+  "/parlamento?partido=PS",
+  "/contratos?local=LOCAL-010100",
+  "/governo?membro=1",
 ]) {
   test(`${url} is drawn per visit`, async ({ request }) => {
     const answer = await request.get(url);
     expect(answer.ok()).toBe(true);
     expect(answer.headers()["cache-control"]).toMatch(/no-store/);
+    expect(answer.headers()["cloudflare-cdn-cache-control"]).toBeUndefined();
   });
 }
 

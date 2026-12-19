@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
+import { calmly } from "@/lib/api/client";
 import { getLegislatures, legislaturePath } from "@/lib/api/legislatures";
 import { formatNumber } from "@/lib/format";
 
@@ -15,7 +16,7 @@ const MARKER = "bg-[linear-gradient(transparent_55%,var(--marker)_55%,var(--mark
 
 export default async function LegislaturesPage() {
   await connection();
-  const legislatures = await getLegislatures().catch(() => []);
+  const legislatures = await getLegislatures().catch(calmly([]));
 
   return (
     <div data-wide className="pb-4">
