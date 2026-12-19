@@ -3,7 +3,19 @@
  * requests each name covers, by the path's first part. request() tags every cached request with these, so one ping
  * drops every page's copy of that data. No imports: the route and the API client both use it.
  */
-export const CACHE_TAGS = ["news", "podcast", "agenda", "blog", "parliament", "government", "predictions", "budget", "elections"] as const;
+export const CACHE_TAGS = [
+  "news",
+  "podcast",
+  "agenda",
+  "blog",
+  "parliament",
+  "government",
+  "predictions",
+  "budget",
+  "elections",
+  "contracts",
+  "records",
+] as const;
 export type CacheTag = (typeof CACHE_TAGS)[number];
 
 const BY_FIRST_PART: Record<string, CacheTag> = {
@@ -26,6 +38,12 @@ const BY_FIRST_PART: Record<string, CacheTag> = {
   predictions: "predictions",
   budget: "budget",
   elections: "elections",
+  // The backend sends elections when local officials or election results change.
+  places: "elections",
+  "local-officials": "elections",
+  contracts: "contracts",
+  cases: "records",
+  interests: "records",
 };
 
 export function tagsFor(path: string): CacheTag[] {
