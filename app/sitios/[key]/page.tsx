@@ -8,7 +8,7 @@ import { cache } from "react";
 import { DeputyPortrait } from "@/components/DeputyProfile";
 import { ElectionMap, type MapPlace } from "@/components/ElectionMap";
 import { PartyLogo } from "@/components/PartyLogo";
-import { ApiError, getElections, getParties } from "@/lib/api/client";
+import { ApiError, calmly, getElections, getParties } from "@/lib/api/client";
 import {
   getPlaceDetail,
   getPlaces,
@@ -57,7 +57,7 @@ const loadPlace = cache(async (key: string): Promise<PlaceDetail> => {
 const loadTrail = cache(async (place: PlaceDetail): Promise<{ trail: Place[]; municipality: PlaceDetail | null }> => {
   const local = (item: Place | null) => item && (item.level === "district" || item.level === "municipality");
   if (place.level !== "parish") return { trail: [...(local(place.parent) ? [place.parent!] : []), place], municipality: null };
-  const municipality = place.parent?.level === "municipality" ? await loadPlace(place.parent.key).catch(() => null) : null;
+  const municipality = place.parent?.level === "municipality" ? await loadPlace(place.parent.key).catch(calmly(null)) : null;
   const above = municipality
     ? [...(local(municipality.parent) ? [municipality.parent!] : []), municipality]
     : place.parent
@@ -174,9 +174,9 @@ export default async function PlacePage({ params }: Props) {
 
   const [{ trail, municipality }, parties, elections, municipalities] = await Promise.all([
     loadTrail(place),
-    getParties().catch((): Party[] => []),
-    getElections().catch((): Election[] => []),
-    place.level === "district" ? getPlaces({ level: "municipality", parent: place.key }).catch((): PlaceSummary[] => []) : null,
+    getParties().catch(calmly<Party[]>([])),
+    getElections().catch(calmly<Election[]>([])),
+    place.level === "district" ? getPlaces({ level: "municipality", parent: place.key }).catch(calmly<PlaceSummary[]>([])) : null,
   ]);
   const imported = new Set(elections.filter((election) => election.imported).map((election) => election.id));
   const district = districtName(place);

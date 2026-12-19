@@ -53,8 +53,8 @@ async function load(filters: Filters, page: number): Promise<[CasePage, Glossary
       page,
       limit: PAGE_SIZE,
     }).catch(calmly({ items: [], total: 0 })),
-    getCaseGlossary().catch(() => EMPTY_GLOSSARY),
-    getParties().catch(() => []),
+    getCaseGlossary().catch(calmly(EMPTY_GLOSSARY)),
+    getParties().catch(calmly([])),
   ]);
 }
 

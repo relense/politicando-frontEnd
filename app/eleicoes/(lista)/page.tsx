@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Chamber } from "@/components/Chamber";
-import { getElectionResult, getElectionsMenu, getParties, keepsCalm } from "@/lib/api/client";
+import { calmly, getElectionResult, getElectionsMenu, getParties, keepsCalm } from "@/lib/api/client";
 import {
   bindingNote,
   chamberOrder,
@@ -43,7 +43,7 @@ const newestFirst = (a: Election, b: Election) => b.date.localeCompare(a.date);
 const CARDS = 6;
 
 export default async function ElectionsPage() {
-  const [menu, parties] = await Promise.all([loadElections(), getParties().catch((): Party[] => [])]);
+  const [menu, parties] = await Promise.all([loadElections(), getParties().catch(calmly<Party[]>([]))]);
   const sorted = [...(menu?.elections ?? [])].sort(newestFirst);
   const today = new Date().toISOString().slice(0, 10);
   // The API's coming elections, plus any election in the list already dated after today (a decree has set it).
@@ -67,7 +67,7 @@ export default async function ElectionsPage() {
   const imported = sorted.filter((item) => item.imported);
   const candidates = [...imported.filter((item) => item.type === "legislativas").slice(0, 1), ...imported.slice(0, 3)];
   for (const election of candidates) {
-    latestResult = await getElectionResult(election.id).catch(() => null);
+    latestResult = await getElectionResult(election.id).catch(calmly(null));
     if (latestResult) {
       latest = election;
       break;

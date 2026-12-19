@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { cache } from "react";
 import { ContractList, ContractsSource, percentOf, Ranking, ShareChart, YearChart } from "@/components/ContractViews";
-import { ApiError } from "@/lib/api/client";
+import { ApiError, calmly } from "@/lib/api/client";
 import { Term } from "@/components/Glossary";
 import {
   byCompetition,
@@ -220,7 +220,7 @@ export default async function ContractPartyPage({ params, searchParams }: Props)
   // The update date is the one the overview shows: the same call, already kept by the API.
   const [party, updated, national, { lado }] = await Promise.all([
     params.then(({ nif }) => loadParty(nif)),
-    getContractStats("year").catch(() => null),
+    getContractStats("year").catch(calmly(null)),
     getProcedureTotals()
       .then((procedures): National | null => {
         const direct = directAwardTotals(procedures);
@@ -234,7 +234,7 @@ export default async function ContractPartyPage({ params, searchParams }: Props)
           plain,
         };
       })
-      .catch(() => null),
+      .catch(calmly(null)),
     searchParams,
   ]);
   if (!party) notFound();

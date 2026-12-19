@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { MayorMap, type MayorMapPlace, type SearchItem } from "@/components/MayorMap";
 import { PlaceFinder, type FinderGroup } from "@/components/PlaceFinder";
-import { getParties, keepsCalm } from "@/lib/api/client";
+import { calmly, getParties, keepsCalm } from "@/lib/api/client";
 import { getPlaces, type PlaceSummary } from "@/lib/api/places";
 import { placeMap } from "@/lib/maps";
 import { electionName, mainParty, mayorColor, mayorLegend, mayorListLabel, placePath } from "@/lib/places";
@@ -23,7 +23,7 @@ async function load() {
     const [municipalities, districts, parties] = await Promise.all([
       getPlaces({ level: "municipality" }),
       getPlaces({ level: "district" }),
-      getParties().catch((): Party[] => []),
+      getParties().catch(calmly<Party[]>([])),
     ]);
     return { municipalities, districts, parties };
   } catch (error) {

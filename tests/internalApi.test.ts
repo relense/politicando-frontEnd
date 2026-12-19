@@ -68,13 +68,19 @@ describe("while next build prerenders the plain pages", () => {
     expect(keepsCalm(new Error("a bug"))).toBe(false);
   });
 
-  it("calmly(fallback): the fallback for what the API doesn't serve, the outage thrown on, so the page answers 500", async () => {
+  it("calmly(fallback): the outage (no answer, 5xx) thrown on, so the page answers 500; anything else the fallback", async () => {
     const { ApiError, calmly } = await import("@/lib/api/client");
-    expect(calmly([])(new ApiError("Not found", 404))).toEqual([]);
-    expect(calmly(null)(new ApiError("Refused", 400))).toBeNull();
     const down = new ApiError("Network error", null);
     expect(() => calmly([])(down)).toThrow(down);
     expect(() => calmly([])(new ApiError("Failing", 503))).toThrow("Failing");
+    expect(calmly([])(new ApiError("Not found", 404))).toEqual([]);
+    expect(calmly(null)(new ApiError("Refused", 400))).toBeNull();
+    // An answer that doesn't match its schema isn't an outage: the section is left out, the page stands (tolerant schemas).
+    expect(calmly(null)(new ApiError("Unexpected response from /parties", 200))).toBeNull();
+    expect(calmly(null)(new Error("a bug in a mapper"))).toBeNull();
     expect(await Promise.reject(new ApiError("Not found", 404)).catch(calmly("calm"))).toBe("calm");
+    // While building, nothing waits on the API.
+    vi.stubEnv("NEXT_PHASE", "phase-production-build");
+    expect(calmly("calm")(down)).toBe("calm");
   });
 });

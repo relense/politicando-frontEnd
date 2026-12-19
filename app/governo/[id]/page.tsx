@@ -9,7 +9,7 @@ import { GovernmentPortrait } from "@/components/GovernmentPortrait";
 import { RecordsBox } from "@/components/Records";
 import { ArticleActions } from "@/components/ArticleActions";
 import { PartyLogo } from "@/components/PartyLogo";
-import { ApiError, getGovernment, getGovernmentMember, getParties } from "@/lib/api/client";
+import { ApiError, calmly, getGovernment, getGovernmentMember, getParties } from "@/lib/api/client";
 import { tryPersonPath } from "@/lib/api/people";
 import { formatDate, formatLongDate } from "@/lib/format";
 import { tidyName } from "@/lib/elections";
@@ -40,8 +40,8 @@ const loadAll = cache(async (id: string) => {
   const [member, path, government, parties] = await Promise.all([
     loadMember(id),
     /^[0-9a-f]{32}$/.test(id) ? tryPersonPath("government", id) : null,
-    getGovernment().catch(() => null),
-    getParties().catch(() => []),
+    getGovernment().catch(calmly(null)),
+    getParties().catch(calmly([])),
   ]);
   if (!member) return null;
   const current = member.positions.find((position) => !position.endDate) ?? member.positions[0];

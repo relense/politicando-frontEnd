@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { LeaderCheck, LeaderSince, leadersOf } from "@/components/PartyLeader";
 import { PartyLogo } from "@/components/PartyLogo";
-import { getParliament, getPartyOverview, keepsCalm } from "@/lib/api/client";
+import { calmly, getParliament, getPartyOverview, keepsCalm } from "@/lib/api/client";
 import { formatPercent } from "@/lib/format";
 import { NON_ATTACHED, NON_ATTACHED_GROUP, partyColor } from "@/lib/parliament";
 import { partyPath } from "@/lib/parties";
@@ -31,7 +31,7 @@ async function loadParties(): Promise<PartyOverview[] | null> {
 const byName = (a: PartyOverview, b: PartyOverview) => a.acronym.localeCompare(b.acronym, "pt", { sensitivity: "base" });
 
 export default async function PartiesPage() {
-  const [parties, parliament] = await Promise.all([loadParties(), getParliament().catch(() => null)]);
+  const [parties, parliament] = await Promise.all([loadParties(), getParliament().catch(calmly(null))]);
   // Deputies outside any group aren't a party: their own card, after the parties (parties-api.md).
   const nonAttached = (parliament?.deputies ?? []).filter((deputy) => deputy.group === NON_ATTACHED_GROUP);
   // The API already sends the most seats first; those without seats are listed by name.

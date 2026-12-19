@@ -62,7 +62,7 @@ function shareWords(value: number): string {
 
 async function placeName(key: string | undefined): Promise<string | null> {
   if (!key || !isPlaceKey(key)) return null;
-  return getPlaceName(key).catch(() => null);
+  return getPlaceName(key).catch(calmly(null));
 }
 
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {

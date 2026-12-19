@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 import { CandidateLists, DhondtTable, FeaturedPaths, Replacements, SeatsByCircle } from "@/components/BecomeDeputy";
 import { getBecomeDeputy, getCandidates, getDhondt, type Candidates, type Dhondt, type Explainer } from "@/lib/api/becomeDeputy";
 import { getFeaturedPeople, type FeaturedPerson } from "@/lib/api/people";
-import { getParties, keepsCalm } from "@/lib/api/client";
+import { calmly, getParties, keepsCalm } from "@/lib/api/client";
 import { formatLongDate } from "@/lib/format";
 import type { Party } from "@/lib/types";
 import { FEATURES } from "@/lib/features";
@@ -43,8 +43,8 @@ export default async function BecomeDeputyPage({ searchParams }: Props) {
   const [{ circulo }, explainer, parties, featured] = await Promise.all([
     searchParams,
     loadExplainer(),
-    getParties().catch((): Party[] => []),
-    getFeaturedPeople().catch((): FeaturedPerson[] => []),
+    getParties().catch(calmly<Party[]>([])),
+    getFeaturedPeople().catch(calmly<FeaturedPerson[]>([])),
   ]);
 
   const header = (
@@ -71,8 +71,8 @@ export default async function BecomeDeputyPage({ searchParams }: Props) {
   const circle = circles?.items.find((item) => item.key === requested)?.key ?? PORTALEGRE;
   const [dhondt, candidates] = election
     ? await Promise.all([
-        getDhondt(election, circle).catch((): Dhondt | null => null),
-        getCandidates(election, circle).catch((): Candidates | null => null),
+        getDhondt(election, circle).catch(calmly<Dhondt | null>(null)),
+        getCandidates(election, circle).catch(calmly<Candidates | null>(null)),
       ])
     : [null, null];
   const circleName = dhondt?.place.name ?? candidates?.place.name ?? circles?.items.find((item) => item.key === circle)?.name ?? "";
