@@ -17,6 +17,16 @@ describe("POST /api/revalidate (the backend, after each job)", () => {
     expect(await answer.json()).toEqual({ revalidated: ["news", "podcast"] });
     expect(drop.mock.calls).toEqual([["news"], ["podcast"]]);
   });
+  it("then clears Cloudflare's pages showing that data: only the tags some kept page carries", async () => {
+    const drop = vi.fn();
+    const clearEdge = vi.fn();
+    await answerRevalidate(ping({ tags: ["news", "parliament", "government"] }), { secret: SECRET, drop, clearEdge });
+    expect(clearEdge.mock.calls).toEqual([[["parliament", "government"]]]);
+    // The news scan pings every 15 minutes: the pages showing news are kept briefly, with nothing to clear.
+    clearEdge.mockClear();
+    await answerRevalidate(ping({ tags: ["news", "podcast"] }), { secret: SECRET, drop, clearEdge });
+    expect(clearEdge).not.toHaveBeenCalled();
+  });
   it("401 without the secret or with a wrong one, and drops nothing", async () => {
     const drop = vi.fn();
     expect((await answerRevalidate(ping({ tags: ["news"] }, null), { secret: SECRET, drop })).status).toBe(401);
