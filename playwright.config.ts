@@ -9,6 +9,8 @@ const env = {
   NEXT_PUBLIC_FEATURE_STORIES: process.env.NEXT_PUBLIC_FEATURE_STORIES ?? "0",
   // "Entrar com Google": on, as once Google is set up (e2e/googleLogin.spec.ts).
   NEXT_PUBLIC_GOOGLE_LOGIN: "1",
+  // The backend's refresh ping (POST /api/revalidate), sent by e2e/caching.spec.ts. Not a real secret.
+  REVALIDATE_SECRET: "e2e-revalidate-secret",
   // What needs an account: none unless asked (e2e/login-required.spec.ts).
 };
 

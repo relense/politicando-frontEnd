@@ -3,7 +3,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { GovernmentPortrait } from "@/components/GovernmentPortrait";
 import { PathsExplorer, TONE_COLOR, type PathCell, type PathRow, type PathTone } from "@/components/PathsExplorer";
-import { getElections, getParliament } from "@/lib/api/client";
+import { calmly, getElections, getParliament } from "@/lib/api/client";
 import { type FeaturedPerson, getFeaturedPeople, type PathStep, type PersonPath, personHref, tryPersonPath } from "@/lib/api/people";
 import { formatDate } from "@/lib/format";
 import { durationLabel } from "@/lib/history";
@@ -43,11 +43,7 @@ const ROMAN = [
 ];
 
 async function loadFeatured(): Promise<FeaturedPerson[]> {
-  try {
-    return await getFeaturedPeople();
-  } catch {
-    return [];
-  }
+  return getFeaturedPeople().catch(calmly<FeaturedPerson[]>([]));
 }
 
 type Column = { title: string; note: string };
@@ -118,8 +114,8 @@ export default async function PathsPage() {
   const today = new Date().toISOString().slice(0, 10);
   const [people, legislativas, parliament] = await Promise.all([
     loadFeatured(),
-    getElections("legislativas").catch(() => []),
-    getParliament().catch(() => null),
+    getElections("legislativas").catch(calmly([])),
+    getParliament().catch(calmly(null)),
   ]);
   const paths = await Promise.all(people.map((person) => tryPersonPath(person.kind, person.id)));
 

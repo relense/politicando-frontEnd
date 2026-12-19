@@ -7,7 +7,7 @@ import { cache } from "react";
 import { proposedBy } from "@/components/InitiativeItem";
 import { Term } from "@/components/Glossary";
 import { RelativeTime } from "@/components/RelativeTime";
-import { ApiError } from "@/lib/api/client";
+import { keepsCalm } from "@/lib/api/client";
 import { getPresidency, type Presidency } from "@/lib/api/presidency";
 import { formatDate, formatLongDate, formatNumber } from "@/lib/format";
 import { headlineOf, initiativePath, presidencyLabel, toneColor, vetoNote, type StageTone } from "@/lib/initiatives";
@@ -27,7 +27,7 @@ const loadPresidency = cache(async (): Promise<Presidency | null> => {
     return await getPresidency();
   } catch (error) {
     // Not served yet (404) or the API down: the page's calm state, never the error page.
-    if (error instanceof ApiError) return null;
+    if (keepsCalm(error)) return null;
     throw error;
   }
 });

@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { MayorMap, type MayorMapPlace, type SearchItem } from "@/components/MayorMap";
 import { PlaceFinder, type FinderGroup } from "@/components/PlaceFinder";
-import { ApiError, getParties } from "@/lib/api/client";
+import { getParties, keepsCalm } from "@/lib/api/client";
 import { getPlaces, type PlaceSummary } from "@/lib/api/places";
 import { placeMap } from "@/lib/maps";
 import { electionName, mainParty, mayorColor, mayorLegend, mayorListLabel, placePath } from "@/lib/places";
@@ -27,8 +27,8 @@ async function load() {
     ]);
     return { municipalities, districts, parties };
   } catch (error) {
-    // Not served yet (404) or the API down: the page's calm state, never the error page.
-    if (error instanceof ApiError) return null;
+    // Not served yet (404): the page's calm state. The API down: 500, which Cloudflare never keeps (lib/edgeCache.ts).
+    if (keepsCalm(error)) return null;
     throw error;
   }
 }

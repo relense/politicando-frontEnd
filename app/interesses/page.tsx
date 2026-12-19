@@ -3,6 +3,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { TermLabel } from "@/components/Records";
 import { type Interest, getInterests } from "@/lib/api/cases";
+import { calmly } from "@/lib/api/client";
 import { formatDate } from "@/lib/format";
 import { formatEuros } from "@/lib/records";
 import { CONTACT_EMAIL } from "@/lib/site";
@@ -111,7 +112,7 @@ export default async function InterestsPage({ searchParams }: Props) {
   await connection();
   const filter = filterOf(await searchParams);
   const personal = filter.deputy !== null || filter.member !== null;
-  const items = await getInterests({ deputy: filter.deputy ?? undefined, member: filter.member ?? undefined }).catch(() => []);
+  const items = await getInterests({ deputy: filter.deputy ?? undefined, member: filter.member ?? undefined }).catch(calmly([]));
   const name = personal ? items[0]?.personName : null;
 
   return (

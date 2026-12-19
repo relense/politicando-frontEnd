@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 import { CandidateLists, DhondtTable, FeaturedPaths, Replacements, SeatsByCircle } from "@/components/BecomeDeputy";
 import { getBecomeDeputy, getCandidates, getDhondt, type Candidates, type Dhondt, type Explainer } from "@/lib/api/becomeDeputy";
 import { getFeaturedPeople, type FeaturedPerson } from "@/lib/api/people";
-import { ApiError, getParties } from "@/lib/api/client";
+import { getParties, keepsCalm } from "@/lib/api/client";
 import { formatLongDate } from "@/lib/format";
 import type { Party } from "@/lib/types";
 import { FEATURES } from "@/lib/features";
@@ -31,7 +31,7 @@ async function loadExplainer(): Promise<Explainer | null> {
     return await getBecomeDeputy();
   } catch (error) {
     // Not served yet (404) or the API down: the page's calm state, never the error page.
-    if (error instanceof ApiError) return null;
+    if (keepsCalm(error)) return null;
     throw error;
   }
 }

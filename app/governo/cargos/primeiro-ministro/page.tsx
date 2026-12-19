@@ -3,7 +3,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Term } from "@/components/Glossary";
 import { GovernmentPortrait } from "@/components/GovernmentPortrait";
-import { getGovernment } from "@/lib/api/client";
+import { calmly, getGovernment } from "@/lib/api/client";
 import { formatLongDate } from "@/lib/format";
 import { AI_FROM_CONSTITUTION, PRIME_MINISTER } from "@/lib/governmentExplained";
 import { breadcrumbs, jsonLd, pageTitle } from "@/lib/seo";
@@ -39,7 +39,7 @@ function withTerms(text: string) {
 /** The Prime Minister's post explained, for readers who know nothing about politics (the owner's design). */
 export default async function PrimeMinisterExplained() {
   await connection();
-  const government = await getGovernment().catch(() => null);
+  const government = await getGovernment().catch(calmly(null));
   const pm = government?.primeMinister ?? null;
 
   return (

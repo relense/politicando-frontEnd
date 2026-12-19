@@ -178,6 +178,17 @@ export async function request<T>(path: string, schema: z.ZodType<T>, init?: Requ
  */
 export const keepsCalm = (error: unknown) => error instanceof ApiError && (error.status === 404 || error.status === 400 || building());
 
+/**
+ * For `.catch()`: the fallback when keepsCalm, else the failure goes on. A page Cloudflare keeps then answers 500 while the
+ * API is down, which Cloudflare never keeps (it serves the last good copy), instead of a calm empty page kept for a day.
+ */
+export const calmly =
+  <T>(fallback: T) =>
+  (error: unknown): T => {
+    if (keepsCalm(error)) return fallback;
+    throw error;
+  };
+
 export const cached = { next: { revalidate: REVALIDATE_SECONDS } };
 /**
  * For data shown on pages a shared cache keeps for 5 minutes: a page is kept no longer than its quickest-changing request,
